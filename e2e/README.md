@@ -8,7 +8,7 @@ Catalogue stand-in forgets those Projects when it restarts.
 
 | File | Checks |
 |---|---|
-| `content-lists.spec.ts` | the eight Content lists, empty: heading, axe and the gradient contrast check (D-053) on the list, axe on its create dialog, the dialog from the keyboard (focus inside, Escape closes, focus back on the button) |
+| `content-lists.spec.ts` | the eight Content lists, empty: heading, axe and the gradient contrast check (D-053) on the list, axe on its create dialog, the dialog from the keyboard (focus inside, Escape closes, focus back on the button); no slug field in any create dialog (D-076) |
 | `place-editor.spec.ts` | a Place created through its dialog, saved as a DRAFT, activated, changed through pending changes, applied; axe on each state |
 | `media.spec.ts` | a recording uploaded through the upload dialog shows its duration in the Asset editor (backend D-043, D-050) |
 | `screens.spec.ts` | axe on the Project picker and on Overview, Languages, Surfaces, Translations, Preview, Navigation once loaded; axe on the loading state of every Content list and those five screens, with the backend's reads held back (D-052) |
@@ -17,6 +17,13 @@ Catalogue stand-in forgets those Projects when it restarts.
 | `guide-reference.spec.ts` | a Guide story references a Point of Interest through the shared Resource picker |
 | `zoom-and-structure.spec.ts` | every Content list and editor at 200% zoom (700 × 450) and at 320 px: no sideways page scrolling, title and main action reachable; landmarks, one level-1 heading, no skipped level (D-054) |
 | `place-map-link.spec.ts` | an ACTIVE map linked and unlinked from the Place editor, refused while it has pending changes (backend D-044, D-050) |
+| `project-delete.spec.ts` | Settings delete card and dialog pass axe; the dialog from the keyboard; the delete button off until the exact name is typed; a confirmed delete lands on the picker and the backend answers `404` (D-069) |
+| `dashboard.spec.ts` | an empty Project shows the five-step guide with "Add a Place" current; after a Place is created, the status card, the counts (linking to their list), and one translation bar per language; axe on both states; no sideways scrolling at 320 px (D-070) |
+| `create-project.spec.ts` | Create a Project through the step bar: later steps locked until reached, focus on each new step's heading, Back to step 2 and to step 1, which can still be edited (D-074), a summary filled in step 1 and edited there after going back, a reached step opened from the bar, Initialize lands on the Dashboard; axe on each step (D-071, D-072) |
+| `project-settings.spec.ts` | Settings reached from the menu; name and short summary saved together, the counter, the new name in the header switcher, the summary on the Dashboard; axe (D-072) |
+| `pinned-head.spec.ts` | the editor's title, breadcrumb, and main action stay in view after scrolling to the bottom; a list's title too; on a 480 px tall viewport the head scrolls away (D-078) |
+| `nav-fits.spec.ts` | the workspace menu needs no scrolling and its last entry is in view at five window sizes from 1920×950 to 1024×560 (D-083) |
+| `nav-collapse.spec.ts` | a menu group folds and stays folded after reload, the current page's group reopens; axe on the folded state (D-084, D-085) |
 
 ## Run
 

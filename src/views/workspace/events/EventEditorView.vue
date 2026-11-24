@@ -364,11 +364,11 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="flex flex-wrap items-center gap-2.5 border-b px-5 py-3.5">
-        <h2 class="flex-1 text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">
+        <h2 class="flex-1 text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">
           Occurrences ({{ form.occurrences.length }})
         </h2>
         <!-- `03` §15: the Project timezone renders the times; a Project without one uses the browser's. -->
-        <span class="text-[11px] text-muted-foreground">
+        <span class="text-xs text-muted-foreground">
           <template v-if="projectTimeZone">Times in <span class="font-mono">{{ projectTimeZone }}</span>, the Project's timezone</template>
           <template v-else>Times in <span class="font-mono">{{ browserTimeZone }}</span>, this browser's timezone: the Project has none set</template>
         </span>
@@ -381,7 +381,7 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
       </p>
 
       <div v-if="form.occurrences.length" class="overflow-x-auto">
-        <table class="w-full min-w-[620px] border-collapse">
+        <table class="w-full min-w-[38.75rem] border-collapse">
           <thead>
             <tr>
               <th id="occ-h-starts" class="th px-5">Starts</th>
@@ -430,7 +430,7 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
                       type="button"
                       :disabled="!editor.editable"
                       :aria-pressed="o.status === s"
-                      class="rounded-full border-[1.5px] px-2.5 py-1 text-[10px] font-bold disabled:cursor-default"
+                      class="rounded-full border-[1.5px] px-2.5 py-1 text-2xs font-bold disabled:cursor-default"
                       :class="o.status === s ? (s === 'CANCELLED' ? 'border-destructive bg-destructive text-white' : 'border-primary bg-primary text-white') : chipClass(false)"
                       @click="o.status = s"
                     >
@@ -442,7 +442,7 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
                   <button
                     v-if="editor.editable"
                     type="button"
-                    class="px-1 text-[13px] text-destructive"
+                    class="px-1 text-sm text-destructive"
                     :aria-label="`Remove occurrence ${index + 1}`"
                     @click="form.occurrences.splice(index, 1)"
                   >
@@ -457,12 +457,12 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
           </tbody>
         </table>
       </div>
-      <p v-else class="px-5 py-4 text-[13px] text-muted-foreground">No dates yet. Add the first occurrence of the event.</p>
+      <p v-else class="px-5 py-4 text-sm text-muted-foreground">No dates yet. Add the first occurrence of the event.</p>
 
       <div class="flex flex-wrap items-center gap-3 border-t border-gray-100 px-5 py-3.5">
         <button
           type="button"
-          class="rounded-full border bg-muted px-4 py-2 text-[10px] font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
+          class="rounded-full border bg-muted px-4 py-2 text-2xs font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
           :disabled="!editor.editable"
           @click="addOccurrence()"
         >
@@ -471,7 +471,7 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
         <button
           v-if="editor.editable && form.occurrences.length"
           type="button"
-          class="text-[11px] font-bold text-primary"
+          class="text-xs font-bold text-primary"
           @click="addOccurrence(true)"
         >
           Repeat weekly
@@ -502,10 +502,10 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
-        <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Where and booking</h2>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Where and booking</h2>
       </div>
-      <div class="flex flex-col gap-3.5 px-5 py-[18px]">
-        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-3.5">
+      <div class="flex flex-col gap-3.5 px-5 py-4">
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13.75rem),1fr))] gap-3.5">
           <div class="flex flex-col gap-1.5">
             <label for="f-place" class="small-label">Place</label>
             <select id="f-place" v-model="form.placeId" :disabled="!editor.editable" class="field-input" :aria-invalid="editor.fieldError('placeId') ? 'true' : undefined" :aria-describedby="editor.fieldError('placeId') ? 'err-EventEditorView-1' : undefined" :class="{ invalid: editor.fieldError('placeId') }">
@@ -555,9 +555,9 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
-        <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
       </div>
-      <div class="flex flex-col gap-3.5 px-5 py-[18px]">
+      <div class="flex flex-col gap-3.5 px-5 py-4">
         <div class="flex flex-col gap-1.5">
           <label for="f-slug" class="small-label">Slug</label>
           <input
@@ -565,7 +565,7 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
             v-model="form.slug"
             :readonly="!editor.editable"
             spellcheck="false"
-            class="field-input font-mono text-[13px]"
+            class="field-input font-mono text-sm"
             :aria-invalid="editor.fieldError('slug') ? 'true' : undefined"
             :aria-describedby="editor.fieldError('slug') ? 'err-EventEditorView-5' : undefined"
             :class="{ invalid: editor.fieldError('slug') }"
@@ -577,7 +577,7 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
           <label for="f-internal" class="small-label">Internal name</label>
           <input id="f-internal" v-model="form.internalName" :readonly="!editor.editable" class="field-input" />
         </div>
-        <label class="flex items-center gap-2.5 text-[13px] font-semibold">
+        <label class="flex items-center gap-2.5 text-sm font-semibold">
           <input v-model="form.featured" type="checkbox" :disabled="!editor.editable" class="h-4 w-4 accent-primary" />
           Featured: highlighted in the visitor app's lists
         </label>
@@ -590,10 +590,10 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
 <style scoped>
 .th {
   border-bottom: 1px solid #e5e7eb;
-  padding-top: 10px;
-  padding-bottom: 10px;
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
   text-align: left;
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 800;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -601,19 +601,19 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
 }
 .td {
   border-bottom: 1px solid #f3f4f6;
-  padding-top: 9px;
-  padding-bottom: 9px;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
   vertical-align: middle;
 }
 .occ-input {
-  padding: 7px 9px;
-  font-size: 13px;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.875rem;
 }
 .tag {
   display: inline-block;
   border-radius: 9999px;
-  padding: 3px 9px;
-  font-size: 10px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.625rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.07em;

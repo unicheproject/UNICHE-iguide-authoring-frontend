@@ -17,9 +17,9 @@ const project = useCurrentProject();
     <PageHead :title="current.title" :subtitle="current.subtitle" />
     <SectionTabs :project-id="project.id" :section="current.slug" />
 
-    <div class="rounded-[10px] border bg-card px-[18px] py-4">
-      <strong class="block text-[13px] font-bold">Not available yet</strong>
-      <p class="mt-1 text-[13px] text-muted-foreground">
+    <div class="rounded-lg border bg-card px-4 py-4">
+      <strong class="block text-sm font-bold">Not available yet</strong>
+      <p class="mt-1 text-sm text-muted-foreground">
         {{ current.title }} is part of the iGuide CMS design, but the authoring backend does not offer it yet.
       </p>
     </div>

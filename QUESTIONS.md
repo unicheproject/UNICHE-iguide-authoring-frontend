@@ -77,6 +77,30 @@ None. Backend dependencies are tracked in PLAN.md and the backend's PLAN.md.
 - Consequence: shapes C0d. Either way, formatting is applied once to the whole repository in its own commit,
   so feature diffs stay readable.
 
+### Q-008 — Project → Settings and the Project's short summary
+
+- Kind: spec-change-request
+- Source: owner request 2026-11-19; DECISIONS.md D-072. `12` §3 lists only "Audit log" under Project; `12` §2 gives
+  renaming and deleting Projects to the project manager without saying where; `12` §4 step 1 asks only the name
+  (and the organisation when there are several).
+- Proposed text: `12` §3 Project workspace: "Project: Audit log, Settings". Settings holds the Project's name
+  (written to the Catalogue), its short summary (`localDescription`, kept locally), the read-only slug, and
+  deletion, the last two actions for managers only. `12` §4 step 1: "an optional short summary, saved with the
+  Project once it exists". `03` or `07`: state a CMS limit for the summary (the CMS uses 300 characters, the backend
+  allows 2000).
+- Consequence until resolved: the CMS departs from `12` §3 and §4 as D-072 records.
+
+### Q-009 — The Project slug is not editable
+
+- Kind: spec-change-request
+- Source: owner request 2026-11-19; DECISIONS.md D-073. `12` §4 step 1: "the slug follows the name until edited".
+- Proposed text: `12` §4 step 1: "the slug is made from the name, in lowercase, shown under the name, and cannot be
+  edited; a slug already used in the organisation is answered by asking for a different name".
+- Also (D-075, D-076): every creation dialog with a slug (Places, Points of Interest, Routes, Guides, Events) makes
+  it from the title, without a field. Proposed for `12` §3 Content library or Resource editors: "a new Resource's
+  slug is made from its default-language title and is not asked".
+- Consequence until resolved: the CMS departs from `12` as D-073, D-075, and D-076 record.
+
 ### Open decisions of `09` that shape CMS steps
 
 | `09` | Shapes |

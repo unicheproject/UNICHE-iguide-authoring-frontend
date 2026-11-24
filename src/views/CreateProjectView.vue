@@ -5,10 +5,11 @@
  * Project created but not initialized reopens here at step 2 ("resume initialization", `?resume=<id>`) with the
  * values it already has (DECISIONS.md D-045, backend D-040).
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { ArrowLeft, ArrowRight, Check } from "lucide-vue-next";
 import { ApiError } from "@/platform/api";
-import { createProject, fetchProject, type Project } from "@/platform/catalogue";
+import { createProject, fetchProject, SUMMARY_MAX, updateProject, type Project } from "@/platform/catalogue";
 import { fetchProjectLanguages, type TextDirection } from "@/platform/languages";
 import { fetchSurfaces, type SurfaceName } from "@/platform/surfaces";
 import {
@@ -31,8 +32,10 @@ const route = useRoute();
 
 const orgId = ref("");
 const name = ref("");
-const slug = ref("");
-const slugEdited = ref(false);
+/** Made from the name, always lowercase; never edited (DECISIONS.md D-073). */
+const slug = computed(() => slugify(name.value));
+/** Optional short summary (D-072); the Catalogue does not take one, so it is saved right after creation. */
+const projectSummary = ref("");
 const submitting = ref(false);
 
 const nameError = ref<string | null>(null);
@@ -52,15 +55,10 @@ watch(
   { immediate: true },
 );
 
-// The slug follows the name until the author edits it, as in the mockup.
-watch(name, (value) => {
-  if (!slugEdited.value) slug.value = slugify(value);
+// A new name makes a new slug, so a "slug already used" message no longer applies.
+watch(name, () => {
+  slugError.value = null;
 });
-
-function onSlugInput(event: Event) {
-  slugEdited.value = true;
-  slug.value = (event.target as HTMLInputElement).value;
-}
 
 const selectedOrgName = computed(
   () => manageableOrganisations.value.find((o) => o.id === orgId.value)?.name ?? "",
@@ -68,23 +66,38 @@ const selectedOrgName = computed(
 
 function validate(): boolean {
   nameError.value = name.value.trim() ? null : "Enter a name. It identifies the Project in the Catalogue and in the picker.";
-  slugError.value = SLUG_PATTERN.test(slug.value)
-    ? null
-    : "Use lowercase Latin letters, digits, and single hyphens, for example cycladic-gallery-guide.";
+  slugError.value = !nameError.value && !SLUG_PATTERN.test(slug.value)
+    ? "The name needs at least one letter or digit to make the slug from."
+    : null;
   return !nameError.value && !slugError.value;
 }
 
 async function submit() {
   formError.value = null;
+  if (created.value) return saveEdits();
   if (!validate() || submitting.value) return;
   submitting.value = true;
   try {
-    const project = await createProject(orgId.value, { name: name.value.trim(), slug: slug.value });
+    let project = await createProject(orgId.value, { name: name.value.trim(), slug: slug.value });
+    let summaryFailed = false;
+    if (projectSummary.value.trim()) {
+      // The Project exists from here on: a failed summary never blocks the steps, it is added later in Settings.
+      try {
+        project = await updateProject(project.id, { name: project.name, summary: projectSummary.value.trim() });
+      } catch (e) {
+        if (!(e instanceof ApiError)) throw e;
+        summaryFailed = true;
+      }
+    }
     upsertProject(project);
     created.value = project;
     // A reload or a return from the picker resumes this Project at step 2.
     await router.replace({ query: { resume: project.id } });
-    showToast("Project created", "If you leave now, the picker offers to resume initialization.");
+    if (summaryFailed) {
+      showToast("Project created, summary not saved", "Add the summary later in Project → Settings.", "warning");
+    } else {
+      showToast("Project created", "If you leave now, the picker offers to resume initialization.");
+    }
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
     showError(e);
@@ -93,10 +106,57 @@ async function submit() {
   }
 }
 
+/** Step 1 reopened after creation: the name and summary edited, the slug and organisation kept (D-074). */
+const step1Dirty = computed(
+  () => !!created.value && (name.value.trim() !== created.value.name || projectSummary.value.trim() !== (created.value.summary ?? "")),
+);
+
+async function saveEdits() {
+  const project = created.value!;
+  nameError.value = name.value.trim() ? null : "Enter a name. It identifies the Project in the Catalogue and in the picker.";
+  if (nameError.value || submitting.value) return;
+  if (!step1Dirty.value) {
+    step.value = 2;
+    return;
+  }
+  submitting.value = true;
+  try {
+    const updated = await updateProject(project.id, { name: name.value.trim(), summary: projectSummary.value.trim() });
+    upsertProject(updated);
+    created.value = updated;
+    showToast("Changes saved", "The Project's name and summary are up to date.");
+    step.value = 2;
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e;
+    if (e.status === 400 || e.status === 422) {
+      const byField = e.fieldMessages();
+      if (byField.name) nameError.value = byField.name;
+      if (!byField.name) formError.value = { title: "The changes were not saved", detail: e.message, requestId: e.requestId };
+    } else {
+      formError.value = {
+        title: e.platformUnavailable ? "The UNICHE platform is not reachable" : "The changes were not saved",
+        detail: e.platformUnavailable
+          ? "Nothing was changed. Try again in a moment."
+          : e.status === 403
+            ? `Only managers of ${createdOrgName.value} can rename this Project.`
+            : e.message,
+        requestId: e.requestId,
+      };
+    }
+  } finally {
+    submitting.value = false;
+  }
+}
+
+/** The organisation the created Project belongs to, which cannot change. */
+const createdOrgName = computed(
+  () => manageableOrganisations.value.find((o) => o.id === created.value?.orgId)?.name ?? selectedOrgName.value,
+);
+
 function showError(e: ApiError) {
   switch (e.status) {
     case 409:
-      slugError.value = `Another Project in ${selectedOrgName.value} already uses this slug. Choose a different one.`;
+      slugError.value = `Another Project in ${selectedOrgName.value} already uses the slug ${slug.value}. Choose a different name.`;
       return;
     case 403:
       formError.value = {
@@ -109,7 +169,7 @@ function showError(e: ApiError) {
     case 422:
       formError.value = {
         title: "The UNICHE Catalogue rejected the Project",
-        detail: "Check the name and the slug, then try again.",
+        detail: "Check the name, then try again.",
         requestId: e.requestId,
       };
       return;
@@ -135,6 +195,8 @@ async function resume(projectId: string) {
       return;
     }
     created.value = project;
+    name.value = project.name;
+    projectSummary.value = project.summary ?? "";
     const [languages, surfaces] = await Promise.all([fetchProjectLanguages(projectId), fetchSurfaces(projectId)]);
     if (languages.languages.length) {
       chosenLanguages.value = languages.languages.map((l) => ({
@@ -366,6 +428,45 @@ onBeforeUnmount(() => controller?.abort());
 const step1Done = computed(() => !!created.value);
 const step3Open = computed(() => step1Done.value && styleDone.value);
 
+// Stepper (DECISIONS.md D-071) ------------------------------------------------------------------------------
+// One step on screen at a time. Forward only through each step's primary action; back to any step already reached.
+// Step 1 cannot be undone once the Catalogue created the Project, so going back to it shows the Project read-only.
+
+type StepNumber = 1 | 2 | 3;
+const STEPS: { n: StepNumber; label: string; short: string }[] = [
+  { n: 1, label: "Create the Project", short: "Project" },
+  { n: 2, label: "Template and style", short: "Template" },
+  { n: 3, label: "Languages and surfaces", short: "Languages" },
+];
+const step = ref<StepNumber>(1);
+/** The furthest step the author may open: step 2 once the Project exists, step 3 once the style is confirmed. */
+const furthest = computed<StepNumber>(() => (step3Open.value ? 3 : step1Done.value ? 2 : 1));
+const stepHeading = ref<HTMLElement | null>(null);
+/** Share of the progress rail filled: the middle of the current step's segment. */
+const progress = computed(() => ((step.value - 0.5) / STEPS.length) * 100);
+
+function goTo(n: StepNumber) {
+  if (n > furthest.value || n === step.value) return;
+  step.value = n;
+}
+function back() {
+  if (step.value > 1) step.value = (step.value - 1) as StepNumber;
+}
+function confirmStyle() {
+  styleDone.value = true;
+  step.value = 3;
+}
+
+// The new step's heading takes focus, so keyboard and screen-reader users land on what changed (`14` §4).
+watch(step, async () => {
+  await nextTick();
+  stepHeading.value?.focus();
+});
+// Step 1 succeeding, or a resumed Project loading, moves on to step 2.
+watch(created, (project, before) => {
+  if (project && !before) step.value = 2;
+});
+
 function close() {
   if (window.history.state?.back) {
     router.back();
@@ -377,114 +478,146 @@ function close() {
 
 <template>
   <main class="min-w-0 flex-1 overflow-y-auto px-4 pb-16 pt-6 md:px-7">
-    <div class="mx-auto w-full max-w-[860px] pb-10">
-      <div class="mb-7 flex items-start gap-6">
+    <div class="mx-auto w-full max-w-[53.75rem] pb-10">
+      <div class="mb-6 flex items-start gap-6">
         <div class="min-w-0 flex-1">
-          <div class="mb-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted-foreground">New project</div>
-          <h1 class="text-[26px] font-extrabold leading-tight tracking-[-0.01em]">Create a Project</h1>
-          <p class="mt-1.5 max-w-[560px] text-[13px] text-muted-foreground">
-            The Project is created first, then initialized: pick a Template and a style, then its languages and
-            surfaces. Creation and initialization are separate, so a failed initialization can be resumed later.
+          <h1 class="text-2xl font-bold leading-tight tracking-[-0.01em]">Create a Project</h1>
+          <p class="mt-1.5 max-w-[35rem] text-sm text-muted-foreground">
+            Three steps: create the Project, pick a Template and a style, then its languages and surfaces. If you leave
+            after the first step, the picker lets you resume.
           </p>
         </div>
         <button
           type="button"
-          class="inline-flex flex-shrink-0 items-center gap-[7px] rounded-full border bg-card px-[15px] py-2 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground hover:border-destructive hover:text-destructive"
+          class="inline-flex flex-shrink-0 items-center gap-1.5 rounded-full border bg-card px-3.5 py-2 text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground hover:border-destructive hover:text-destructive"
           @click="close"
         >
-          <span class="text-[13px] leading-none" aria-hidden="true">✕</span>Close
+          <span class="text-sm leading-none" aria-hidden="true">✕</span>Close
         </button>
       </div>
 
       <div
         v-if="resuming || (!created && (projectsState.status === 'loading' || projectsState.status === 'idle'))"
-        class="animate-skeleton rounded-[10px] border bg-card px-[26px] py-6"
+        class="animate-skeleton rounded-lg border bg-card px-6 py-6"
         aria-busy="true"
       >
         <div class="mb-4 h-3.5 w-1/3 rounded bg-[#dcdde2]"></div>
-        <div class="h-11 w-full max-w-[460px] rounded-lg bg-[#e6e7eb]"></div>
+        <div class="h-11 w-full max-w-[28.75rem] rounded-lg bg-[#e6e7eb]"></div>
         <span class="sr-only">{{ resuming ? "Loading the Project" : "Loading your organisations" }}</span>
       </div>
 
-      <div v-else-if="resumeError" role="alert" class="rounded-lg border border-l-[3px] border-l-destructive bg-card px-[18px] py-4">
-        <strong class="block text-[13px] font-bold text-destructive">
+      <div v-else-if="resumeError" role="alert" class="rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-4">
+        <strong class="block text-sm font-bold text-destructive">
           {{ resumeError.status === 404 ? "This Project is not available" : "The Project could not be loaded" }}
         </strong>
-        <p class="mt-1 text-[13px] text-gray-700">
+        <p class="mt-1 text-sm text-gray-700">
           {{ resumeError.status === 404 ? "It no longer exists in the UNICHE Catalogue, or you are no longer a member of it." : resumeError.message }}
         </p>
-        <p v-if="resumeError.requestId" class="mt-1 font-mono text-[11px] text-muted-foreground">Request id {{ resumeError.requestId }}</p>
+        <p v-if="resumeError.requestId" class="mt-1 font-mono text-xs text-muted-foreground">Request id {{ resumeError.requestId }}</p>
       </div>
 
       <div
         v-else-if="!created && !canCreateProjects"
         role="alert"
-        class="rounded-lg border border-l-[3px] border-l-[#855400] bg-card px-[18px] py-4"
+        class="rounded-lg border border-l-[3px] border-l-[#855400] bg-card px-4 py-4"
       >
-        <strong class="block text-[13px] font-bold">You cannot create Projects</strong>
-        <p class="mt-1 text-[13px] text-gray-700">
+        <strong class="block text-sm font-bold">You cannot create Projects</strong>
+        <p class="mt-1 text-sm text-gray-700">
           The UNICHE Catalogue lists no organisation you manage. A manager of your organisation can create the
           Project, or make you a manager in the Catalogue.
         </p>
       </div>
 
-      <div v-else class="flex flex-col gap-4">
+      <template v-else>
+        <!-- Step bar -->
+        <nav aria-label="Steps" class="mb-5">
+          <p class="mb-2 text-xs font-semibold text-muted-foreground sm:hidden">
+            Step {{ step }} of {{ STEPS.length }} · <span class="text-foreground">{{ STEPS[step - 1].label }}</span>
+          </p>
+          <div class="relative h-1.5 overflow-hidden rounded-full bg-[#e5e7eb]" aria-hidden="true">
+            <div
+              class="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
+              :style="{ width: `${progress}%` }"
+            ></div>
+          </div>
+          <ol class="mt-2 grid grid-cols-3 gap-2">
+            <li v-for="s in STEPS" :key="s.n" class="min-w-0">
+              <button
+                type="button"
+                class="group flex w-full min-w-0 items-center gap-2 rounded-lg px-1.5 py-1.5 text-left disabled:cursor-default"
+                :class="s.n !== step && s.n <= furthest ? 'hover:bg-primary/[0.06]' : ''"
+                :disabled="s.n > furthest"
+                :aria-current="s.n === step ? 'step' : undefined"
+                @click="goTo(s.n)"
+              >
+                <span
+                  class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-[1.5px] text-xs font-extrabold tabular-nums transition-colors"
+                  :class="
+                    s.n === step
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : s.n < furthest || (s.n === 2 && styleDone) || (s.n === 1 && step1Done)
+                        ? 'border-primary bg-card text-primary'
+                        : 'border-gray-300 bg-card text-muted-foreground'
+                  "
+                  aria-hidden="true"
+                >
+                  <Check v-if="s.n !== step && ((s.n === 1 && step1Done) || (s.n === 2 && styleDone))" class="h-3 w-3" :stroke-width="3.5" />
+                  <template v-else>{{ s.n }}</template>
+                </span>
+                <span class="min-w-0">
+                  <span
+                    class="block truncate text-xs font-bold"
+                    :class="s.n === step ? 'text-foreground' : s.n <= furthest ? 'text-primary' : 'text-muted-foreground'"
+                  >
+                    <span class="hidden sm:inline">{{ s.label }}</span><span class="sm:hidden">{{ s.short }}</span>
+                  </span>
+                  <span class="sr-only">
+                    {{ s.n === step ? ", current step" : (s.n === 1 && step1Done) || (s.n === 2 && styleDone) ? ", done" : s.n > furthest ? ", not available yet" : "" }}
+                  </span>
+                </span>
+              </button>
+            </li>
+          </ol>
+        </nav>
+
         <!-- Step 1 -->
-        <form
-          novalidate
-          class="rounded-[10px] border bg-card px-[26px] py-6"
-          :class="step1Done ? '' : 'border-primary shadow-[0_4px_18px_rgba(76,29,139,0.08)]'"
-          aria-labelledby="step-1-title"
-          @submit.prevent="submit"
-        >
-          <div class="mb-5 flex items-center gap-3">
-            <span
-              class="flex h-[26px] w-[26px] flex-shrink-0 items-center justify-center rounded-full border-[1.5px] border-primary bg-primary text-xs font-extrabold text-primary-foreground"
-              aria-hidden="true"
-            >
-              1
-            </span>
-            <h2 id="step-1-title" class="min-w-0 flex-1 text-[13px] font-extrabold tracking-[0.02em]">
-              Create the Project
-            </h2>
-            <span v-if="step1Done" class="text-[10px] font-extrabold uppercase tracking-[0.08em] text-[#0c6d62]">Created</span>
-          </div>
+        <section v-if="step === 1" class="rounded-lg border bg-card px-6 py-6" aria-labelledby="step-1-title">
+          <h2 id="step-1-title" ref="stepHeading" tabindex="-1" class="mb-1 text-lg font-extrabold focus:outline-none">Create the Project</h2>
+          <p class="mb-5 text-sm text-muted-foreground">
+            {{ created ? "The Project already exists. You can still change its name and summary." : "The Project is created in the UNICHE Catalogue as soon as you continue." }}
+          </p>
 
-          <div v-if="created" class="flex flex-wrap items-baseline gap-3 pl-[38px]">
-            <span class="text-[15px] font-bold">{{ created.name }}</span>
-            <span class="font-mono text-xs text-muted-foreground">{{ created.slug }}</span>
-          </div>
-
-          <div v-else class="flex flex-col gap-4 pl-[38px]">
+          <form novalidate class="flex flex-col gap-4" aria-labelledby="step-1-title" @submit.prevent="submit">
             <div
               v-if="formError"
               role="alert"
               class="rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-3"
             >
-              <strong class="block text-[13px] font-bold text-destructive">{{ formError.title }}</strong>
-              <p class="mt-0.5 text-[13px] text-gray-700">{{ formError.detail }}</p>
-              <p v-if="formError.requestId" class="mt-0.5 font-mono text-[11px] text-muted-foreground">
+              <strong class="block text-sm font-bold text-destructive">{{ formError.title }}</strong>
+              <p class="mt-0.5 text-sm text-gray-700">{{ formError.detail }}</p>
+              <p v-if="formError.requestId" class="mt-0.5 font-mono text-xs text-muted-foreground">
                 Request id {{ formError.requestId }}
               </p>
             </div>
 
-            <div class="flex flex-col gap-[7px]">
-              <label for="project-org" class="text-[11px] font-extrabold uppercase tracking-[0.08em] text-gray-700">
+            <div class="flex flex-col gap-1.5">
+              <label for="project-org" class="text-xs font-extrabold uppercase tracking-[0.08em] text-gray-700">
                 Organisation
               </label>
+              <span v-if="created" id="project-org" class="text-base font-semibold">{{ createdOrgName }}</span>
               <select
-                v-if="manageableOrganisations.length > 1"
+                v-else-if="manageableOrganisations.length > 1"
                 id="project-org"
                 v-model="orgId"
-                class="w-full max-w-[460px] rounded-lg border-[1.5px] bg-card px-3.5 py-3 text-[15px] focus:border-primary focus:outline-none"
+                class="w-full max-w-[28.75rem] rounded-lg border-[1.5px] bg-card px-3.5 py-3 text-base focus:border-primary focus:outline-none"
               >
                 <option v-for="org in manageableOrganisations" :key="org.id" :value="org.id">{{ org.name }}</option>
               </select>
-              <span v-else id="project-org" class="text-[15px] font-semibold">{{ selectedOrgName }}</span>
+              <span v-else id="project-org" class="text-base font-semibold">{{ selectedOrgName }}</span>
             </div>
 
-            <div class="flex flex-col gap-[7px]">
-              <label for="project-name" class="text-[11px] font-extrabold uppercase tracking-[0.08em] text-gray-700">
+            <div class="flex flex-col gap-1.5">
+              <label for="project-name" class="text-xs font-extrabold uppercase tracking-[0.08em] text-gray-700">
                 Project name
               </label>
               <input
@@ -493,337 +626,327 @@ function close() {
                 type="text"
                 autocomplete="off"
                 placeholder="Cycladic Gallery Guide"
-                :aria-invalid="!!nameError"
-                :aria-describedby="nameError ? 'project-name-error' : undefined"
-                class="w-full max-w-[460px] rounded-lg border-[1.5px] px-3.5 py-3 text-[15px] focus:border-primary focus:outline-none"
-                :class="nameError ? 'border-destructive' : ''"
+                :aria-invalid="!!nameError || !!slugError"
+                :aria-describedby="[nameError ? 'project-name-error' : '', 'project-slug', 'project-slug-help'].filter(Boolean).join(' ')"
+                class="w-full max-w-[28.75rem] rounded-lg border-[1.5px] px-3.5 py-3 text-base focus:border-primary focus:outline-none"
+                :class="nameError || slugError ? 'border-destructive' : ''"
               />
               <span v-if="nameError" id="project-name-error" class="text-xs text-destructive">{{ nameError }}</span>
-            </div>
-
-            <div class="flex flex-col gap-[7px]">
-              <label for="project-slug" class="text-[11px] font-extrabold uppercase tracking-[0.08em] text-gray-700">
-                Slug
-              </label>
-              <input
-                id="project-slug"
-                :value="slug"
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="cycladic-gallery-guide"
-                :aria-invalid="!!slugError"
-                aria-describedby="project-slug-help"
-                class="w-full max-w-[460px] rounded-lg border-[1.5px] px-3.5 py-2.5 font-mono text-[13px] focus:border-primary focus:outline-none"
-                :class="slugError ? 'border-destructive' : ''"
-                @input="onSlugInput"
-              />
-              <span v-if="slugError" id="project-slug-help" class="text-xs text-destructive">{{ slugError }}</span>
+              <!-- The slug is made from the name and cannot be edited (DECISIONS.md D-073). -->
+              <p id="project-slug" class="flex max-w-[28.75rem] flex-wrap items-baseline gap-x-2 text-xs">
+                <span class="font-semibold text-gray-700">Slug</span>
+                <span v-if="created" class="break-all font-mono lowercase text-foreground">{{ created.slug }}</span>
+                <span v-else class="break-all font-mono lowercase" :class="slug ? 'text-foreground' : 'text-muted-foreground'">{{ slug || "made from the name" }}</span>
+              </p>
+              <span v-if="created" id="project-slug-help" class="sr-only">The slug stays as it was when the Project was created.</span>
+              <span v-else-if="slugError" id="project-slug-help" class="text-xs text-destructive">{{ slugError }}</span>
               <span v-else id="project-slug-help" class="text-xs text-muted-foreground">
-                {{ slugEdited ? "Unique within the organisation." : "Updates with the name until you edit it." }}
+                Made from the name. It cannot be changed later: links and QR codes use it.
               </span>
             </div>
 
-            <div>
+            <div class="flex flex-col gap-1.5">
+              <label for="project-summary" class="text-xs font-extrabold uppercase tracking-[0.08em] text-gray-700">
+                Short summary <span class="font-medium normal-case tracking-normal text-muted-foreground">(optional)</span>
+              </label>
+              <textarea
+                id="project-summary"
+                v-model="projectSummary"
+                rows="3"
+                :maxlength="SUMMARY_MAX"
+                placeholder="An audio and kiosk guide to the Cycladic collection, for visitors of all ages."
+                aria-describedby="project-summary-help project-summary-count"
+                class="w-full max-w-[28.75rem] resize-y rounded-lg border-[1.5px] px-3.5 py-2.5 text-sm focus:border-primary focus:outline-none"
+              ></textarea>
+              <div class="flex max-w-[28.75rem] items-start justify-between gap-4 text-xs">
+                <span id="project-summary-help" class="text-muted-foreground">One or two sentences on what this Project is. You can change it later in Settings.</span>
+                <span
+                  id="project-summary-count"
+                  class="shrink-0 tabular-nums"
+                  :class="SUMMARY_MAX - projectSummary.length < 20 ? 'font-semibold text-[#855400]' : 'text-muted-foreground'"
+                  aria-live="polite"
+                >
+                  {{ SUMMARY_MAX - projectSummary.length }} left
+                </span>
+              </div>
+            </div>
+
+            <div class="mt-2 flex flex-wrap items-center justify-end gap-3 border-t pt-5">
               <button
                 type="submit"
                 :disabled="submitting"
-                class="rounded-full bg-primary px-[26px] py-3 text-[11px] font-bold uppercase tracking-[0.06em] text-primary-foreground hover:bg-[#3a1469] disabled:cursor-not-allowed disabled:opacity-60"
+                class="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-xs font-bold uppercase tracking-[0.06em] text-primary-foreground hover:bg-[#3a1469] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {{ submitting ? "Creating…" : "Create Project" }}
+                <template v-if="created">{{ submitting ? "Saving…" : step1Dirty ? "Save and continue" : "Continue" }}</template>
+                <template v-else>{{ submitting ? "Creating…" : "Create Project" }}</template>
+                <ArrowRight v-if="!submitting" class="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
-          </div>
-        </form>
+          </form>
+        </section>
 
         <!-- Step 2 -->
-        <section
-          class="rounded-[10px] border bg-card px-[26px] py-6"
-          :class="step1Done && !styleDone ? 'border-primary shadow-[0_4px_18px_rgba(76,29,139,0.08)]' : ''"
-          aria-labelledby="step-2-title"
-        >
-          <div class="mb-5 flex items-center gap-3">
-            <span
-              class="flex h-[26px] w-[26px] flex-shrink-0 items-center justify-center rounded-full border-[1.5px] text-xs font-extrabold"
-              :class="step1Done ? 'border-primary bg-primary text-primary-foreground' : 'border-gray-300 bg-card text-muted-foreground'"
-              aria-hidden="true"
-            >
-              2
-            </span>
-            <h2 id="step-2-title" class="min-w-0 flex-1 text-[13px] font-extrabold tracking-[0.02em]" :class="step1Done ? '' : 'text-muted-foreground'">
-              Pick a Template and a style
-            </h2>
-            <span v-if="!step1Done" class="text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">Locked</span>
+        <section v-else-if="step === 2" class="rounded-lg border bg-card px-6 py-6" aria-labelledby="step-2-title">
+          <h2 id="step-2-title" ref="stepHeading" tabindex="-1" class="mb-1 text-lg font-extrabold focus:outline-none">Pick a Template and a style</h2>
+          <p class="mb-5 text-sm text-muted-foreground">The Template sets the content kinds and Categories; the style sets fonts, colours, and shapes.</p>
+
+          <div v-if="templatesLoading" class="animate-skeleton grid grid-cols-[repeat(auto-fit,minmax(min(100%,14.375rem),1fr))] gap-2.5" aria-busy="true">
+            <div v-for="n in 3" :key="n" class="h-[5.75rem] rounded-lg bg-[#e6e7eb]"></div>
+            <span class="sr-only">Loading Templates</span>
           </div>
 
-          <fieldset :disabled="!step1Done" class="min-w-0 pl-[38px]" :class="step1Done ? '' : 'opacity-60'">
-            <legend class="sr-only">Template and style</legend>
+          <div v-else-if="templatesError" role="alert" class="rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-3">
+            <strong class="block text-sm font-bold text-destructive">
+              {{ templatesError.platformUnavailable ? "The UNICHE platform is not reachable" : "The Templates could not be loaded" }}
+            </strong>
+            <p v-if="templatesError.requestId" class="mt-0.5 font-mono text-xs text-muted-foreground">Request id {{ templatesError.requestId }}</p>
+            <button type="button" class="mt-2 text-xs font-bold text-primary hover:underline" @click="loadTemplates">Try again</button>
+          </div>
 
-            <div v-if="templatesLoading" class="animate-skeleton grid grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))] gap-2.5" aria-busy="true">
-              <div v-for="n in 3" :key="n" class="h-[92px] rounded-[10px] bg-[#e6e7eb]"></div>
-              <span class="sr-only">Loading Templates</span>
-            </div>
-
-            <div v-else-if="templatesError" role="alert" class="rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-3">
-              <strong class="block text-[13px] font-bold text-destructive">
-                {{ templatesError.platformUnavailable ? "The UNICHE platform is not reachable" : "The Templates could not be loaded" }}
-              </strong>
-              <p v-if="templatesError.requestId" class="mt-0.5 font-mono text-[11px] text-muted-foreground">Request id {{ templatesError.requestId }}</p>
-              <button type="button" class="mt-2 text-xs font-bold text-primary hover:underline" @click="loadTemplates">Try again</button>
-            </div>
-
-            <template v-else-if="template">
-              <h3 id="template-label" class="mb-2.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-gray-700">Template</h3>
-              <div class="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))] gap-2.5" role="group" aria-labelledby="template-label">
-                <button
-                  v-for="t in templates"
-                  :key="t.id"
-                  type="button"
-                  :aria-pressed="t.id === templateId"
-                  class="flex flex-col gap-[5px] rounded-[10px] border-[1.5px] px-4 py-3.5 text-left hover:border-primary"
-                  :class="t.id === templateId ? 'border-primary bg-primary/[0.05]' : 'border-gray-200 bg-card'"
-                  @click="chooseTemplate(t.id)"
-                >
-                  <span class="flex items-baseline gap-[7px]">
-                    <span class="text-[13px] font-bold">{{ t.name }}</span>
-                    <span class="font-mono text-[10px] text-muted-foreground">v{{ t.version }}</span>
-                  </span>
-                  <span class="block text-xs leading-normal text-gray-700">{{ t.description }}</span>
-                  <span class="mt-0.5 block text-[10px] font-bold uppercase tracking-[0.07em] text-muted-foreground">
-                    {{ t.supportedSurfaces.join(", ") }}
-                  </span>
-                </button>
-              </div>
-
-              <h3 id="style-label" class="mb-2.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-gray-700">Style</h3>
-              <div class="mb-6 flex flex-wrap items-start gap-4">
-                <div class="flex min-w-[min(100%,320px)] flex-[1_1_320px] flex-col gap-[11px]">
-                  <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,92px),1fr))] gap-2" role="group" aria-labelledby="style-label">
-                    <button
-                      v-for="p in template.stylePresets"
-                      :key="p.key"
-                      type="button"
-                      :aria-pressed="p.key === presetKey"
-                      :aria-label="`${p.name}${p.suggested ? ', suggested' : ''}: ${presetSummary(p)}`"
-                      :title="`${p.name} — ${presetSummary(p)}`"
-                      class="flex flex-col overflow-hidden rounded-[9px] border-[1.5px] bg-card p-0 text-left"
-                      :class="p.key === presetKey ? 'border-primary shadow-[0_0_0_2.5px_rgba(76,29,139,0.16)]' : 'border-gray-200'"
-                      @click="choosePreset(p.key)"
-                    >
-                      <span
-                        class="flex w-full items-center gap-[5px] px-[9px] pb-2 pt-[9px]"
-                        :style="{
-                          background: p.primaryColor,
-                          borderRadius: p.cornerRadius === 'SHARP' ? '0' : '7px 7px 0 0',
-                        }"
-                      >
-                        <span class="text-base font-bold leading-none" :style="{ fontFamily: `'${fontFamily(p.headingFont)}', serif`, color: inkOn(p.primaryColor) }">Aa</span>
-                        <span class="ml-auto flex gap-[3px]" aria-hidden="true">
-                          <span class="h-2.5 w-2.5 border border-black/10" :style="{ background: p.backgroundColor, borderRadius: p.cornerRadius === 'SHARP' ? '1px' : '999px' }"></span>
-                          <span class="h-2.5 w-2.5 border border-black/10" :style="{ background: p.textColor, borderRadius: p.cornerRadius === 'SHARP' ? '1px' : '999px' }"></span>
-                        </span>
-                      </span>
-                      <span class="flex w-full flex-col px-[9px] pb-2 pt-1.5" :class="p.key === presetKey ? 'bg-primary/[0.05]' : ''">
-                        <span class="text-[11px] font-bold leading-tight">{{ p.name }}</span>
-                        <span class="text-[9px] font-extrabold uppercase tracking-[0.06em]" :class="p.key === presetKey ? 'text-primary' : 'text-muted-foreground'">
-                          {{ p.key === presetKey ? "Selected" : p.suggested ? "Suggested" : " " }}
-                        </span>
-                      </span>
-                    </button>
-                  </div>
-                  <p v-if="preset" class="text-xs text-muted-foreground">
-                    <strong class="text-foreground">{{ preset.name }}</strong> · {{ presetSummary(preset) }}. {{ preset.description }}
-                  </p>
-                </div>
-
-                <figure v-if="preset" class="w-[200px] flex-shrink-0" aria-label="Preview of the Home Page in the chosen style">
-                  <div
-                    class="overflow-hidden border border-black/10 shadow-sm"
-                    :style="{ background: preset.backgroundColor, borderRadius: RADIUS[preset.cornerRadius]?.card === '0px' ? '2px' : '12px', fontFamily: `'${fontFamily(preset.bodyFont)}', sans-serif` }"
-                  >
-                    <div class="flex items-center gap-1.5 px-2.5 py-2" :style="{ background: preset.primaryColor, color: inkOn(preset.primaryColor) }">
-                      <span class="min-w-0 flex-1 truncate text-[11px] font-bold" :style="{ fontFamily: `'${fontFamily(preset.headingFont)}', serif` }">
-                        {{ created?.name || name || "Project name" }}
-                      </span>
-                      <span v-if="chosenLanguages.length > 1" class="rounded-full border border-current px-1.5 text-[8px] font-bold">{{ defaultLanguage }} ▾</span>
-                    </div>
-                    <div class="flex flex-col p-2.5" :style="{ gap: DENSITY[preset.density]?.gap, color: preset.textColor }">
-                      <span class="text-sm font-bold" :style="{ fontFamily: `'${fontFamily(preset.headingFont)}', serif` }">Home</span>
-                      <span
-                        v-for="n in 2"
-                        :key="n"
-                        class="block border border-black/10"
-                        :style="{ borderRadius: RADIUS[preset.cornerRadius]?.card, padding: DENSITY[preset.density]?.pad, background: preset.backgroundColor }"
-                      >
-                        <span class="block h-1.5 w-3/4 rounded-sm" :style="{ background: preset.textColor, opacity: 0.18 }"></span>
-                      </span>
-                      <span class="inline-block self-start rounded-full px-2 py-0.5 text-[9px] font-bold" :style="{ background: preset.secondaryColor, color: inkOn(preset.secondaryColor) }">
-                        Explore
-                      </span>
-                    </div>
-                  </div>
-                  <figcaption class="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-                    {{ surfacesToSend.join(" · ") || "No surface" }} · the Home Page in {{ preset.name }}, before any content.
-                  </figcaption>
-                </figure>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  class="rounded-full border-[1.5px] border-primary px-[26px] py-3 text-[11px] font-bold uppercase tracking-[0.06em]"
-                  :class="styleDone ? 'bg-card text-primary' : 'bg-primary text-primary-foreground hover:bg-[#3a1469]'"
-                  @click="styleDone = true"
-                >
-                  {{ styleDone ? "Style confirmed" : "Continue" }}
-                </button>
-                <span class="text-xs text-muted-foreground" aria-live="polite">
-                  {{
-                    styleDone
-                      ? "Languages and surfaces are unlocked below. Change the Template or style any time before initializing."
-                      : `${template.name} in ${preset?.name}. Continue to choose languages and surfaces.`
-                  }}
+          <template v-else-if="template">
+            <h3 id="template-label" class="mb-2.5 text-xs font-extrabold uppercase tracking-[0.08em] text-gray-700">Template</h3>
+            <div class="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14.375rem),1fr))] gap-2.5" role="group" aria-labelledby="template-label">
+              <button
+                v-for="t in templates"
+                :key="t.id"
+                type="button"
+                :aria-pressed="t.id === templateId"
+                class="flex flex-col gap-1 rounded-lg border-[1.5px] px-4 py-3.5 text-left hover:border-primary"
+                :class="t.id === templateId ? 'border-primary bg-primary/[0.05]' : 'border-gray-200 bg-card'"
+                @click="chooseTemplate(t.id)"
+              >
+                <span class="flex items-baseline gap-1.5">
+                  <span class="text-sm font-bold">{{ t.name }}</span>
+                  <span class="font-mono text-2xs text-muted-foreground">v{{ t.version }}</span>
                 </span>
+                <span class="block text-xs leading-normal text-gray-700">{{ t.description }}</span>
+                <span class="mt-0.5 block text-2xs font-bold uppercase tracking-[0.07em] text-muted-foreground">
+                  {{ t.supportedSurfaces.join(", ") }}
+                </span>
+              </button>
+            </div>
+
+            <h3 id="style-label" class="mb-2.5 text-xs font-extrabold uppercase tracking-[0.08em] text-gray-700">Style</h3>
+            <div class="flex flex-wrap items-start gap-4">
+              <div class="flex min-w-[min(100%,20rem)] flex-[1_1_20rem] flex-col gap-2.5">
+                <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.75rem),1fr))] gap-2" role="group" aria-labelledby="style-label">
+                  <button
+                    v-for="p in template.stylePresets"
+                    :key="p.key"
+                    type="button"
+                    :aria-pressed="p.key === presetKey"
+                    :aria-label="`${p.name}${p.suggested ? ', suggested' : ''}: ${presetSummary(p)}`"
+                    :title="`${p.name} — ${presetSummary(p)}`"
+                    class="flex flex-col overflow-hidden rounded-lg border-[1.5px] bg-card p-0 text-left"
+                    :class="p.key === presetKey ? 'border-primary shadow-[0_0_0_2.5px_rgba(76,29,139,0.16)]' : 'border-gray-200'"
+                    @click="choosePreset(p.key)"
+                  >
+                    <span
+                      class="flex w-full items-center gap-1 px-2 pb-2 pt-2"
+                      :style="{
+                        background: p.primaryColor,
+                        borderRadius: p.cornerRadius === 'SHARP' ? '0' : '7px 7px 0 0',
+                      }"
+                    >
+                      <span class="text-base font-bold leading-none" :style="{ fontFamily: `'${fontFamily(p.headingFont)}', serif`, color: inkOn(p.primaryColor) }">Aa</span>
+                      <span class="ml-auto flex gap-0.5" aria-hidden="true">
+                        <span class="h-2.5 w-2.5 border border-black/10" :style="{ background: p.backgroundColor, borderRadius: p.cornerRadius === 'SHARP' ? '1px' : '999px' }"></span>
+                        <span class="h-2.5 w-2.5 border border-black/10" :style="{ background: p.textColor, borderRadius: p.cornerRadius === 'SHARP' ? '1px' : '999px' }"></span>
+                      </span>
+                    </span>
+                    <span class="flex w-full flex-col px-2 pb-2 pt-1.5" :class="p.key === presetKey ? 'bg-primary/[0.05]' : ''">
+                      <span class="text-xs font-bold leading-tight">{{ p.name }}</span>
+                      <span class="text-2xs font-extrabold uppercase tracking-[0.06em]" :class="p.key === presetKey ? 'text-primary' : 'text-muted-foreground'">
+                        {{ p.key === presetKey ? "Selected" : p.suggested ? "Suggested" : " " }}
+                      </span>
+                    </span>
+                  </button>
+                </div>
+                <p v-if="preset" class="text-xs text-muted-foreground">
+                  <strong class="text-foreground">{{ preset.name }}</strong> · {{ presetSummary(preset) }}. {{ preset.description }}
+                </p>
               </div>
-            </template>
-          </fieldset>
+
+              <figure v-if="preset" class="w-[12.5rem] flex-shrink-0" aria-label="Preview of the Home Page in the chosen style">
+                <div
+                  class="overflow-hidden border border-black/10 shadow-sm"
+                  :style="{ background: preset.backgroundColor, borderRadius: RADIUS[preset.cornerRadius]?.card === '0px' ? '2px' : '12px', fontFamily: `'${fontFamily(preset.bodyFont)}', sans-serif` }"
+                >
+                  <div class="flex items-center gap-1.5 px-2.5 py-2" :style="{ background: preset.primaryColor, color: inkOn(preset.primaryColor) }">
+                    <span class="min-w-0 flex-1 truncate text-xs font-bold" :style="{ fontFamily: `'${fontFamily(preset.headingFont)}', serif` }">
+                      {{ created?.name || name || "Project name" }}
+                    </span>
+                    <span v-if="chosenLanguages.length > 1" class="rounded-full border border-current px-1.5 text-2xs font-bold">{{ defaultLanguage }} ▾</span>
+                  </div>
+                  <div class="flex flex-col p-2.5" :style="{ gap: DENSITY[preset.density]?.gap, color: preset.textColor }">
+                    <span class="text-sm font-bold" :style="{ fontFamily: `'${fontFamily(preset.headingFont)}', serif` }">Home</span>
+                    <span
+                      v-for="n in 2"
+                      :key="n"
+                      class="block border border-black/10"
+                      :style="{ borderRadius: RADIUS[preset.cornerRadius]?.card, padding: DENSITY[preset.density]?.pad, background: preset.backgroundColor }"
+                    >
+                      <span class="block h-1.5 w-3/4 rounded-sm" :style="{ background: preset.textColor, opacity: 0.18 }"></span>
+                    </span>
+                    <span class="inline-block self-start rounded-full px-2 py-0.5 text-2xs font-bold" :style="{ background: preset.secondaryColor, color: inkOn(preset.secondaryColor) }">
+                      Explore
+                    </span>
+                  </div>
+                </div>
+                <figcaption class="mt-1.5 text-xs leading-snug text-muted-foreground">
+                  {{ surfacesToSend.join(" · ") || "No surface" }} · the Home Page in {{ preset.name }}, before any content.
+                </figcaption>
+              </figure>
+            </div>
+          </template>
+
+          <div class="mt-6 flex flex-wrap items-center gap-3 border-t pt-5">
+            <button
+              type="button"
+              class="inline-flex items-center gap-2 rounded-full border-[1.5px] bg-card px-5 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-gray-700 hover:border-primary hover:text-primary"
+              @click="back"
+            >
+              <ArrowLeft class="h-3.5 w-3.5" aria-hidden="true" /> Back
+            </button>
+            <span class="min-w-0 flex-1 text-xs text-muted-foreground">
+              <span v-if="template && preset" class="hidden sm:inline">{{ template.name }} in {{ preset.name }}</span>
+            </span>
+            <button
+              type="button"
+              :disabled="!template || !preset"
+              class="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-xs font-bold uppercase tracking-[0.06em] text-primary-foreground hover:bg-[#3a1469] disabled:cursor-not-allowed disabled:opacity-60"
+              @click="confirmStyle"
+            >
+              Continue <ArrowRight class="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
         </section>
 
         <!-- Step 3 -->
-        <section
-          class="rounded-[10px] border bg-card px-[26px] py-6"
-          :class="step3Open ? 'border-primary shadow-[0_4px_18px_rgba(76,29,139,0.08)]' : ''"
-          aria-labelledby="step-3-title"
-        >
-          <div class="mb-5 flex items-center gap-3">
-            <span
-              class="flex h-[26px] w-[26px] flex-shrink-0 items-center justify-center rounded-full border-[1.5px] text-xs font-extrabold"
-              :class="step3Open ? 'border-primary bg-primary text-primary-foreground' : 'border-gray-300 bg-card text-muted-foreground'"
-              aria-hidden="true"
-            >
-              3
-            </span>
-            <h2 id="step-3-title" class="min-w-0 flex-1 text-[13px] font-extrabold tracking-[0.02em]" :class="step3Open ? '' : 'text-muted-foreground'">
-              Languages and surfaces
-            </h2>
-            <span v-if="!step3Open" class="text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">Locked</span>
+        <section v-else class="rounded-lg border bg-card px-6 py-6" aria-labelledby="step-3-title">
+          <h2 id="step-3-title" ref="stepHeading" tabindex="-1" class="mb-1 text-lg font-extrabold focus:outline-none">Languages and surfaces</h2>
+          <p class="mb-5 text-sm text-muted-foreground">Which languages the content is written in, and where visitors use the app.</p>
+
+          <div
+            v-if="initErrors"
+            role="alert"
+            class="mb-4 rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-3"
+          >
+            <strong class="block text-sm font-bold text-destructive">{{ initErrors.title }}</strong>
+            <ul class="mt-1 list-disc pl-5 text-sm text-gray-700">
+              <li v-for="item in initErrors.items" :key="item">{{ item }}</li>
+            </ul>
+            <p v-if="initErrors.requestId" class="mt-0.5 font-mono text-xs text-muted-foreground">Request id {{ initErrors.requestId }}</p>
           </div>
 
-          <fieldset :disabled="!step3Open || !template" class="min-w-0 pl-[38px]" :class="step3Open ? '' : 'opacity-60'">
-            <legend class="sr-only">Languages and surfaces</legend>
-
-            <div
-              v-if="initErrors"
-              role="alert"
-              class="mb-4 rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-3"
-            >
-              <strong class="block text-[13px] font-bold text-destructive">{{ initErrors.title }}</strong>
-              <ul class="mt-1 list-disc pl-5 text-[13px] text-gray-700">
-                <li v-for="item in initErrors.items" :key="item">{{ item }}</li>
-              </ul>
-              <p v-if="initErrors.requestId" class="mt-0.5 font-mono text-[11px] text-muted-foreground">Request id {{ initErrors.requestId }}</p>
-            </div>
-
-            <div class="mb-5 grid gap-6 md:grid-cols-2">
-              <div>
-                <h3 class="mb-2.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-gray-700">Languages</h3>
-                <ul class="flex flex-col gap-1.5">
-                  <li
-                    v-for="l in chosenLanguages"
-                    :key="l.languageCode"
-                    class="flex items-center gap-2 rounded-lg border px-3 py-2"
+          <div class="mb-5 grid gap-6 md:grid-cols-2">
+            <div>
+              <h3 class="mb-2.5 text-xs font-extrabold uppercase tracking-[0.08em] text-gray-700">Languages</h3>
+              <ul class="flex flex-col gap-1.5">
+                <li
+                  v-for="l in chosenLanguages"
+                  :key="l.languageCode"
+                  class="flex items-center gap-2 rounded-lg border px-3 py-2"
+                >
+                  <span class="min-w-0 flex-1 text-sm font-semibold" :lang="l.languageCode" :dir="l.direction === 'RTL' ? 'rtl' : undefined">{{ l.displayName }}</span>
+                  <span
+                    v-if="l.languageCode === defaultLanguage"
+                    class="rounded-full bg-primary/[0.1] px-2 py-0.5 text-2xs font-extrabold uppercase tracking-[0.07em] text-primary"
                   >
-                    <span class="min-w-0 flex-1 text-[13px] font-semibold" :lang="l.languageCode" :dir="l.direction === 'RTL' ? 'rtl' : undefined">{{ l.displayName }}</span>
-                    <span
-                      v-if="l.languageCode === defaultLanguage"
-                      class="rounded-full bg-primary/[0.1] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.07em] text-primary"
-                    >
-                      Default
-                    </span>
-                    <button
-                      v-else
-                      type="button"
-                      class="text-[11px] font-bold text-primary hover:underline"
-                      :aria-label="`Make ${l.displayName} the default language`"
-                      @click="makeDefault(l.languageCode)"
-                    >
-                      Make default
-                    </button>
-                    <button
-                      type="button"
-                      class="text-[11px] font-bold text-muted-foreground hover:text-destructive"
-                      :aria-label="`Remove ${l.displayName}`"
-                      @click="removeLanguage(l.languageCode)"
-                    >
-                      ✕
-                    </button>
-                  </li>
-                </ul>
-                <div class="mt-2 flex gap-2">
-                  <label for="add-language" class="sr-only">Add a language</label>
-                  <select id="add-language" v-model="addLanguageCode" class="min-w-0 flex-1 rounded-lg border-[1.5px] bg-card px-2.5 py-2 text-[13px]">
-                    <option value="">Add a language…</option>
-                    <option v-for="k in addableLanguages" :key="k.code" :value="k.code">{{ k.displayName }} ({{ k.englishName }})</option>
-                  </select>
+                    Default
+                  </span>
+                  <button
+                    v-else
+                    type="button"
+                    class="text-xs font-bold text-primary hover:underline"
+                    :aria-label="`Make ${l.displayName} the default language`"
+                    @click="makeDefault(l.languageCode)"
+                  >
+                    Make default
+                  </button>
                   <button
                     type="button"
-                    :disabled="!addLanguageCode"
-                    class="rounded-full border px-3.5 text-[11px] font-bold uppercase tracking-[0.06em] text-primary disabled:opacity-50"
-                    @click="addLanguage"
+                    class="text-xs font-bold text-muted-foreground hover:text-destructive"
+                    :aria-label="`Remove ${l.displayName}`"
+                    @click="removeLanguage(l.languageCode)"
                   >
-                    Add
+                    ✕
                   </button>
-                </div>
-                <p class="mt-1.5 text-xs text-muted-foreground">The default language is the one every text needs before content can go live.</p>
+                </li>
+              </ul>
+              <div class="mt-2 flex gap-2">
+                <label for="add-language" class="sr-only">Add a language</label>
+                <select id="add-language" v-model="addLanguageCode" class="min-w-0 flex-1 rounded-lg border-[1.5px] bg-card px-2.5 py-2 text-sm">
+                  <option value="">Add a language…</option>
+                  <option v-for="k in addableLanguages" :key="k.code" :value="k.code">{{ k.displayName }} ({{ k.englishName }})</option>
+                </select>
+                <button
+                  type="button"
+                  :disabled="!addLanguageCode"
+                  class="rounded-full border px-3.5 text-xs font-bold uppercase tracking-[0.06em] text-primary disabled:opacity-50"
+                  @click="addLanguage"
+                >
+                  Add
+                </button>
               </div>
+              <p class="mt-1.5 text-xs text-muted-foreground">The default language is the one every text needs before content can go live.</p>
+            </div>
 
-              <div v-if="template">
-                <h3 class="mb-2.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-gray-700">Surfaces</h3>
-                <ul class="flex flex-col gap-1.5">
-                  <li
-                    v-for="s in template.supportedSurfaces"
-                    :key="s"
-                    class="flex items-center gap-3 rounded-lg border px-3 py-2"
-                    :class="chosenSurfaces.has(s) ? 'bg-primary/[0.05]' : 'bg-muted'"
+            <div v-if="template">
+              <h3 class="mb-2.5 text-xs font-extrabold uppercase tracking-[0.08em] text-gray-700">Surfaces</h3>
+              <ul class="flex flex-col gap-1.5">
+                <li
+                  v-for="s in template.supportedSurfaces"
+                  :key="s"
+                  class="flex items-center gap-3 rounded-lg border px-3 py-2"
+                  :class="chosenSurfaces.has(s) ? 'bg-primary/[0.05]' : 'bg-muted'"
+                >
+                  <span class="min-w-0 flex-1">
+                    <span :id="`surface-${s}`" class="block text-sm font-bold">{{ SURFACE_COPY[s].label }}</span>
+                    <span class="block text-xs text-muted-foreground">{{ SURFACE_COPY[s].note }}</span>
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    :aria-checked="chosenSurfaces.has(s)"
+                    :aria-labelledby="`surface-${s}`"
+                    class="relative inline-block h-5 w-9 flex-shrink-0 rounded-full transition-colors"
+                    :class="chosenSurfaces.has(s) ? 'bg-primary' : 'bg-gray-400'"
+                    @click="toggleSurface(s)"
                   >
-                    <span class="min-w-0 flex-1">
-                      <span :id="`surface-${s}`" class="block text-[13px] font-bold">{{ SURFACE_COPY[s].label }}</span>
-                      <span class="block text-[11px] text-muted-foreground">{{ SURFACE_COPY[s].note }}</span>
-                    </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      :aria-checked="chosenSurfaces.has(s)"
-                      :aria-labelledby="`surface-${s}`"
-                      class="relative inline-block h-5 w-9 flex-shrink-0 rounded-full transition-colors"
-                      :class="chosenSurfaces.has(s) ? 'bg-primary' : 'bg-gray-400'"
-                      @click="toggleSurface(s)"
-                    >
-                      <span class="absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all" :class="chosenSurfaces.has(s) ? 'left-[18px]' : 'left-0.5'"></span>
-                    </button>
-                  </li>
-                </ul>
-                <p class="mt-1.5 text-xs text-muted-foreground">{{ template.name }} supports {{ template.supportedSurfaces.map((s) => SURFACE_COPY[s].label).join(", ") }}.</p>
-              </div>
+                    <span class="absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all" :class="chosenSurfaces.has(s) ? 'left-4' : 'left-0.5'"></span>
+                  </button>
+                </li>
+              </ul>
+              <p class="mt-1.5 text-xs text-muted-foreground">{{ template.name }} supports {{ template.supportedSurfaces.map((s) => SURFACE_COPY[s].label).join(", ") }}.</p>
             </div>
+          </div>
 
-            <p class="mb-3 rounded-lg bg-muted px-3 py-2 text-xs text-gray-700">{{ summary }}</p>
-            <div class="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                :disabled="initializing"
-                class="rounded-full bg-primary px-[26px] py-3 text-[11px] font-bold uppercase tracking-[0.06em] text-primary-foreground hover:bg-[#3a1469] disabled:cursor-not-allowed disabled:opacity-60"
-                @click="initialize"
-              >
-                {{ initializing ? "Initializing…" : "Initialize" }}
-              </button>
-              <span class="text-xs text-muted-foreground">
-                Initialization adds the Template's Categories and the {{ preset?.name }} style; the Application starts in DRAFT.
-              </span>
-            </div>
-          </fieldset>
+          <p class="rounded-lg bg-muted px-3 py-2 text-xs text-gray-700">{{ summary }}</p>
+          <p class="mt-2 text-xs text-muted-foreground">
+            Initialization adds the Template's Categories and the {{ preset?.name }} style; the Application starts in DRAFT.
+          </p>
+
+          <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+            <button
+              type="button"
+              :disabled="initializing"
+              class="inline-flex items-center gap-2 rounded-full border-[1.5px] bg-card px-5 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-gray-700 hover:border-primary hover:text-primary disabled:opacity-60"
+              @click="back"
+            >
+              <ArrowLeft class="h-3.5 w-3.5" aria-hidden="true" /> Back
+            </button>
+            <button
+              type="button"
+              :disabled="initializing || !template"
+              class="rounded-full bg-primary px-6 py-3 text-xs font-bold uppercase tracking-[0.06em] text-primary-foreground hover:bg-[#3a1469] disabled:cursor-not-allowed disabled:opacity-60"
+              @click="initialize"
+            >
+              {{ initializing ? "Initializing…" : "Initialize" }}
+            </button>
+          </div>
         </section>
-      </div>
+      </template>
     </div>
   </main>
 </template>

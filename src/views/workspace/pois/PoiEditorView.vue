@@ -358,10 +358,10 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
-        <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Placement</h2>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Placement</h2>
       </div>
-      <div class="flex flex-wrap items-start gap-[18px] px-5 py-[18px]">
-        <div class="flex min-w-0 flex-[1_1_220px] flex-col gap-3.5">
+      <div class="flex flex-wrap items-start gap-4 px-5 py-4">
+        <div class="flex min-w-0 flex-[1_1_13.75rem] flex-col gap-3.5">
           <div class="flex flex-col gap-1.5">
             <label for="f-place" class="small-label">Place</label>
             <select
@@ -407,7 +407,7 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
                 :readonly="!editor.editable"
                 inputmode="decimal"
                 placeholder="—"
-                class="field-input font-mono text-[13px]"
+                class="field-input font-mono text-sm"
                 :aria-invalid="editor.fieldError('latitude') ? 'true' : undefined"
                 :aria-describedby="editor.fieldError('latitude') ? 'err-PoiEditorView-3' : undefined"
                 :class="{ invalid: editor.fieldError('latitude') }"
@@ -422,7 +422,7 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
                 :readonly="!editor.editable"
                 inputmode="decimal"
                 placeholder="—"
-                class="field-input font-mono text-[13px]"
+                class="field-input font-mono text-sm"
                 :aria-invalid="editor.fieldError('longitude') ? 'true' : undefined"
                 :aria-describedby="editor.fieldError('longitude') ? 'err-PoiEditorView-4' : undefined"
                 :class="{ invalid: editor.fieldError('longitude') }"
@@ -432,7 +432,7 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
           </div>
         </div>
         <GeoPicker
-          class="flex-[1_1_260px]"
+          class="flex-[1_1_16.25rem]"
           :label="areaMap ? areaMap.internalName : 'Site map'"
           :area="mapArea"
           :latitude="form.latitude"
@@ -447,11 +447,11 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
-        <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
       </div>
-      <div class="flex flex-col gap-3.5 px-5 py-[18px]">
+      <div class="flex flex-col gap-3.5 px-5 py-4">
         <div class="flex flex-wrap gap-3">
-          <div class="flex min-w-[160px] flex-1 flex-col gap-1.5">
+          <div class="flex min-w-40 flex-1 flex-col gap-1.5">
             <label for="f-code" class="small-label">Exhibit code</label>
             <input
               id="f-code"
@@ -459,7 +459,7 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
               :readonly="!editor.editable"
               spellcheck="false"
               placeholder="KN-001"
-              class="field-input font-mono text-[13px]"
+              class="field-input font-mono text-sm"
               :aria-invalid="editor.fieldError('code') ? 'true' : undefined"
               :aria-describedby="editor.fieldError('code') ? 'err-PoiEditorView-5' : undefined"
               :class="{ invalid: editor.fieldError('code') }"
@@ -467,7 +467,7 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
             <span v-if="editor.fieldError('code')" id="err-PoiEditorView-5" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("code") }}</span>
             <span v-else class="text-xs text-muted-foreground">The number a visitor types to open this object.</span>
           </div>
-          <div class="flex min-w-[160px] flex-1 flex-col gap-1.5">
+          <div class="flex min-w-40 flex-1 flex-col gap-1.5">
             <label for="f-minutes" class="small-label">Estimated visit minutes</label>
             <input
               id="f-minutes"
@@ -475,7 +475,7 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
               :readonly="!editor.editable"
               inputmode="numeric"
               placeholder="—"
-              class="field-input font-mono text-[13px]"
+              class="field-input font-mono text-sm"
               :aria-invalid="editor.fieldError('estimatedVisitMinutes') ? 'true' : undefined"
               :aria-describedby="editor.fieldError('estimatedVisitMinutes') ? 'err-PoiEditorView-6' : undefined"
               :class="{ invalid: editor.fieldError('estimatedVisitMinutes') }"
@@ -492,7 +492,7 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
             v-model="form.slug"
             :readonly="!editor.editable"
             spellcheck="false"
-            class="field-input font-mono text-[13px]"
+            class="field-input font-mono text-sm"
             :aria-invalid="editor.fieldError('slug') ? 'true' : undefined"
             :aria-describedby="editor.fieldError('slug') ? 'err-PoiEditorView-7' : undefined"
             :class="{ invalid: editor.fieldError('slug') }"
@@ -505,7 +505,7 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
           <input id="f-internal" v-model="form.internalName" :readonly="!editor.editable" class="field-input" />
           <span class="text-xs text-muted-foreground">Only authors see it, for example an inventory number.</span>
         </div>
-        <label class="flex items-center gap-2.5 text-[13px] font-semibold">
+        <label class="flex items-center gap-2.5 text-sm font-semibold">
           <input v-model="form.featured" type="checkbox" :disabled="!editor.editable" class="h-4 w-4 accent-primary" />
           Featured: highlighted in the visitor app's lists
         </label>

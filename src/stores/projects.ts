@@ -52,6 +52,11 @@ export function findProject(projectId: string): Project | undefined {
   return undefined;
 }
 
+/** Whether the user manages the organisation, which decides only what is shown; the backend checks every call. */
+export function managesOrganisation(orgId: string): boolean {
+  return state.groups.some((g) => g.organisation.id === orgId && g.managed);
+}
+
 export function findOrganisation(orgId: string): Organisation | undefined {
   return state.groups.find((g) => g.organisation.id === orgId)?.organisation;
 }

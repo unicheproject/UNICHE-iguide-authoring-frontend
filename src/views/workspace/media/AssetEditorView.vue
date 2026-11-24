@@ -223,21 +223,21 @@ async function setDecorative(event: Event) {
   >
     <section v-if="asset" class="overflow-hidden rounded-lg border bg-card">
       <div class="flex justify-center bg-muted p-3.5">
-        <img v-if="isImage(asset)" :src="asset.url" :alt="form.translations[defaultLanguage ?? '']?.alternativeText || ''" class="max-h-[320px] max-w-full rounded object-contain" />
+        <img v-if="isImage(asset)" :src="asset.url" :alt="form.translations[defaultLanguage ?? '']?.alternativeText || ''" class="max-h-80 max-w-full rounded object-contain" />
         <audio v-else-if="asset.type === 'AUDIO'" :src="asset.url" controls class="w-full"></audio>
-        <video v-else-if="asset.type === 'VIDEO'" :src="asset.url" controls class="max-h-[320px] max-w-full"></video>
-        <a v-else :href="asset.url" target="_blank" rel="noopener" class="py-6 text-[13px] font-bold">Open the file ↗</a>
+        <video v-else-if="asset.type === 'VIDEO'" :src="asset.url" controls class="max-h-80 max-w-full"></video>
+        <a v-else :href="asset.url" target="_blank" rel="noopener" class="py-6 text-sm font-bold">Open the file ↗</a>
       </div>
-      <dl class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-4 gap-y-2.5 px-5 py-4 text-xs">
+      <dl class="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-4 gap-y-2.5 px-5 py-4 text-xs">
         <div v-for="f in facts" :key="f.label" class="min-w-0">
-          <dt class="text-[10px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">{{ f.label }}</dt>
+          <dt class="text-2xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">{{ f.label }}</dt>
           <dd class="break-words font-semibold" :class="{ 'font-mono font-normal': f.label === 'Checksum' }">{{ f.value }}</dd>
         </div>
       </dl>
       <div class="flex flex-wrap items-center gap-2.5 border-t border-gray-100 px-5 py-3">
         <button
           type="button"
-          class="rounded-full border bg-muted px-4 py-2 text-[10px] font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
+          class="rounded-full border bg-muted px-4 py-2 text-2xs font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
           :disabled="!editor.editable || !!replaceBlocked || replacing"
           aria-describedby="replace-help"
           @click="chooseReplacement"
@@ -247,7 +247,7 @@ async function setDecorative(event: Event) {
         <input ref="replaceInput" type="file" class="sr-only" aria-label="Replacement file" tabindex="-1" :accept="replaceAccept" @change="onReplacement" />
         <button
           type="button"
-          class="rounded-full border bg-muted px-4 py-2 text-[10px] font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
+          class="rounded-full border bg-muted px-4 py-2 text-2xs font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
           :disabled="downloading"
           @click="download"
         >
@@ -291,9 +291,9 @@ async function setDecorative(event: Event) {
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
-        <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
       </div>
-      <div class="flex flex-col gap-3.5 px-5 py-[18px]">
+      <div class="flex flex-col gap-3.5 px-5 py-4">
         <div class="flex flex-col gap-1.5">
           <label for="f-name" class="small-label">Name</label>
           <input
@@ -307,7 +307,7 @@ async function setDecorative(event: Event) {
           <span v-if="editor.fieldError('internalName')" id="f-name-help" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("internalName") }}</span>
           <span v-else id="f-name-help" class="text-xs text-muted-foreground">Only authors see it; it is what the media library searches.</span>
         </div>
-        <label v-if="image" class="flex items-start gap-2.5 text-[13px] font-semibold">
+        <label v-if="image" class="flex items-start gap-2.5 text-sm font-semibold">
           <input
             :checked="form.decorative"
             type="checkbox"

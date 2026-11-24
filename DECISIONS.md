@@ -1271,3 +1271,290 @@ the backend's DECISIONS.md.
   reads its configuration.
 - Not done: the backend compose `cms` profile (backend repository, backend D-010).
 
+## D-069 (2026-11-19) — Deleting a Project from the Dashboard
+
+- Type: working assumption (owner-instructed placement)
+- Decision:
+  - a "Delete project" card sits at the bottom of the Dashboard, below the Project details. Only managers of the
+    Project's organisation see it (`managesOrganisation`, from `/me/authorization`), which decides only what is
+    shown; the backend and Catalogue check the call (AGENTS.md §4.1);
+  - the card opens `DeleteProjectDialog.vue`, never deleting directly. It says the visitor app stops at once, that the
+    content is kept, and that only a platform administrator can restore the Project from the Platform Portal (`12` §3
+    Project picker, decision 2026-10-02). The crimson "Delete project" button stays disabled until the Project name
+    is typed exactly (after trimming);
+  - the dialog calls `DELETE /projects/{projectId}` (backend `DeleteProjectUseCase`) and stays open, busy, while the
+    request runs. An error shows its message and `requestId`, a `403` says only a manager can delete, and a `404`
+    counts as already deleted;
+  - when the delete succeeds, the Project is dropped from the picker cache (`forgetProject`) and a toast confirms it,
+    then the CMS goes to the picker;
+  - the dev Catalogue stand-in answers `DELETE /api/v1/projects/{id}` (`204`; `403` for an unmanaged organisation;
+    `404` when unknown or already deleted).
+- Why: the owner chose the Dashboard (2026-11-19). `12` §3 does not say where deletion lives, and `12` §2 gives it to
+  the project manager. Typing the name guards an action the user cannot undo.
+- Not done: a Project settings page (rename, delete) if `12` gains one; e2e not yet run (see TRACEABILITY.md).
+
+## D-070 (2026-11-19) — The Dashboard as `12` §3 describes it
+
+- Type: implementation (owner-requested redesign, composition from `12` §3 Dashboard and the prototype)
+- Decision:
+  - order, as in the prototype: the status card or the getting-started guide, then "Waiting for you to apply", then
+    Content (counts and translation bars), then the Project details as a one-row strip, then deletion (D-069). The
+    page's primary action is the gradient "Preview";
+  - status card: heading, a word chip ("Blocking" / "Ready") so the state does not rest on colour alone, one
+    sentence, at most three blocking items written as sentences (`describeIssue`) with a "Fix" link, and one action:
+    "Fix first issue" when blocked, "Open preview" when ready. The rest of the blocking items and the warnings are
+    in an expandable list. "Content revision N" comes from `GET .../settings`. No eyebrow label above the heading;
+  - getting-started guide, shown instead of the status card when every content count is 0. Its five steps follow
+    `12` §3. A step is done when Places > 0, Points of Interest > 0, or the main menu has items; Preview is never
+    marked done. "Compose a Page" is greyed with "Not available yet" (G-009). The first open available step is
+    highlighted (`aria-current="step"`) and holds the one solid action;
+  - pending changes: ACTIVE items with a working copy, from the same list reads the Translation workspace uses
+    (`loadItems`). Each row has the title linking to its editor, the kind, and when it was last saved. Apply, and
+    Discard (confirmed), work in place. A refused apply shows its message, the request id, and a link to the
+    editor. Media is left out because it has no working copies;
+  - content counts: active plus draft per kind, each linking to its list, zeros greyed. Translation bars: the
+    share of counted text fields written per language (`itemProgress`), only once items exist;
+  - each panel loads on its own and fails on its own with Try again, so one failing read never blanks the page.
+- Not done: the editor's name on pending rows (audit events, backend G-034); latest Deployment Packages (backend
+  M8); "Open launch" (Launch screen not built); counts still come from `size=1` list reads until
+  `GET .../statistics` exists (`05` §8).
+- Why: the owner asked for a friendlier Dashboard and chose the spec's composition (2026-11-19). The old screen
+  showed facts about the Project instead of what to do next.
+
+## D-071 (2026-11-19) — Create a Project as a step bar
+
+- Type: implementation (owner request; the steps, their order, and their rules are unchanged from `12` §4 and D-045)
+- Decision:
+  - a progress bar with the three steps ("Create the Project", "Template and style", "Languages and surfaces") sits
+    above a single step card. Only the current step is on screen, and the bar's fill moves to it. Under 640 px the
+    labels shorten and a "Step n of 3" line names the current step;
+  - forward only through each step's primary action: "Create Project" (Catalogue write), "Continue" (confirms the
+    style; step 3 stays locked until then, as `12` §4 requires), "Initialize". Every step after the first has
+    "Back". The bar opens any step already reached;
+  - step 1 cannot be undone: once the Catalogue created the Project, going back shows its name and slug read-only
+    with "Next: Template and style";
+  - a resumed Project (`?resume=`) opens at step 2. Moving between steps puts focus on the new step's heading
+    (`14` §4); the bar marks the current step with `aria-current="step"` and says done or not available yet to
+    screen readers;
+  - the "New project" label above the page title is dropped.
+- Why: the owner asked for a stepper instead of three stacked cards, with a way back (2026-11-19).
+
+## D-072 (2026-11-19) — Project → Settings: rename, short summary, delete
+
+- Type: working assumption (owner-instructed; spec change requested as QUESTIONS.md Q-008)
+- Decision:
+  - a "Settings" item under the Project group of the menu, after Audit log, opens `ProjectSettingsView.vue`
+    (route `project-settings`, `/projects/{id}/settings`);
+  - one form saves the name and the short summary together with `PATCH /projects/{id}`
+    (`{ name, localDescription }`, backend `UpdateProjectUseCase`). The name goes to the Catalogue; the summary is
+    `localDescription`, kept by this tool, and an empty one clears it. The slug is shown read-only. The open Project
+    is replaced through `useProjectUpdate` (`workspace/currentProject.ts`, provided by `ProjectLayout.vue`), so the
+    header switcher and every page show a rename at once;
+  - the summary is capped at 300 characters in the CMS with a live counter; the backend allows 2000;
+  - non-managers (`managesOrganisation`, display only) see the name, summary, and slug read-only and no delete card;
+    the Catalogue refuses their rename anyway (`403`, shown at the form);
+  - deletion moves here from the Dashboard (supersedes D-069's placement; the dialog and its rules are unchanged);
+  - Create a Project step 1 asks an optional summary. The Catalogue create takes no description, so after the
+    Project exists one `PATCH` saves it. If that fails, the steps go on and a warning toast points to Settings. The
+    read-only step 1 shows the summary;
+  - the Dashboard shows the summary above the Project details;
+  - the dev Catalogue stand-in answers `PUT /api/v1/projects/{id}` (rename).
+- Why: the owner asked for a Settings section under Project holding rename, summary, and deletion, with the
+  summary also on the first card of Create a Project (2026-11-19).
+
+## D-073 (2026-11-19) — The Project slug is made from the name and never edited
+
+- Type: working assumption (owner-instructed; spec change requested as QUESTIONS.md Q-009)
+- Decision:
+  - Create a Project step 1 has no slug field. The slug is `slugify(name)` (lowercase, accents removed, Greek
+    transliterated) and shows under the name as read-only text, with "Made from the name. It cannot be changed
+    later: links and QR codes use it.";
+  - a name with no letter or digit is refused before sending; a `409` (slug already used in the organisation) asks
+    for a different name and clears when the name changes;
+  - Project → Settings shows the slug read-only directly under the name, as step 1 does (the backend never
+    accepted a slug change, D-072).
+- Why: the owner asked that the slug be shown in lowercase under the name and never be editable (2026-11-19).
+
+## D-074 (2026-11-19) — Step 1 of Create a Project stays editable after creation
+
+- Type: implementation (owner request; supersedes the read-only step 1 of D-071)
+- Decision:
+  - going back to step 1 once the Project exists shows the same form, filled with the Project's name and summary
+    (also when resuming). The organisation and the slug are shown but not editable, because the Catalogue fixed them
+    at creation;
+  - the button reads "Continue" while nothing changed and only moves on; with changes it reads "Save and continue"
+    and sends `PATCH /projects/{id}` (as Settings does, D-072) before moving to step 2. A refusal stays on step 1 with
+    its message and request id (`403`: only managers of the organisation can rename);
+  - steps 2 and 3 keep their choices when going back, as before.
+- Why: the owner asked to be able to edit the first card again after going back (2026-11-19).
+
+## D-075 (2026-11-19) — The slug of a new Place is made from its title and never edited
+
+- Type: working assumption (owner-instructed; same rule as D-073 for Projects, spec change requested in Q-009)
+- Decision:
+  - the "New place" dialog has no slug field. The slug is `slugify(title)` (lowercase, accents removed, Greek
+    transliterated) and shows under the title as read-only text;
+  - a title with no letter or digit is refused before sending; `DUPLICATE_VALUE` asks for a different title and the
+    message clears when the title changes; both are reported on the title field.
+- Not changed: the slug field of the Place editor, and the create dialogs of Points of Interest, Routes, Guides, and
+  Events, which still let the slug be edited.
+- Why: the owner asked to remove slug editing from the "New place" dialog as well (2026-11-19).
+
+## D-076 (2026-11-19) — No creation dialog lets the slug be edited
+
+- Type: working assumption (owner-instructed; extends D-073 and D-075, spec change requested in Q-009)
+- Decision:
+  - the create dialogs of Points of Interest, Routes, Guides, and Events work like "New place" (D-075): no slug
+    field; the slug is `slugify(title)`, lowercase, shown read-only under the title with "Made from the title. Used
+    in URLs and QR targets.";
+  - a title with no letter or digit is refused before sending; a slug already used asks for a different title, is
+    shown on the title field, and clears when the title changes;
+  - with D-073 and D-075, every creation flow that makes a slug now derives it: Projects, Places, Points of
+    Interest, Routes, Guides, Events. This supersedes the "Not changed" note of D-075 for the dialogs.
+- Not changed: the slug fields of the Resource editors (after creation), and the Category code, which is a code and
+  not a slug.
+- Why: the owner asked for the rule to apply to every creation dialog with a slug (2026-11-19).
+
+## D-077 (2026-11-19) — Typed coordinates always show the pin on the site map
+
+- Type: fix (owner report: latitude and longitude typed in a Point of Interest did not show the pin on its map)
+- Causes found (reproduced in a harness with the Point of Interest site map framed on a Place's area):
+  - the map framed the area and never followed the fields, so a point outside the visible view was drawn
+    off-screen;
+  - a decimal comma ("38,6069", as Greek keyboards type it) was not read as a number, so no pin was drawn;
+  - on a narrow map the attribution wrapped to two or three lines and covered the bottom of the area.
+- Decision (`components/GeoPicker.vue`, `workspace/formFields.ts`):
+  - after any change of the coordinates, a pin off-screen or under the attribution moves the map to show it with
+    the area (or the current view), never zooming in; a pin already in sight leaves the view alone, so clicking and
+    dragging never shift the map;
+  - on load, the area is framed together with a saved pin that lies outside it, with room left for the attribution;
+  - `parseDecimal` accepts a decimal comma in the coordinate fields and every `optionalNumber` field, for the pin,
+    the checks, and what is saved;
+  - the attribution on the picker is 10 px on one or two short lines; it stays visible, as the tiles' licence requires.
+- Why: the pin must appear exactly at the typed coordinates (owner request, 2026-11-19).
+
+## D-078 (2026-11-19) — The page head stays pinned while the page scrolls
+
+- Type: implementation (owner request; ported from the sticky editor header of the `ux-overhaul` branch, D-089 there,
+  not merged: that branch is a separate redesign)
+- Decision:
+  - every Resource editor (`EditorShell`: Places, Points of Interest, Routes, Guides, Events, Categories, Maps, Floor
+    plans, Media) pins its breadcrumb, title, status and pending chips, meta line, and main action (Save or Apply
+    changes) to the top of `<main>`; the form, banners, and side column scroll under it;
+  - every other workspace page pins its `PageHead` (title, subtitle, status, actions: lists, Dashboard, Settings,
+    Overview, Languages, Surfaces, Translations, Preview, Navigation);
+  - `workspace/usePinnedHead.ts` keeps `<main>`'s `scroll-padding-top` equal to the head's height, so a field
+    focused from the error summary, by Tab, or by an anchor lands below the head, not under it; a border and a soft
+    shadow appear once content passes under the head;
+  - the head is pinned only from 560 px of viewport height: at 200 % zoom or on a phone in landscape it scrolls with
+    the page (WCAG 1.4.10), as the branch did;
+  - the head uses `-top-6` against `<main>`'s `pt-6` so no strip of content shows above it.
+- Not pinned: the Project picker (Home) and Create a Project, which have no `PageHead`.
+- Why: the owner asked that the entity title always stay visible while the rest of the page scrolls (2026-11-19).
+
+## D-079 (2026-11-19) — The CMS scales from the root font size, on Tailwind's scale
+
+- Type: implementation (owner request; departs from the prototype's pixel sizes at laptop widths, by design)
+- Decision:
+  - root size in `src/style.css`, in percentages so a raised browser default still enlarges text: 100 % below
+    1024 px, 87.5 % from 1024, 93.75 % from 1536, 100 % from 1920 px. Laptops, where the CMS is mostly used, get the
+    smallest step; phones and tablets keep full size for legibility;
+  - text harmonized onto Tailwind's scale, with one added step (`tailwind.config.js`: `text-2xs` 0.625 rem / 1 rem):
+    8–10 px → `text-2xs`, 11–12 → `text-xs`, 13–14 → `text-sm`, 15 → `text-base`, 17 → `text-lg`, 19 → `text-xl`,
+    22–26 → `text-2xl`; stock line heights;
+  - spacing snapped to the 4 px grid, ties rounding down (18 → `4`, 22 → `5`, 26 → `6`, 7 → `1.5`, 9 → `2`, 11 → `2.5`,
+    13 → `3`); sizes on the scale use stock classes, others exact rem (`max-w-[47.5rem]`); radii to named steps
+    (9–10 px → `rounded-lg`); lengths inside `min()`, `calc()`, `minmax()`, flex and grid shorthands to rem;
+  - by hand: `style.css` form and dialog classes, scoped CSS in `WorkspaceNav`, `TriggersCard`, `StoryEditor`,
+    `GeoPicker`, list indentation (`depth × 1.125rem`, `× 1.75rem`), dialog widths, map and thumbnail heights;
+  - kept in px: border, outline, and ring widths, shadows, underline offsets, 1 px hairlines, Leaflet marker HTML,
+    the preview's device simulation (`components/preview/`, `AppPreviewView.vue`, the style mock-up of Create a
+    Project), and the popover placement math of `AppDialog`;
+  - done by a scripted codemod (1,323 rewrites in 81 files), reviewed rewrite by rewrite; AGENTS.md §6 records the
+    rule for new code.
+- Consequence: at 1440 px the smallest labels and chips are 8.75 px (`text-2xs` at 87.5 %). If that proves too small
+  in use, raising `text-2xs` to 0.6875 rem lifts every micro label at once.
+- Why: the owner asked for every element a little smaller, in proportion, sized by screen width, through Tailwind's
+  rem classes (2026-11-19).
+
+## D-080 (2026-11-19) — Scaling dissonances found and removed (follows D-079)
+
+- Type: fix (owner report: some components kept their old size and clashed with the rest, such as the menu's group
+  labels and the status pills)
+- Found:
+  - 16 views kept pixel sizes in their own `<style>` blocks (list badges, editor labels, dialog fields, map and route
+    editor rows), which the class codemod of D-079 did not reach; converted by a second scripted pass (70 changes) on
+    the same mapping: font sizes onto the same steps, padding and gaps onto the 4 px grid, sizes in exact rem;
+    borders, shadows, gradients, and media-query breakpoints stay px;
+  - category icons drawn at a pixel `width`/`height` and the QR image at 112 px: now in rem;
+  - three `text-[13px]` messages around the app preview: `text-sm`;
+  - one role on two steps after the mapping split 10 px and 11 px apart: the editor's "Translations" card heading and
+    the Overview's "How it fits together" were `text-2xs` beside `text-xs` siblings, now `text-xs`; `.small-label`
+    moves to the `.field-label` step (0.75 rem), so a form has one label size and the lighter grey marks the compact
+    fields.
+- Checked by measuring every visible text element on 16 screens at 1440 px (1,109 elements): all on the seven steps;
+  one size per role for section headings (10.5 px), form labels (10.5 px), menu group labels, table heads, and pills
+  (8.75 px).
+- Note: `text-2xs` exists only once Tailwind has read the D-079 config; a dev server started before that renders
+  `text-2xs` text at the inherited size until restarted.
+
+## D-081 (2026-11-19) — Thin, quiet scrollbars
+
+- Type: implementation (owner request: the scroll bars "more minimalistic and thin")
+- Decision: every scrollbar in the CMS (`src/style.css`) is 10 px wide with a 4 px rounded thumb (`#d1d5db`,
+  `#9ca3af` on hover), a transparent track, and no arrow buttons, through `::-webkit-scrollbar` in Chromium and Safari;
+  Firefox gets `scrollbar-width: thin` and the same colour, only where the pseudo-elements are missing, since
+  Chromium would otherwise let the standard properties override them. Page titles also step down from extra-bold to
+  bold (owner request, same day).
+- Why: the system scrollbars of Windows (grey track, arrows) were the heaviest element beside the menu and the page.
+
+## D-082 (2026-11-19) — References in "Preview in app" open their own screen
+
+- Type: implementation (owner request: a reference in the preview should open the page of that Point of Interest)
+- Decision:
+  - the Guide editor's preview model gives each reference block its target (Point of Interest, Place, Route, Event;
+    Pages cannot be opened until they exist), and the Route editor's gives each stop its Point of Interest;
+  - `ResourcePreview.vue` draws `ResourceContent` with `navigable`: a reference or stop opens that item's screen
+    inside the card, built by `modelFor` from the saved content with drafts included (`loadPreviewData`, loaded once,
+    on the first click), in the editor's language; links on that screen open further screens; the header's arrow
+    becomes a real Back button (labelled in the previewed language), and the note says a linked item is shown as
+    saved;
+  - an archived or missing target shows "This item is not in the app" in place of its screen.
+- Why: the owner asked for the reference in the preview to be clickable and lead to the item's page (2026-11-19).
+
+## D-083 (2026-11-19) — The workspace menu fits the window without scrolling
+
+- Type: implementation (owner request: the left menu visible in its entirety, without scrolling)
+- Decision (`WorkspaceNav.vue`): from 768 px wide the menu is a flex column the height of the window below the
+  header; each row (`flex: 0 1 2.25rem`, at least 1.375 rem) and group heading (`flex: 0 1 2.5rem`, at least
+  1.375 rem) keeps its usual height while there is room and shrinks in proportion when there is not; the text size
+  does not change; the bottom padding drops from 2.5 rem to 0.75 rem. Below the compact minimum (about 520 px of
+  window) the menu scrolls as before. The drop-down menu of narrow screens is unchanged.
+- Measured: fits at 1920×950, 1440×900, 1366×768 (rows unchanged), 1366×650 (rows 26.6 px), 1280×600, 1024×560
+  (rows 22.3 px); scrolls at 900×520 and 1366×480.
+- Why: owner request (2026-11-19).
+
+## D-084 (2026-11-24) — The workspace menu folds by group and shrinks to icons
+
+- Type: implementation (owner request with a reference: a sidebar that collapses by section and shrinks)
+- Decision (`WorkspaceNav.vue`):
+  - each group heading (Content, Visitor app, Project) is a button with a chevron (`aria-expanded`, `aria-controls`)
+    that folds its entries; the group holding the current page reopens on every navigation, so the current page is
+    never folded away for long;
+  - from 768 px a toggle at the top of the menu shrinks it to a 3.5 rem rail of icons (one Lucide icon per entry),
+    group headings becoming thin dividers; names stay for assistive technology and show on hover through `title`, with
+    the "off" reason for switched-off sections; the width animates unless reduced motion is asked for;
+  - the folded groups and the rail are kept in `localStorage` (`iguide.cms.nav`), per browser, and the menu starts
+    open when storage is unavailable;
+  - D-083 still holds: whatever is open fits the window without scrolling; the narrow-screen drop-down is unchanged
+    apart from folding groups.
+- Why: owner request (2026-11-24).
+
+## D-085 (2026-11-24) — The workspace menu has no icons and no icon rail
+
+- Type: implementation (owner request: remove the icons from the menu; supersedes the icon rail of D-084)
+- Decision: the menu entries are text only; without icons the rail would be empty, so the shrink-to-icons mode and its
+  toggle are removed (owner's choice). Folding groups from their headings stays, with the chevron showing open or
+  closed; only the folded groups are kept in `localStorage`.
+- Why: owner request (2026-11-24).
+

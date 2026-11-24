@@ -52,6 +52,22 @@ export function formatDate(iso: string | null): string {
   return Number.isNaN(date.getTime()) ? "—" : dateFormat.format(date);
 }
 
+const relativeFormat = new Intl.RelativeTimeFormat("en-GB", { numeric: "auto" });
+
+/** "2 hours ago", "yesterday"; the date itself past a week, as in the mockup's pending rows. */
+export function relativeTime(iso: string | null, now = Date.now()): string {
+  if (!iso) return "—";
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "—";
+  const seconds = Math.round((then - now) / 1000);
+  const abs = Math.abs(seconds);
+  if (abs < 60) return "just now";
+  if (abs < 3600) return relativeFormat.format(Math.round(seconds / 60), "minute");
+  if (abs < 86400) return relativeFormat.format(Math.round(seconds / 3600), "hour");
+  if (abs < 7 * 86400) return relativeFormat.format(Math.round(seconds / 86400), "day");
+  return formatDate(iso);
+}
+
 const GREEK_TO_LATIN: Record<string, string> = {
   α: "a", β: "v", γ: "g", δ: "d", ε: "e", ζ: "z", η: "i", θ: "th", ι: "i", κ: "k", λ: "l", μ: "m",
   ν: "n", ξ: "x", ο: "o", π: "p", ρ: "r", σ: "s", ς: "s", τ: "t", υ: "y", φ: "f", χ: "ch", ψ: "ps",

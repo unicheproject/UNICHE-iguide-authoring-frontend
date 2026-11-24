@@ -9,10 +9,10 @@ import { answerConfirm, confirmState } from "@/stores/confirm";
     v-if="confirmState.current"
     :key="confirmState.current.id"
     :title="confirmState.current.title"
-    width="460px"
+    width="28.75rem"
     @close="answerConfirm(false)"
   >
-    <p class="text-[13px] text-gray-700">{{ confirmState.current.body }}</p>
+    <p class="text-sm text-gray-700">{{ confirmState.current.body }}</p>
     <template #actions>
       <button type="button" class="dialog-secondary" @click="answerConfirm(false)">
         {{ confirmState.current.cancelLabel ?? "Cancel" }}

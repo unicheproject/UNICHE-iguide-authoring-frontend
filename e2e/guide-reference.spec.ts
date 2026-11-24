@@ -24,4 +24,12 @@ test("a Guide story references a Point of Interest through the picker", async ({
 
   const saved = await api<{ blocks: { blockType: string; resourceType: string }[] }>("GET", `${base}/guides/${guide.id}`);
   expect(saved.blocks.map((b) => [b.blockType, b.resourceType])).toEqual([["REFERENCE", "POI"]]);
+
+  // In "Preview in app" the reference opens the Point of Interest's own screen, and Back returns (D-082).
+  await page.getByRole("button", { name: /Preview in app/i }).first().click();
+  const preview = page.locator("section[aria-label^='Preview']");
+  await preview.getByRole("button", { name: /Kouros/ }).click();
+  await expect(preview.getByRole("heading", { level: 1, name: "Kouros" })).toBeVisible();
+  await preview.getByRole("button", { name: /^(Back|Πίσω)$/ }).click();
+  await expect(preview.getByRole("heading", { level: 1, name: "Highlights" })).toBeVisible();
 });

@@ -15,13 +15,13 @@ function signIn() {
   <main class="flex flex-1 items-center justify-center p-6">
     <section
       aria-labelledby="sign-in-title"
-      class="w-full max-w-[440px] rounded-[10px] border bg-card px-8 py-9 text-center"
+      class="w-full max-w-[27.5rem] rounded-lg border bg-card px-8 py-9 text-center"
     >
-      <span class="text-[11px] font-extrabold uppercase tracking-[0.16em] text-primary">iGuide CMS</span>
-      <h1 id="sign-in-title" class="mt-2 text-2xl font-extrabold leading-tight tracking-[-0.01em]">
+      <span class="text-xs font-extrabold uppercase tracking-[0.16em] text-primary">iGuide CMS</span>
+      <h1 id="sign-in-title" class="mt-2 text-2xl font-bold leading-tight tracking-[-0.01em]">
         Sign in to author your guides
       </h1>
-      <p class="mt-3 text-[13px] text-muted-foreground">
+      <p class="mt-3 text-sm text-muted-foreground">
         iGuide uses your UNICHE account. Once you are signed in, every UNICHE tool opens without asking
         again.
       </p>

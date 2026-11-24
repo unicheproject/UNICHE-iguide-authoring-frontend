@@ -11,6 +11,19 @@ export function provideCurrentProject(project: Readonly<Ref<Project>>): void {
   provide(key, project);
 }
 
+const updateKey: InjectionKey<(project: Project) => void> = Symbol("updateCurrentProject");
+
+/** How a page replaces the open Project after changing it, such as a rename, so the whole workspace shows it. */
+export function provideProjectUpdate(update: (project: Project) => void): void {
+  provide(updateKey, update);
+}
+
+export function useProjectUpdate(): (project: Project) => void {
+  const update = inject(updateKey);
+  if (!update) throw new Error("useProjectUpdate() called outside the Project workspace");
+  return update;
+}
+
 export function useCurrentProject(): Readonly<Ref<Project>> {
   const project = inject(key);
   if (!project) {

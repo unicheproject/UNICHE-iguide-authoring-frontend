@@ -61,18 +61,18 @@ async function submit() {
 </script>
 
 <template>
-  <AppDialog title="New floor plan" width="560px" :busy="creating" @close="emit('close')">
-    <p class="mb-4 text-[13px] text-gray-700">A floor plan is an image of one floor. Place Points of Interest on it with normalized coordinates.</p>
+  <AppDialog title="New floor plan" width="35rem" :busy="creating" @close="emit('close')">
+    <p class="mb-4 text-sm text-gray-700">A floor plan is an image of one floor. Place Points of Interest on it with normalized coordinates.</p>
     <form id="new-fp-form" novalidate class="flex flex-col gap-4" @submit.prevent="submit">
-      <p v-if="formError" role="alert" class="text-[13px] font-semibold text-destructive">{{ formError }}</p>
+      <p v-if="formError" role="alert" class="text-sm font-semibold text-destructive">{{ formError }}</p>
       <div class="flex flex-col gap-1.5">
         <span class="field-label">Plan image</span>
         <div class="flex items-center gap-3 rounded-lg border px-3 py-2.5" :class="{ 'border-destructive': errors.assetId }">
-          <AssetThumb v-if="asset" :asset="asset" height="56px" class="w-20 flex-none" />
+          <AssetThumb v-if="asset" :asset="asset" height="3.5rem" class="w-20 flex-none" />
           <span class="min-w-0 flex-1 truncate text-xs" :class="asset ? 'font-bold' : 'text-muted-foreground'">{{ asset?.internalName ?? "No image" }}</span>
           <button
             type="button"
-            class="text-[11px] font-bold text-primary"
+            class="text-xs font-bold text-primary"
             :aria-invalid="errors.assetId ? 'true' : undefined"
             :aria-describedby="errors.assetId ? 'fp-asset-error' : undefined"
             @click="picking = true"

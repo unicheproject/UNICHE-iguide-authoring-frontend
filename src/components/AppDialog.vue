@@ -21,7 +21,7 @@ const props = withDefaults(
     popover?: boolean;
   }>(),
   {
-    width: "520px",
+    width: "32.5rem",
     busy: false,
     popover: false,
   },
@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
         :aria-label="title"
         tabindex="-1"
         data-dialog-body
-        class="dialog-popover fixed overflow-y-auto overflow-x-hidden rounded-[10px] border bg-white shadow-[0_18px_44px_rgba(3,7,18,0.22)] focus:outline-none"
+        class="dialog-popover fixed overflow-y-auto overflow-x-hidden rounded-lg border bg-white shadow-[0_18px_44px_rgba(3,7,18,0.22)] focus:outline-none"
         :style="popoverStyle"
       >
         <slot />
@@ -173,10 +173,10 @@ onBeforeUnmount(() => {
         aria-modal="true"
         :aria-labelledby="titleId"
         tabindex="-1"
-        class="max-h-[82vh] w-full overflow-y-auto rounded-xl bg-white px-[26px] py-6 shadow-[0_16px_40px_rgba(0,0,0,0.12)] focus:outline-none"
+        class="max-h-[82vh] w-full overflow-y-auto rounded-xl bg-white px-6 py-6 shadow-[0_16px_40px_rgba(0,0,0,0.12)] focus:outline-none"
         :style="{ maxWidth: width }"
       >
-        <h2 :id="titleId" class="mb-2.5 text-[17px] font-extrabold">{{ title }}</h2>
+        <h2 :id="titleId" class="mb-2.5 text-lg font-extrabold">{{ title }}</h2>
         <slot />
         <div class="mt-4 flex flex-wrap justify-end gap-2.5">
           <slot name="actions" />

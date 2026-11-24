@@ -38,6 +38,8 @@ for (const list of LISTS) {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect.poll(() => dialog.evaluate((d) => d.contains(d.ownerDocument.activeElement))).toBe(true);
+    // No create dialog lets the slug be typed: it is made from the title (D-073, D-075, D-076).
+    await expect(dialog.getByRole("textbox", { name: /slug/i })).toHaveCount(0);
     await expectNoAxeViolations(page, `${list.path} create dialog`);
 
     await page.keyboard.press("Escape");

@@ -10,8 +10,8 @@ withDefaults(defineProps<{ status: string; label?: string; size?: "page" | "row"
 
 <template>
   <span
-    class="inline-flex items-center gap-[5px] whitespace-nowrap rounded-full text-[10px] font-bold uppercase tracking-[0.07em]"
-    :class="size === 'page' ? 'px-2.5 py-1' : 'px-[9px] py-[3px]'"
+    class="inline-flex items-center gap-1 whitespace-nowrap rounded-full text-2xs font-bold uppercase tracking-[0.07em]"
+    :class="size === 'page' ? 'px-2.5 py-1' : 'px-2 py-0.5'"
     :style="statusChipStyle(status)"
   >
     <span aria-hidden="true">{{ statusGlyph(status) }}</span>{{ label ?? status }}

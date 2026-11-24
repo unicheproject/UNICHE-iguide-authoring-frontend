@@ -113,10 +113,10 @@ const words = computed(() =>
 <template>
   <section :class="embedded ? 'story-embedded' : 'overflow-hidden rounded-lg border bg-card'" :data-path="basePath" tabindex="-1">
     <div v-if="!embedded" class="flex items-center gap-2.5 border-b px-5 py-3.5">
-      <h2 class="flex-1 text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">
+      <h2 class="flex-1 text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">
         {{ heading ?? `Story · ${language.displayName}` }}
       </h2>
-      <span class="text-[11px] text-muted-foreground">{{ words === 1 ? "1 word" : `${words} words` }}</span>
+      <span class="text-xs text-muted-foreground">{{ words === 1 ? "1 word" : `${words} words` }}</span>
     </div>
 
     <p v-if="fieldError(basePath)" class="border-b border-gray-100 px-5 py-3 text-xs font-semibold text-destructive">
@@ -133,11 +133,11 @@ const words = computed(() =>
           <label
             v-if="block.type !== 'image'"
             :for="`block-${block.key}`"
-            class="text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground"
+            class="text-2xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground"
           >
             {{ block.type === "paragraph" ? `Paragraph ${index + 1}` : `Heading ${index + 1}, level ${block.level}` }}
           </label>
-          <span v-else class="text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">Image {{ index + 1 }}</span>
+          <span v-else class="text-2xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground">Image {{ index + 1 }}</span>
           <div v-if="block.type === 'heading'" class="flex gap-1" role="group" :aria-label="`Level of heading ${index + 1}`">
             <button
               v-for="level in ([2, 3] as const)"
@@ -146,7 +146,7 @@ const words = computed(() =>
               :disabled="readonly"
               :aria-pressed="block.level === level"
               :aria-label="`Level ${level}`"
-              class="rounded-full border px-2 py-px text-[10px] font-bold disabled:cursor-default"
+              class="rounded-full border px-2 py-px text-2xs font-bold disabled:cursor-default"
               :class="block.level === level ? 'border-primary bg-primary text-white' : 'bg-card text-gray-700'"
               @click="setLevel(index, level)"
             >
@@ -158,7 +158,7 @@ const words = computed(() =>
             <button
               :id="`block-move-${block.key}-up`"
               type="button"
-              class="px-1 text-[13px] text-muted-foreground disabled:opacity-30"
+              class="px-1 text-sm text-muted-foreground disabled:opacity-30"
               :disabled="index === 0"
               :aria-label="`Move block ${index + 1} up`"
               @click="move(index, -1)"
@@ -168,7 +168,7 @@ const words = computed(() =>
             <button
               :id="`block-move-${block.key}-down`"
               type="button"
-              class="px-1 text-[13px] text-muted-foreground disabled:opacity-30"
+              class="px-1 text-sm text-muted-foreground disabled:opacity-30"
               :disabled="index === blocks.length - 1"
               :aria-label="`Move block ${index + 1} down`"
               @click="move(index, 1)"
@@ -177,14 +177,14 @@ const words = computed(() =>
             </button>
             <button
               type="button"
-              class="px-1 text-[11px] font-bold text-primary"
+              class="px-1 text-xs font-bold text-primary"
               :aria-expanded="insertAt === index + 1"
               :aria-label="`Insert after block ${index + 1}`"
               @click="insertAt = insertAt === index + 1 ? null : index + 1"
             >
               + after
             </button>
-            <button type="button" class="px-1 text-[13px] text-destructive" :aria-label="`Remove block ${index + 1}`" @click="remove(index)">✕</button>
+            <button type="button" class="px-1 text-sm text-destructive" :aria-label="`Remove block ${index + 1}`" @click="remove(index)">✕</button>
           </template>
         </div>
 
@@ -196,7 +196,7 @@ const words = computed(() =>
           :data-path="`${basePath}.blocks[${index}].text`"
           :lang="language.languageCode"
           :dir="language.direction.toLowerCase()"
-          class="field-input min-h-[96px] resize-y leading-relaxed"
+          class="field-input min-h-24 resize-y leading-relaxed"
           :aria-invalid="blockError(index) ? 'true' : undefined"
           :aria-describedby="blockError(index) ? `block-error-${block.key}` : undefined"
           :class="{ invalid: blockError(index) }"
@@ -209,38 +209,38 @@ const words = computed(() =>
           :data-path="`${basePath}.blocks[${index}].text`"
           :lang="language.languageCode"
           :dir="language.direction.toLowerCase()"
-          class="field-input font-bold"
+          class="field-input font-semibold"
           :aria-invalid="blockError(index) ? 'true' : undefined"
           :aria-describedby="blockError(index) ? `block-error-${block.key}` : undefined"
-          :class="[block.level === 2 ? 'text-[17px]' : 'text-[15px]', { invalid: blockError(index) }]"
+          :class="[block.level === 2 ? 'text-lg' : 'text-base', { invalid: blockError(index) }]"
         />
         <div v-else class="flex items-center gap-3">
-          <AssetThumb v-if="assetById.get(block.assetId)" :asset="assetById.get(block.assetId)!" height="72px" class="w-28 flex-none" />
+          <AssetThumb v-if="assetById.get(block.assetId)" :asset="assetById.get(block.assetId)!" height="4.5rem" class="w-28 flex-none" />
           <div class="min-w-0 flex-1">
             <div class="truncate text-xs font-bold">{{ assetById.get(block.assetId)?.internalName ?? "Unavailable asset" }}</div>
             <div
               v-if="assetById.get(block.assetId) && missingAlternativeText(assetById.get(block.assetId)!, language.languageCode)"
-              class="mt-1 text-[11px] font-semibold text-destructive"
+              class="mt-1 text-xs font-semibold text-destructive"
             >
               ⚠ No alternative text in {{ language.displayName }}
             </div>
-            <div v-else-if="assetById.get(block.assetId)?.decorative" class="mt-1 text-[11px] text-muted-foreground">Decorative: screen readers skip it.</div>
-            <div v-else-if="assetById.get(block.assetId) && altText(assetById.get(block.assetId)!)" class="mt-1 text-[11px] text-gray-700">
+            <div v-else-if="assetById.get(block.assetId)?.decorative" class="mt-1 text-xs text-muted-foreground">Decorative: screen readers skip it.</div>
+            <div v-else-if="assetById.get(block.assetId) && altText(assetById.get(block.assetId)!)" class="mt-1 text-xs text-gray-700">
               <span class="font-semibold text-muted-foreground">Alternative text ({{ language.languageCode }}):</span>
               {{ altText(assetById.get(block.assetId)!) }}
             </div>
             <div class="mt-1.5 flex gap-2.5">
-              <RouterLink :to="{ name: 'asset-editor', params: { projectId, assetId: block.assetId } }" class="text-[11px] font-bold text-primary no-underline">
+              <RouterLink :to="{ name: 'asset-editor', params: { projectId, assetId: block.assetId } }" class="text-xs font-bold text-primary no-underline">
                 Edit asset
               </RouterLink>
-              <button v-if="!readonly" type="button" class="text-[11px] font-bold text-primary" @click="picking = { index }">Replace</button>
+              <button v-if="!readonly" type="button" class="text-xs font-bold text-primary" @click="picking = { index }">Replace</button>
             </div>
           </div>
         </div>
         <p v-if="blockError(index)" :id="`block-error-${block.key}`" class="mt-1.5 text-xs font-semibold text-destructive">⚠ {{ blockError(index) }}</p>
       </li>
       <li v-if="!readonly && insertAt === index + 1" class="flex flex-wrap gap-2 border-b border-gray-100 py-2.5" :class="embedded ? 'px-0' : 'px-5'">
-        <span class="self-center text-[11px] text-muted-foreground">Insert here:</span>
+        <span class="self-center text-xs text-muted-foreground">Insert here:</span>
         <button type="button" class="add-block" @click="add('paragraph')">+ Paragraph</button>
         <button type="button" class="add-block" @click="add('heading')">+ Heading</button>
         <button type="button" class="add-block" @click="add('image')">+ Image</button>
@@ -248,7 +248,7 @@ const words = computed(() =>
       </template>
     </ol>
 
-    <p v-if="!blocks.length" class="py-4 text-[13px] text-muted-foreground" :class="embedded ? 'px-0' : 'px-5'">
+    <p v-if="!blocks.length" class="py-4 text-sm text-muted-foreground" :class="embedded ? 'px-0' : 'px-5'">
       {{ emptyText ?? `No story in ${language.displayName} yet. Start with a paragraph; the default language needs one before the guide can be activated.` }}
     </p>
 
@@ -281,8 +281,8 @@ const words = computed(() =>
   border: 1px solid #e5e7eb;
   border-radius: 9999px;
   background: #f5f5f7;
-  padding: 7px 14px;
-  font-size: 10px;
+  padding: 0.375rem 0.875rem;
+  font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;

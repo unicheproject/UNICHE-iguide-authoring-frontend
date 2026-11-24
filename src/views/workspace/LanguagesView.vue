@@ -97,7 +97,7 @@ const saveErrorText = computed(() => {
     <SectionTabs :project-id="project.id" section="languages" />
 
     <div v-if="loading && !data" class="animate-skeleton rounded-lg border bg-card" aria-busy="true">
-      <div v-for="n in 2" :key="n" class="flex items-center gap-3 border-b border-gray-100 px-[18px] py-3.5">
+      <div v-for="n in 2" :key="n" class="flex items-center gap-3 border-b border-gray-100 px-4 py-3.5">
         <div class="flex-1">
           <div class="mb-1.5 h-3 w-24 rounded bg-[#dcdde2]"></div>
           <div class="h-2.5 w-40 rounded bg-[#e6e7eb]"></div>
@@ -108,12 +108,12 @@ const saveErrorText = computed(() => {
     <div
       v-else-if="loadError"
       role="alert"
-      class="max-w-[640px] rounded-lg border border-l-[3px] border-l-destructive bg-card px-[18px] py-4"
+      class="max-w-[40rem] rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-4"
     >
-      <strong class="block text-[13px] font-bold text-destructive">
+      <strong class="block text-sm font-bold text-destructive">
         {{ loadError.platformUnavailable ? "The UNICHE platform is not reachable" : "The languages could not be loaded" }}
       </strong>
-      <p v-if="loadError.requestId" class="mt-1 font-mono text-[11px] text-muted-foreground">Request id {{ loadError.requestId }}</p>
+      <p v-if="loadError.requestId" class="mt-1 font-mono text-xs text-muted-foreground">Request id {{ loadError.requestId }}</p>
       <Button variant="outline" size="sm" class="mt-3" @click="reload">Try again</Button>
     </div>
 
@@ -121,14 +121,14 @@ const saveErrorText = computed(() => {
       <div
         v-if="saveErrorText"
         role="alert"
-        class="mb-5 rounded-lg border border-l-[3px] border-l-destructive bg-card px-[18px] py-3.5"
+        class="mb-5 rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-3.5"
       >
-        <strong class="block text-[13px] font-bold text-destructive">{{ saveErrorText.title }}</strong>
-        <p class="mt-0.5 text-[13px] text-gray-700">{{ saveErrorText.detail }}</p>
+        <strong class="block text-sm font-bold text-destructive">{{ saveErrorText.title }}</strong>
+        <p class="mt-0.5 text-sm text-gray-700">{{ saveErrorText.detail }}</p>
       </div>
 
       <div class="overflow-hidden rounded-lg border bg-card" :aria-busy="saving">
-        <p v-if="!languages.length" class="border-b border-gray-100 px-[18px] py-4 text-[13px] text-muted-foreground">
+        <p v-if="!languages.length" class="border-b border-gray-100 px-4 py-4 text-sm text-muted-foreground">
           This Project has no languages yet. The first language you add becomes the default: every Place, Point of
           Interest and Page needs its text in it, and visitors see it when a translation is missing.
         </p>
@@ -136,17 +136,17 @@ const saveErrorText = computed(() => {
           <li
             v-for="language in languages"
             :key="language.languageCode"
-            class="flex flex-wrap items-center gap-3 border-b border-gray-100 px-[18px] py-3.5"
+            class="flex flex-wrap items-center gap-3 border-b border-gray-100 px-4 py-3.5"
           >
-            <div class="min-w-[180px] flex-1">
-              <div class="text-[13px] font-bold" :dir="language.direction.toLowerCase()">{{ language.displayName }}</div>
-              <div class="font-mono text-[11px] text-muted-foreground">
+            <div class="min-w-[11.25rem] flex-1">
+              <div class="text-sm font-bold" :dir="language.direction.toLowerCase()">{{ language.displayName }}</div>
+              <div class="font-mono text-xs text-muted-foreground">
                 {{ language.languageCode }} · {{ language.direction === "RTL" ? "right to left · " : "" }}{{ completion(language) }}
               </div>
             </div>
             <span
               v-if="language.isDefault"
-              class="rounded-full bg-primary px-[9px] py-[3px] text-[10px] font-extrabold uppercase tracking-[0.07em] text-primary-foreground"
+              class="rounded-full bg-primary px-2 py-0.5 text-2xs font-extrabold uppercase tracking-[0.07em] text-primary-foreground"
             >
               default
             </span>
@@ -154,7 +154,7 @@ const saveErrorText = computed(() => {
               <button
                 type="button"
                 :disabled="saving"
-                class="rounded-full border bg-muted px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
+                class="rounded-full border bg-muted px-3.5 py-1.5 text-2xs font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
                 @click="makeDefault(language)"
               >
                 Make default
@@ -162,7 +162,7 @@ const saveErrorText = computed(() => {
               <button
                 type="button"
                 :disabled="saving"
-                class="rounded-full border-[1.5px] border-destructive px-[13px] py-[5px] text-[10px] font-bold uppercase tracking-[0.06em] text-destructive disabled:opacity-50"
+                class="rounded-full border-[1.5px] border-destructive px-3 py-1 text-2xs font-bold uppercase tracking-[0.06em] text-destructive disabled:opacity-50"
                 @click="confirmRemove = language"
               >
                 Remove
@@ -170,8 +170,8 @@ const saveErrorText = computed(() => {
             </template>
           </li>
         </ul>
-        <div class="flex flex-wrap items-center gap-2.5 px-[18px] py-4">
-          <span v-if="!languages.length" class="w-full text-[11px] font-extrabold uppercase tracking-[0.08em] text-gray-700">
+        <div class="flex flex-wrap items-center gap-2.5 px-4 py-4">
+          <span v-if="!languages.length" class="w-full text-xs font-extrabold uppercase tracking-[0.08em] text-gray-700">
             Choose the default language
           </span>
           <button
@@ -180,7 +180,7 @@ const saveErrorText = computed(() => {
             type="button"
             :disabled="saving"
             :title="language.englishName"
-            class="rounded-full border bg-muted px-4 py-2 text-[11px] font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
+            class="rounded-full border bg-muted px-4 py-2 text-xs font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
             @click="add(language)"
           >
             + {{ language.displayName }}
@@ -190,7 +190,7 @@ const saveErrorText = computed(() => {
     </template>
 
     <AppDialog v-if="confirmRemove" :title="`Remove ${confirmRemove.displayName}?`" :busy="saving" @close="confirmRemove = null">
-      <p class="text-[13px] text-gray-700">
+      <p class="text-sm text-gray-700">
         {{
           confirmRemove.titledResourceCount
             ? `${confirmRemove.titledResourceCount} titles and their texts in ${confirmRemove.displayName} will become invisible.`
@@ -201,7 +201,7 @@ const saveErrorText = computed(() => {
       <template #actions>
         <button
           type="button"
-          class="rounded-full border bg-muted px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-gray-700"
+          class="rounded-full border bg-muted px-5 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-gray-700"
           :disabled="saving"
           @click="confirmRemove = null"
         >
@@ -209,7 +209,7 @@ const saveErrorText = computed(() => {
         </button>
         <button
           type="button"
-          class="rounded-full bg-destructive px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-white disabled:opacity-60"
+          class="rounded-full bg-destructive px-5 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-white disabled:opacity-60"
           :disabled="saving"
           @click="remove"
         >

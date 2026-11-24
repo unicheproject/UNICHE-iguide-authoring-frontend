@@ -70,12 +70,12 @@ async function submit() {
 
 <template>
   <AppDialog title="New category" :busy="submitting" @close="emit('close')">
-    <p class="mb-4 text-[13px] text-gray-700">
+    <p class="mb-4 text-sm text-gray-700">
       The category starts as a draft. Points of Interest or Routes are put in it from their editors; categories have two
       levels at most.
     </p>
     <form id="create-category-form" novalidate class="flex flex-col gap-4" @submit.prevent="submit">
-      <p v-if="formError" role="alert" class="text-[13px] font-semibold text-destructive">{{ formError }}</p>
+      <p v-if="formError" role="alert" class="text-sm font-semibold text-destructive">{{ formError }}</p>
       <div class="flex flex-col gap-1.5">
         <label for="category-name" class="field-label">{{ nameLabel }}</label>
         <input
@@ -94,13 +94,13 @@ async function submit() {
       </div>
       <div class="flex flex-col gap-2" role="group" aria-labelledby="category-scope-label">
         <span id="category-scope-label" class="field-label">Applies to</span>
-        <div class="flex flex-wrap gap-[7px]">
+        <div class="flex flex-wrap gap-1.5">
           <button
             v-for="s in CATEGORY_SCOPES"
             :key="s"
             type="button"
             :aria-pressed="scope === s"
-            class="rounded-full border-[1.5px] px-3.5 py-[7px] text-[11px] font-bold"
+            class="rounded-full border-[1.5px] px-3.5 py-1.5 text-xs font-bold"
             :class="scope === s ? 'border-primary bg-primary text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-primary'"
             @click="scope = s"
           >
@@ -110,13 +110,13 @@ async function submit() {
       </div>
       <div class="flex flex-col gap-2" role="group" aria-labelledby="category-level-label">
         <span id="category-level-label" class="field-label">Level</span>
-        <div class="flex flex-wrap gap-[7px]">
+        <div class="flex flex-wrap gap-1.5">
           <button
             v-for="level in ([[false, 'Top-level'], [true, 'Subcategory']] as const)"
             :key="String(level[0])"
             type="button"
             :aria-pressed="sub === level[0]"
-            class="rounded-full border-[1.5px] px-3.5 py-[7px] text-[11px] font-bold"
+            class="rounded-full border-[1.5px] px-3.5 py-1.5 text-xs font-bold"
             :class="sub === level[0] ? 'border-primary bg-primary text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-primary'"
             @click="chooseLevel(level[0])"
           >
@@ -124,7 +124,7 @@ async function submit() {
           </button>
         </div>
         <label v-if="sub" for="category-parent" class="field-label">Parent category</label>
-        <select v-if="sub" id="category-parent" v-model="parentId" class="field-input max-w-[360px]" :aria-invalid="errors.parentCategoryId ? 'true' : undefined" :aria-describedby="errors.parentCategoryId ? 'err-CreateCategoryDialog-2' : undefined" :class="{ invalid: errors.parentCategoryId }">
+        <select v-if="sub" id="category-parent" v-model="parentId" class="field-input max-w-[22.5rem]" :aria-invalid="errors.parentCategoryId ? 'true' : undefined" :aria-describedby="errors.parentCategoryId ? 'err-CreateCategoryDialog-2' : undefined" :class="{ invalid: errors.parentCategoryId }">
           <option v-if="!parents.length" value="">No top-level category for {{ scopeLabel(scope) }} yet</option>
           <option v-for="o in parents" :key="o.id" :value="o.id">{{ o.label }}</option>
         </select>
@@ -139,7 +139,7 @@ async function submit() {
           type="text"
           autocomplete="off"
           spellcheck="false"
-          class="field-input font-mono text-[13px]"
+          class="field-input font-mono text-sm"
           :aria-invalid="errors.code ? 'true' : undefined"
           :aria-describedby="errors.code ? 'err-CreateCategoryDialog-3' : undefined"
           :class="{ invalid: errors.code }"

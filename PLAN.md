@@ -149,6 +149,22 @@ box against the live Keycloak and Catalogue through the backend. Backend counter
   "Pending changes" in the lists (DECISIONS.md D-016, GAPS.md G-007, backend M8w).
 - 2026-10-19: "How visitors reach it" card in the POI editor (Bluetooth beacon, geo-proximity, QR code;
   AR scan target greyed as deferred), on backend D-026.
+- 2026-11-19: managers delete the open Project from a card at the bottom of the Dashboard, confirmed by typing its name; lands on the picker (owner request, DECISIONS.md D-069).
+- 2026-11-19: Dashboard rebuilt to `12` §3: status card with one action, getting-started guide for an empty Project, changes waiting to apply with Apply/Discard, content counts and translation bars (owner request, DECISIONS.md D-070). Packages wait for backend M8.
+- 2026-11-19: Create a Project as a step bar, one step at a time with Back; behaviour unchanged (owner request, DECISIONS.md D-071).
+- 2026-11-19: Project → Settings with rename, short summary, and deletion (moved from the Dashboard); the summary is also asked in Create a Project step 1 (owner request, DECISIONS.md D-072, QUESTIONS.md Q-008).
+- 2026-11-19: the Project slug is made from the name, shown in lowercase under it, and never editable (owner request, DECISIONS.md D-073, QUESTIONS.md Q-009).
+- 2026-11-19: Create a Project step 1 stays editable after going back; changes are saved with "Save and continue" (owner request, DECISIONS.md D-074).
+- 2026-11-19: the "New place" dialog makes the slug from the title, shown under it and not editable (owner request, DECISIONS.md D-075).
+- 2026-11-19: every creation dialog with a slug (Points of Interest, Routes, Guides, Events, after Places) makes it from the title, not editable (owner request, DECISIONS.md D-076).
+- 2026-11-19: typed latitude and longitude always show the pin on the Point of Interest site map (off-screen points, decimal comma, attribution) (owner report, DECISIONS.md D-077).
+- 2026-11-19: the page head (editors: breadcrumb, title, status, main action; other pages: title and actions) stays pinned while the page scrolls (owner request, DECISIONS.md D-078).
+- 2026-11-19: every size in rem on Tailwind's scale; the root font size steps by screen width (87.5 % on laptops) (owner request, DECISIONS.md D-079).
+- 2026-11-19: thin scrollbars without arrows; page titles bold instead of extra-bold (owner request, DECISIONS.md D-081).
+- 2026-11-19: references and route stops in an editor's "Preview in app" open the item's own screen, with Back (owner request, DECISIONS.md D-082).
+- 2026-11-19: the workspace menu fits the window without scrolling; rows tighten on short windows (owner request, DECISIONS.md D-083).
+- 2026-11-24: the workspace menu folds by group and shrinks to an icon rail, both remembered per browser (owner request, DECISIONS.md D-084).
+- 2026-11-24: no icons in the workspace menu and no icon rail; groups still fold (owner request, DECISIONS.md D-085).
 
 ## Next
 

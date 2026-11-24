@@ -537,13 +537,13 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
 
     <section class="overflow-hidden rounded-lg border bg-card" aria-labelledby="place-setup-heading">
       <div class="flex flex-wrap items-baseline gap-2 border-b px-5 py-3.5">
-        <h2 id="place-setup-heading" class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Place setup</h2>
+        <h2 id="place-setup-heading" class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Place setup</h2>
         <span v-if="linkedMap" class="text-xs text-muted-foreground">{{ linkedMap.internalName }} · as visitors open it</span>
       </div>
-      <div class="flex flex-col gap-4 px-5 py-[18px]">
+      <div class="flex flex-col gap-4 px-5 py-4">
         <div class="flex flex-col gap-2" role="group" aria-labelledby="setup-level-label">
           <span id="setup-level-label" class="small-label">1 · Level</span>
-          <div class="grid max-w-[560px] grid-cols-2 gap-2.5">
+          <div class="grid max-w-[35rem] grid-cols-2 gap-2.5">
             <button
               v-for="level in ([[false, 'Top-level place', 'Stands on its own'], [true, 'Sub-place', 'Sits inside another place']] as const)"
               :key="String(level[0])"
@@ -554,7 +554,7 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
               :class="subPlace === level[0] ? 'border-primary bg-[#f5f0fb]' : 'border-gray-200 bg-white hover:border-primary'"
               @click="chooseLevel(level[0])"
             >
-              <span class="text-[13px] font-bold">
+              <span class="text-sm font-bold">
                 <span v-if="subPlace === level[0]" aria-hidden="true" class="text-primary">✓ </span>{{ level[1] }}
               </span>
               <span class="text-xs text-muted-foreground">{{ level[2] }}</span>
@@ -566,7 +566,7 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
               id="f-parent"
               v-model="form.parentPlaceId"
               :disabled="!editor.editable"
-              class="field-input max-w-[560px]"
+              class="field-input max-w-[35rem]"
               :aria-invalid="editor.fieldError('parentPlaceId') ? 'true' : undefined"
               :aria-describedby="editor.fieldError('parentPlaceId') ? 'err-PlaceEditorView-1' : undefined"
               :class="{ invalid: editor.fieldError('parentPlaceId') }"
@@ -584,7 +584,7 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
             id="f-link"
             :value="linkedId"
             :disabled="linking || settingChanged || !editor.resource || editor.resource.status === 'ARCHIVED'"
-            class="field-input max-w-[520px]"
+            class="field-input max-w-[32.5rem]"
             @change="changeLink(($event.target as HTMLSelectElement).value)"
           >
             <option value="">{{ savedSetting === "INDOOR" ? "No floor plan" : "No map" }}</option>
@@ -598,11 +598,11 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
             <RouterLink
               v-if="linkedId"
               :to="savedSetting === 'INDOOR' ? { name: 'floor-plan-editor', params: { projectId, planId: linkedId } } : { name: 'map-editor', params: { projectId, mapId: linkedId } }"
-              class="text-[11px] font-bold text-primary no-underline"
+              class="text-xs font-bold text-primary no-underline"
             >
               Open {{ savedSetting === "INDOOR" ? "floor plan" : "map" }}
             </RouterLink>
-            <button v-else type="button" class="text-[11px] font-bold text-primary" @click="startNewLink">
+            <button v-else type="button" class="text-xs font-bold text-primary" @click="startNewLink">
               New {{ savedSetting === "INDOOR" ? "floor plan" : "map" }}
             </button>
           </div>
@@ -653,16 +653,16 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
-        <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
       </div>
-      <div class="flex flex-col gap-3.5 px-5 py-[18px]">
+      <div class="flex flex-col gap-3.5 px-5 py-4">
         <div class="flex flex-col gap-1.5">
           <label for="f-type" class="small-label">Type</label>
           <select
             id="f-type"
             v-model="form.type"
             :disabled="!editor.editable"
-            class="field-input max-w-[420px]"
+            class="field-input max-w-[26.25rem]"
             :class="{ invalid: settingError }"
             :aria-invalid="settingError ? 'true' : undefined"
             aria-describedby="f-type-help"
@@ -685,7 +685,7 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
             v-model="form.slug"
             :readonly="!editor.editable"
             spellcheck="false"
-            class="field-input font-mono text-[13px]"
+            class="field-input font-mono text-sm"
             :class="{ invalid: editor.fieldError('slug') }"
             aria-describedby="f-slug-help"
           />
@@ -699,7 +699,7 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
           <input id="f-internal" v-model="form.internalName" :readonly="!editor.editable" class="field-input" aria-describedby="f-internal-help" />
           <span id="f-internal-help" class="text-xs text-muted-foreground">Only authors see it, for example an inventory number.</span>
         </div>
-        <label class="flex items-center gap-2.5 text-[13px] font-semibold">
+        <label class="flex items-center gap-2.5 text-sm font-semibold">
           <input v-model="form.featured" type="checkbox" :disabled="!editor.editable" class="h-4 w-4 accent-primary" />
           Featured: highlighted in the visitor app's lists
         </label>

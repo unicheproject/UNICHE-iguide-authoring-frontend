@@ -127,28 +127,28 @@ const chip = (selected: boolean) =>
       </template>
     </PageHead>
 
-    <div v-if="loadError" role="alert" class="max-w-[640px] rounded-lg border border-l-[3px] border-l-destructive bg-card px-[18px] py-4">
-      <strong class="block text-[13px] font-bold text-destructive">
+    <div v-if="loadError" role="alert" class="max-w-[40rem] rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-4">
+      <strong class="block text-sm font-bold text-destructive">
         {{ loadError.platformUnavailable ? "The UNICHE platform is not reachable" : "The preview could not be loaded" }}
       </strong>
-      <p class="mt-1 text-[13px] text-gray-700">{{ loadError.message }}</p>
+      <p class="mt-1 text-sm text-gray-700">{{ loadError.message }}</p>
       <Button variant="outline" size="sm" class="mt-3" @click="load">Try again</Button>
     </div>
 
     <div v-else-if="loading || !data" class="animate-skeleton space-y-4" role="status" aria-busy="true" aria-label="Loading the preview">
-      <div class="h-[64px] rounded-[10px] border bg-card"></div>
-      <div class="mx-auto h-[520px] max-w-[1000px] rounded-xl border bg-card"></div>
+      <div class="h-16 rounded-lg border bg-card"></div>
+      <div class="mx-auto h-[32.5rem] max-w-[62.5rem] rounded-xl border bg-card"></div>
     </div>
 
     <template v-else>
-      <div class="mb-5 flex flex-wrap items-center gap-3 rounded-[10px] border bg-card px-[18px] py-3">
+      <div class="mb-5 flex flex-wrap items-center gap-3 rounded-lg border bg-card px-4 py-3">
         <div class="flex rounded-full bg-muted p-1" role="group" aria-label="Surface">
           <button
             v-for="key in (['WEB', 'MOBILE', 'KIOSK'] as const)"
             :key="key"
             type="button"
             :aria-pressed="surface === key"
-            class="rounded-full px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.06em]"
+            class="rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-[0.06em]"
             :class="chip(surface === key)"
             @click="surface = key"
           >
@@ -161,7 +161,7 @@ const chip = (selected: boolean) =>
             :key="l.languageCode"
             type="button"
             :aria-pressed="language === l.languageCode"
-            class="rounded-full px-4 py-1.5 text-[11px] font-bold tracking-[0.04em]"
+            class="rounded-full px-4 py-1.5 text-xs font-bold tracking-[0.04em]"
             :class="chip(language === l.languageCode)"
             @click="language = l.languageCode"
           >
@@ -169,16 +169,16 @@ const chip = (selected: boolean) =>
           </button>
         </div>
         <div class="flex rounded-full bg-muted p-1" role="group" aria-label="Content">
-          <button type="button" :aria-pressed="mode === 'WORKING'" class="rounded-full px-4 py-1.5 text-[11px] font-bold" :class="chip(mode === 'WORKING')" @click="mode = 'WORKING'">
+          <button type="button" :aria-pressed="mode === 'WORKING'" class="rounded-full px-4 py-1.5 text-xs font-bold" :class="chip(mode === 'WORKING')" @click="mode = 'WORKING'">
             Working content
           </button>
-          <button type="button" :aria-pressed="mode === 'LIVE'" class="rounded-full px-4 py-1.5 text-[11px] font-bold" :class="chip(mode === 'LIVE')" @click="mode = 'LIVE'">
+          <button type="button" :aria-pressed="mode === 'LIVE'" class="rounded-full px-4 py-1.5 text-xs font-bold" :class="chip(mode === 'LIVE')" @click="mode = 'LIVE'">
             Live content
           </button>
         </div>
-        <label class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+        <label class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
           Fire trigger
-          <select v-model="fireId" class="field-input max-w-[300px] py-1.5 text-[12px] normal-case tracking-normal" :disabled="!firable.length" @change="fire">
+          <select v-model="fireId" class="field-input max-w-[18.75rem] py-1.5 text-xs normal-case tracking-normal" :disabled="!firable.length" @change="fire">
             <option value="">{{ firable.length ? "Choose a trigger…" : "No triggers" }}</option>
             <option v-for="t in firable" :key="t.id" :value="t.id">{{ triggerLabel(t) }}</option>
           </select>
@@ -186,8 +186,8 @@ const chip = (selected: boolean) =>
         <span class="ml-auto text-xs text-muted-foreground" aria-live="polite">{{ statusLine }}</span>
       </div>
 
-      <p class="mb-2 text-center text-[10px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">{{ SURFACES[surface].caption }}</p>
-      <div class="mx-auto" :class="surface === 'MOBILE' ? 'max-w-[400px]' : surface === 'KIOSK' ? 'max-w-[640px]' : 'max-w-[1000px]'">
+      <p class="mb-2 text-center text-2xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">{{ SURFACES[surface].caption }}</p>
+      <div class="mx-auto" :class="surface === 'MOBILE' ? 'max-w-[25rem]' : surface === 'KIOSK' ? 'max-w-[40rem]' : 'max-w-[62.5rem]'">
         <DeviceFrame :surface="surface" :dir="activeLanguage?.direction === 'RTL' ? 'rtl' : 'ltr'" :lang="language ?? undefined" browser-chrome :style="themeStyle(theme)">
           <PreviewApp
             ref="app"
@@ -203,7 +203,7 @@ const chip = (selected: boolean) =>
           />
         </DeviceFrame>
       </div>
-      <p class="mx-auto mt-3 max-w-[760px] text-center text-[11px] text-muted-foreground">
+      <p class="mx-auto mt-3 max-w-[47.5rem] text-center text-xs text-muted-foreground">
         An approximation {{ theme.styleName ? `in the Project's theme (${theme.styleName})` : "in the default theme" }}:
         the visitor app and Pages are not available yet. {{ menuOf("PRIMARY").length ? "The menu is the Project's Navigation." : "With no main menu set up under Navigation, a default menu stands in." }}
         Red marks texts missing in the chosen language.

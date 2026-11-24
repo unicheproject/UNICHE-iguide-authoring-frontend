@@ -49,30 +49,30 @@ const blocked = computed(() => references.value.length > 0);
 
 <template>
   <AppDialog :title="heading" :busy="busy" @close="emit('close')">
-    <p class="mb-4 text-[13px] text-gray-700">
+    <p class="mb-4 text-sm text-gray-700">
       {{ blocked ? "It is still used by the resources below. Remove it from them first, then try again." : body }}
     </p>
 
-    <p v-if="loading" class="mb-4 animate-skeleton text-[12px] text-muted-foreground" aria-busy="true">Checking where it is used…</p>
-    <div v-else-if="loadFailed && !blockedBy" role="alert" class="mb-4 flex items-center gap-3 text-[12px] font-semibold text-[#855400]">
+    <p v-if="loading" class="mb-4 animate-skeleton text-xs text-muted-foreground" aria-busy="true">Checking where it is used…</p>
+    <div v-else-if="loadFailed && !blockedBy" role="alert" class="mb-4 flex items-center gap-3 text-xs font-semibold text-[#855400]">
       <p>Where it is used could not be checked, so “{{ actionLabel }}” stays off until it can be.</p>
-      <button type="button" class="shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold text-gray-700" @click="check">
+      <button type="button" class="shrink-0 rounded-full border px-3 py-1 text-xs font-bold text-gray-700" @click="check">
         Try again
       </button>
     </div>
 
-    <div v-if="blocked" class="mb-[18px] overflow-hidden rounded-lg border">
-      <div class="border-b bg-muted px-3.5 py-2.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+    <div v-if="blocked" class="mb-4 overflow-hidden rounded-lg border">
+      <div class="border-b bg-muted px-3.5 py-2.5 text-2xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
         Used in
       </div>
       <ul>
-        <li v-for="r in references" :key="`${r.resourceType}-${r.resourceId}`" class="flex gap-2.5 border-b border-gray-100 px-3.5 py-2.5 text-[13px] last:border-b-0">
-          <span class="min-w-[110px] text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+        <li v-for="r in references" :key="`${r.resourceType}-${r.resourceId}`" class="flex gap-2.5 border-b border-gray-100 px-3.5 py-2.5 text-sm last:border-b-0">
+          <span class="min-w-[6.875rem] text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
             {{ referenceKindLabel(r.resourceType) }}
           </span>
           <RouterLink v-if="linkFor(r)" :to="linkFor(r)!" @click="emit('close')">{{ r.title }} ↗</RouterLink>
           <span v-else>{{ r.title }}</span>
-          <span class="ml-auto text-[10px] font-bold uppercase tracking-[0.07em] text-muted-foreground">{{ r.status }}</span>
+          <span class="ml-auto text-2xs font-bold uppercase tracking-[0.07em] text-muted-foreground">{{ r.status }}</span>
         </li>
       </ul>
     </div>
@@ -80,7 +80,7 @@ const blocked = computed(() => references.value.length > 0);
     <template #actions>
       <button
         type="button"
-        class="rounded-full border bg-muted px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-gray-700"
+        class="rounded-full border bg-muted px-5 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-gray-700"
         :disabled="busy"
         @click="emit('close')"
       >
@@ -89,7 +89,7 @@ const blocked = computed(() => references.value.length > 0);
       <button
         v-if="!blocked"
         type="button"
-        class="rounded-full px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-white disabled:opacity-60"
+        class="rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-white disabled:opacity-60"
         :class="danger ? 'bg-destructive' : 'bg-primary'"
         :disabled="busy || loading || (loadFailed && !blockedBy)"
         @click="emit('confirm')"

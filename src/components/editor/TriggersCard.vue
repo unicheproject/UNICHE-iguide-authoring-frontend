@@ -155,23 +155,23 @@ const invalid = (i: number, field: string) => ({ invalid: !!err(i, field) });
 <template>
   <section id="triggers" ref="card" tabindex="-1" class="overflow-hidden rounded-lg border bg-card" aria-labelledby="triggers-heading">
     <div class="flex flex-wrap items-baseline gap-2 border-b px-5 py-3.5">
-      <h2 id="triggers-heading" class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">How visitors reach it</h2>
+      <h2 id="triggers-heading" class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">How visitors reach it</h2>
       <span class="ml-auto text-xs text-muted-foreground">Beacons, places on the map, and QR codes open this in place</span>
     </div>
 
-    <p v-if="!triggers.length" class="border-b px-5 py-4 text-[13px] text-muted-foreground">
+    <p v-if="!triggers.length" class="border-b px-5 py-4 text-sm text-muted-foreground">
       Only reachable by browsing. Add a Bluetooth beacon, a geo-proximity area, or a QR code to open it in place.
     </p>
 
     <ul v-else class="divide-y border-b">
       <li v-for="(t, i) in triggers" :key="t.key" class="flex flex-col gap-2 px-5 py-3.5">
         <div class="flex flex-wrap items-center gap-3">
-          <span class="whitespace-nowrap rounded-full px-3 py-1 text-[10px] font-extrabold uppercase tracking-[0.07em]" :class="CHIP[t.type]">
+          <span class="whitespace-nowrap rounded-full px-3 py-1 text-2xs font-extrabold uppercase tracking-[0.07em]" :class="CHIP[t.type]">
             {{ TRIGGER_LABELS[t.type] }}
           </span>
 
           <template v-if="t.type === 'BEACON'">
-            <label class="flex min-w-[200px] flex-1 items-center gap-1.5 text-xs text-muted-foreground">
+            <label class="flex min-w-[12.5rem] flex-1 items-center gap-1.5 text-xs text-muted-foreground">
               UUID
               <input
                 v-model="t.uuid"
@@ -179,39 +179,39 @@ const invalid = (i: number, field: string) => ({ invalid: !!err(i, field) });
                 :aria-label="`Beacon ${i + 1} UUID`"
                 placeholder="UUID, e.g. e2c56db5-dffb-48d2-b060-d0f5a71096e0"
                 spellcheck="false"
-                class="field-input min-w-[240px] flex-[3] font-mono text-[13px]"
+                class="field-input min-w-60 flex-[3] font-mono text-sm"
                 :class="invalid(i, 'uuid')"
                 :aria-invalid="err(i, 'uuid') ? 'true' : undefined" :aria-describedby="err(i, 'uuid') ? `trigger-errors-${t.key}` : undefined"
               />
             </label>
             <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
               major
-              <input v-model="t.major" :readonly="readonly" :aria-label="`Beacon ${i + 1} major`" placeholder="major" inputmode="numeric" class="field-input w-[90px] font-mono text-[13px]" :class="invalid(i, 'major')" :aria-invalid="err(i, 'major') ? 'true' : undefined" :aria-describedby="err(i, 'major') ? `trigger-errors-${t.key}` : undefined" />
+              <input v-model="t.major" :readonly="readonly" :aria-label="`Beacon ${i + 1} major`" placeholder="major" inputmode="numeric" class="field-input w-[5.625rem] font-mono text-sm" :class="invalid(i, 'major')" :aria-invalid="err(i, 'major') ? 'true' : undefined" :aria-describedby="err(i, 'major') ? `trigger-errors-${t.key}` : undefined" />
             </label>
             <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
               minor
-              <input v-model="t.minor" :readonly="readonly" :aria-label="`Beacon ${i + 1} minor`" placeholder="minor" inputmode="numeric" class="field-input w-[90px] font-mono text-[13px]" :class="invalid(i, 'minor')" :aria-invalid="err(i, 'minor') ? 'true' : undefined" :aria-describedby="err(i, 'minor') ? `trigger-errors-${t.key}` : undefined" />
+              <input v-model="t.minor" :readonly="readonly" :aria-label="`Beacon ${i + 1} minor`" placeholder="minor" inputmode="numeric" class="field-input w-[5.625rem] font-mono text-sm" :class="invalid(i, 'minor')" :aria-invalid="err(i, 'minor') ? 'true' : undefined" :aria-describedby="err(i, 'minor') ? `trigger-errors-${t.key}` : undefined" />
             </label>
           </template>
 
           <template v-else-if="t.type === 'GEO_PROXIMITY'">
             <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
               latitude
-              <input v-model="t.latitude" :readonly="readonly" :aria-label="`Area ${i + 1} latitude`" placeholder="latitude" inputmode="decimal" class="field-input w-[130px] font-mono text-[13px]" :class="invalid(i, 'latitude')" :aria-invalid="err(i, 'latitude') ? 'true' : undefined" :aria-describedby="err(i, 'latitude') ? `trigger-errors-${t.key}` : undefined" />
+              <input v-model="t.latitude" :readonly="readonly" :aria-label="`Area ${i + 1} latitude`" placeholder="latitude" inputmode="decimal" class="field-input w-[8.125rem] font-mono text-sm" :class="invalid(i, 'latitude')" :aria-invalid="err(i, 'latitude') ? 'true' : undefined" :aria-describedby="err(i, 'latitude') ? `trigger-errors-${t.key}` : undefined" />
             </label>
             <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
               longitude
-              <input v-model="t.longitude" :readonly="readonly" :aria-label="`Area ${i + 1} longitude`" placeholder="longitude" inputmode="decimal" class="field-input w-[130px] font-mono text-[13px]" :class="invalid(i, 'longitude')" :aria-invalid="err(i, 'longitude') ? 'true' : undefined" :aria-describedby="err(i, 'longitude') ? `trigger-errors-${t.key}` : undefined" />
+              <input v-model="t.longitude" :readonly="readonly" :aria-label="`Area ${i + 1} longitude`" placeholder="longitude" inputmode="decimal" class="field-input w-[8.125rem] font-mono text-sm" :class="invalid(i, 'longitude')" :aria-invalid="err(i, 'longitude') ? 'true' : undefined" :aria-describedby="err(i, 'longitude') ? `trigger-errors-${t.key}` : undefined" />
             </label>
             <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
               radius
-              <input v-model="t.radiusMeters" :readonly="readonly" inputmode="numeric" class="field-input w-[80px] font-mono text-[13px]" :class="invalid(i, 'radiusMeters')" />
+              <input v-model="t.radiusMeters" :readonly="readonly" inputmode="numeric" class="field-input w-20 font-mono text-sm" :class="invalid(i, 'radiusMeters')" />
               m
             </label>
             <button
               v-if="!readonly && position && position.latitude && position.longitude"
               type="button"
-              class="text-[11px] font-bold text-primary"
+              class="text-xs font-bold text-primary"
               @click="usePosition(t)"
             >
               {{ positionLabel ?? "Use this position" }}
@@ -219,7 +219,7 @@ const invalid = (i: number, field: string) => ({ invalid: !!err(i, field) });
           </template>
 
           <template v-else>
-            <label class="flex min-w-[200px] flex-1 items-center gap-1.5 text-xs text-muted-foreground">
+            <label class="flex min-w-[12.5rem] flex-1 items-center gap-1.5 text-xs text-muted-foreground">
               Code
               <input
                 v-model="t.code"
@@ -227,7 +227,7 @@ const invalid = (i: number, field: string) => ({ invalid: !!err(i, field) });
                 :aria-label="`QR code ${i + 1}`"
                 placeholder="Generated when saved"
                 spellcheck="false"
-                class="field-input min-w-[200px] flex-1 font-mono text-[13px]"
+                class="field-input min-w-[12.5rem] flex-1 font-mono text-sm"
                 :class="invalid(i, 'code')"
                 :aria-invalid="err(i, 'code') ? 'true' : undefined" :aria-describedby="err(i, 'code') ? `trigger-errors-${t.key}` : undefined"
               />
@@ -274,12 +274,12 @@ const invalid = (i: number, field: string) => ({ invalid: !!err(i, field) });
         <div v-if="t.type === 'BEACON'" class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <label class="flex items-center gap-1.5">
             suggests it within
-            <input v-model="t.proximityMeters" :readonly="readonly" inputmode="decimal" class="field-input w-[70px] font-mono text-[12px]" :class="invalid(i, 'proximityMeters')" />
+            <input v-model="t.proximityMeters" :readonly="readonly" inputmode="decimal" class="field-input w-[4.375rem] font-mono text-xs" :class="invalid(i, 'proximityMeters')" />
             m
           </label>
           <label class="flex items-center gap-1.5">
             then waits
-            <input v-model="t.cooldownSeconds" :readonly="readonly" inputmode="numeric" class="field-input w-[80px] font-mono text-[12px]" :class="invalid(i, 'cooldownSeconds')" />
+            <input v-model="t.cooldownSeconds" :readonly="readonly" inputmode="numeric" class="field-input w-20 font-mono text-xs" :class="invalid(i, 'cooldownSeconds')" />
             s before suggesting it again
           </label>
           <span>While the app is open. Until a beacon plugin is chosen, the app offers it as an ordinary link.</span>
@@ -287,7 +287,7 @@ const invalid = (i: number, field: string) => ({ invalid: !!err(i, field) });
         <div v-else-if="t.type === 'GEO_PROXIMITY'" class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <label class="flex items-center gap-1.5">
             then waits
-            <input v-model="t.cooldownSeconds" :readonly="readonly" inputmode="numeric" class="field-input w-[80px] font-mono text-[12px]" :class="invalid(i, 'cooldownSeconds')" />
+            <input v-model="t.cooldownSeconds" :readonly="readonly" inputmode="numeric" class="field-input w-20 font-mono text-xs" :class="invalid(i, 'cooldownSeconds')" />
             s before suggesting it again
           </label>
           <span>While the app is open.</span>
@@ -320,7 +320,7 @@ const invalid = (i: number, field: string) => ({ invalid: !!err(i, field) });
     </ul>
 
     <div v-if="!readonly" class="flex flex-wrap items-center gap-2.5 px-5 py-3.5">
-      <span class="mr-1 text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Add</span>
+      <span class="mr-1 text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Add</span>
       <button
         v-for="type in ADDABLE"
         :key="type"
@@ -352,7 +352,7 @@ const invalid = (i: number, field: string) => ({ invalid: !!err(i, field) });
   border: 1px solid #e5e7eb;
   border-radius: 9999px;
   padding: 0.4rem 0.9rem;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #374151;
   background: #fff;

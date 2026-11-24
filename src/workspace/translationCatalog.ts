@@ -53,6 +53,8 @@ export interface TranslationItem {
   title: string;
   status: ResourceStatus;
   hasWorkingCopy: boolean;
+  /** When the working copy was last saved, where the list row says; the Dashboard's "waiting to apply" rows. */
+  workingCopyUpdatedAt?: string | null;
   version: number;
   fields: TextField[];
   texts: Record<string, LanguageTexts>;
@@ -195,11 +197,12 @@ function textsOf(translations: Record<string, object>, fields: TextField[]): Rec
   );
 }
 
-const base = (r: { id: string; status: ResourceStatus; version: number; hasWorkingCopy?: boolean }) => ({
+const base = (r: { id: string; status: ResourceStatus; version: number; hasWorkingCopy?: boolean; workingCopyUpdatedAt?: string | null }) => ({
   id: r.id,
   status: r.status,
   version: r.version,
   hasWorkingCopy: !!r.hasWorkingCopy,
+  workingCopyUpdatedAt: r.workingCopyUpdatedAt ?? null,
 });
 
 function fromPlace(p: Place, def: string | null): TranslationItem {

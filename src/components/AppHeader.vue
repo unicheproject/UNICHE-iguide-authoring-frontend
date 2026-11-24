@@ -22,14 +22,14 @@ function openHelp() {}
 
 <template>
   <!-- Wraps at narrow widths and high zoom instead of widening the page (WCAG 1.4.10, D-054). -->
-  <header class="flex min-h-[60px] flex-none flex-wrap items-center gap-x-[18px] gap-y-2 border-b bg-card px-4 py-2.5 md:px-5">
+  <header class="flex min-h-[3.75rem] flex-none flex-wrap items-center gap-x-4 gap-y-2 border-b bg-card px-4 py-2.5 md:px-5">
     <img
       src="https://uniche-eccch.eu/static/assets/images/uniche-logo-transparent-header.png"
       alt="UNICHE"
-      class="block h-[26px] w-auto"
+      class="block h-[1.625rem] w-auto"
     />
     <span
-      class="whitespace-nowrap border-l pl-4 text-[11px] font-extrabold uppercase tracking-[0.16em] text-primary"
+      class="whitespace-nowrap border-l pl-4 text-xs font-extrabold uppercase tracking-[0.16em] text-primary"
     >
       iGuide CMS
     </span>
@@ -37,7 +37,7 @@ function openHelp() {}
     <!-- Below 768 pixels the switcher takes its own row under the brand and the avatar, keeping the fixed header low (D-062). -->
     <ProjectSwitcher v-if="session.status === 'authenticated'" class="max-md:order-last max-md:ml-0 max-md:basis-full" />
 
-    <div v-if="session.user" class="ml-auto flex flex-wrap items-center gap-x-[18px] gap-y-1">
+    <div v-if="session.user" class="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
       <button
         type="button"
         class="hidden whitespace-nowrap text-xs font-semibold text-primary hover:text-highlight hover:underline md:inline"
@@ -62,7 +62,7 @@ function openHelp() {}
           @click="menuOpen = !menuOpen"
         >
           <span
-            class="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-primary text-[10px] font-extrabold text-primary-foreground"
+            class="flex h-[1.875rem] w-[1.875rem] items-center justify-center rounded-full bg-primary text-2xs font-extrabold text-primary-foreground"
             aria-hidden="true"
           >
             {{ session.user.initials }}
@@ -73,14 +73,14 @@ function openHelp() {}
         <div
           v-if="menuOpen"
           role="menu"
-          class="absolute right-0 top-[calc(100%+8px)] z-[80] w-64 overflow-hidden rounded-[10px] border bg-card shadow-[0_18px_44px_rgba(3,7,18,0.18)]"
+          class="absolute right-0 top-[calc(100%+0.5rem)] z-[80] w-64 overflow-hidden rounded-lg border bg-card shadow-[0_18px_44px_rgba(3,7,18,0.18)]"
         >
           <div class="border-b px-3.5 py-3">
             <span class="block text-xs font-bold">{{ session.user.displayName }}</span>
-            <span v-if="session.user.email" class="block break-all text-[11px] text-muted-foreground">
+            <span v-if="session.user.email" class="block break-all text-xs text-muted-foreground">
               {{ session.user.email }}
             </span>
-            <span class="mt-1 block text-[10px] text-muted-foreground">Signed in with your UNICHE account</span>
+            <span class="mt-1 block text-2xs text-muted-foreground">Signed in with your UNICHE account</span>
           </div>
           <!-- On a small screen "Manage members" and "Help" live here instead of in the bar. -->
           <button

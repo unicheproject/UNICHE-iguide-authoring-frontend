@@ -242,7 +242,9 @@ const preview = computed<PreviewModel | null>(() => {
     { type: "facts", items: form.estimatedReadingMinutes.trim() ? [{ label: "Reading", value: `${form.estimatedReadingMinutes.trim()} min` }] : [] },
     ...guideStoryBlocks(layout.value.blocks, assets.value, codes, (block) => {
       if (!block.resourceType || !block.resourceId) return null;
-      return { title: relatables.value[block.resourceType]?.get(block.resourceId)?.title ?? "Unavailable item", subtitle: itemTypeLabel(block.resourceType) };
+      // The preview opens the referenced item's own page (D-082); Pages cannot be opened until they exist.
+      const target = block.resourceType === "PAGE" ? undefined : { type: block.resourceType, id: block.resourceId };
+      return { title: relatables.value[block.resourceType]?.get(block.resourceId)?.title ?? "Unavailable item", subtitle: itemTypeLabel(block.resourceType), target };
     }),
     ...mediaBlocks(form.media, assets.value, codes),
   ];
@@ -533,10 +535,10 @@ function add(kind: ElementKind) {
 
     <section class="overflow-hidden rounded-lg border bg-card" aria-labelledby="story-heading" data-path="blocks" tabindex="-1">
       <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 border-b px-5 py-3.5">
-        <h2 id="story-heading" class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">
+        <h2 id="story-heading" class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">
           Story{{ activeLanguageInfo ? ` · ${activeLanguageInfo.displayName}` : "" }}
         </h2>
-        <span class="flex-1 text-[11px] text-muted-foreground">Paragraphs, headings, images and references, in the order visitors read them</span>
+        <span class="flex-1 text-xs text-muted-foreground">Paragraphs, headings, images and references, in the order visitors read them</span>
       </div>
       <p v-if="editor.fieldError('blocks')" class="border-b border-gray-100 px-5 py-3 text-xs font-semibold text-destructive">
         ⚠ {{ editor.fieldError("blocks") }}
@@ -569,18 +571,18 @@ function add(kind: ElementKind) {
               >
                 <GripVertical class="h-4 w-4" />
               </span>
-              <span class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-extrabold tabular-nums text-white" aria-hidden="true">
+              <span class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-primary text-xs font-extrabold tabular-nums text-white" aria-hidden="true">
                 {{ index + 1 }}
               </span>
               <component :is="KIND_ICONS[element.kind]" class="h-3.5 w-3.5 flex-none text-muted-foreground" aria-hidden="true" />
               <label
                 v-if="element.kind === 'paragraph' || element.kind === 'heading'"
                 :for="`ge-field-${element.key}`"
-                class="text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground"
+                class="text-2xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground"
               >
                 {{ kindLabel(element) }}<span v-if="element.kind === 'heading'">, level {{ element.level }}</span>
               </label>
-              <span v-else class="text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">{{ kindLabel(element) }}</span>
+              <span v-else class="text-2xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground">{{ kindLabel(element) }}</span>
               <div v-if="element.kind === 'heading'" class="flex gap-1" role="group" :aria-label="`Level of heading ${index + 1}`">
                 <button
                   v-for="level in ([2, 3] as const)"
@@ -589,7 +591,7 @@ function add(kind: ElementKind) {
                   :disabled="!editor.editable"
                   :aria-pressed="element.level === level"
                   :aria-label="`Level ${level}`"
-                  class="rounded-full border px-2 py-px text-[10px] font-bold disabled:cursor-default"
+                  class="rounded-full border px-2 py-px text-2xs font-bold disabled:cursor-default"
                   :class="element.level === level ? 'border-primary bg-primary text-white' : 'bg-card text-gray-700'"
                   @click="setLevel(element, level)"
                 >
@@ -648,7 +650,7 @@ function add(kind: ElementKind) {
               </div>
             </div>
 
-            <div class="mt-2 sm:pl-[34px]">
+            <div class="mt-2 sm:pl-8">
               <textarea
                 v-if="element.kind === 'paragraph' && activeCode"
                 :id="`ge-field-${element.key}`"
@@ -657,7 +659,7 @@ function add(kind: ElementKind) {
                 :lang="activeCode"
                 :dir="activeLanguageInfo!.direction.toLowerCase()"
                 :placeholder="`Write the paragraph in ${activeLanguageInfo!.displayName}`"
-                class="field-input min-h-[96px] resize-y leading-relaxed"
+                class="field-input min-h-24 resize-y leading-relaxed"
                 :aria-invalid="elementError(element) ? 'true' : undefined"
                 :aria-describedby="elementError(element) ? `ge-error-${element.key}` : undefined"
                 :class="{ invalid: elementError(element) }"
@@ -670,46 +672,46 @@ function add(kind: ElementKind) {
                 :lang="activeCode"
                 :dir="activeLanguageInfo!.direction.toLowerCase()"
                 :placeholder="`Heading in ${activeLanguageInfo!.displayName}`"
-                class="field-input font-bold"
+                class="field-input font-semibold"
                 :aria-invalid="elementError(element) ? 'true' : undefined"
                 :aria-describedby="elementError(element) ? `ge-error-${element.key}` : undefined"
-                :class="[element.level === 2 ? 'text-[17px]' : 'text-[15px]', { invalid: elementError(element) }]"
+                :class="[element.level === 2 ? 'text-lg' : 'text-base', { invalid: elementError(element) }]"
               />
               <div v-else-if="element.kind === 'image'" class="flex items-center gap-3">
-                <AssetThumb v-if="element.assetId && assetById.get(element.assetId)" :asset="assetById.get(element.assetId)!" height="72px" class="w-28 flex-none" />
+                <AssetThumb v-if="element.assetId && assetById.get(element.assetId)" :asset="assetById.get(element.assetId)!" height="4.5rem" class="w-28 flex-none" />
                 <div class="min-w-0 flex-1">
                   <div class="truncate text-xs font-bold">{{ (element.assetId && assetById.get(element.assetId)?.internalName) || "Unavailable image" }}</div>
                   <template v-if="element.assetId && assetById.get(element.assetId) && activeLanguageInfo">
-                    <div v-if="missingAlternativeText(assetById.get(element.assetId)!, activeLanguageInfo.languageCode)" class="mt-1 text-[11px] font-semibold text-destructive">
+                    <div v-if="missingAlternativeText(assetById.get(element.assetId)!, activeLanguageInfo.languageCode)" class="mt-1 text-xs font-semibold text-destructive">
                       ⚠ No alternative text in {{ activeLanguageInfo.displayName }}
                     </div>
-                    <div v-else-if="assetById.get(element.assetId)!.decorative" class="mt-1 text-[11px] text-muted-foreground">Decorative: screen readers skip it.</div>
-                    <div v-else-if="altText(assetById.get(element.assetId)!)" class="mt-1 text-[11px] text-gray-700">
+                    <div v-else-if="assetById.get(element.assetId)!.decorative" class="mt-1 text-xs text-muted-foreground">Decorative: screen readers skip it.</div>
+                    <div v-else-if="altText(assetById.get(element.assetId)!)" class="mt-1 text-xs text-gray-700">
                       <span class="font-semibold text-muted-foreground">Alternative text ({{ activeLanguageInfo.languageCode }}):</span>
                       {{ altText(assetById.get(element.assetId)!) }}
                     </div>
                   </template>
                   <div class="mt-1.5 flex gap-3">
-                    <RouterLink v-if="element.assetId" :to="{ name: 'asset-editor', params: { projectId, assetId: element.assetId } }" class="text-[11px] font-bold text-primary no-underline hover:underline">
+                    <RouterLink v-if="element.assetId" :to="{ name: 'asset-editor', params: { projectId, assetId: element.assetId } }" class="text-xs font-bold text-primary no-underline hover:underline">
                       Edit image
                     </RouterLink>
-                    <button v-if="editor.editable" type="button" class="text-[11px] font-bold text-primary hover:underline" @click="startImage(index)">Replace</button>
+                    <button v-if="editor.editable" type="button" class="text-xs font-bold text-primary hover:underline" @click="startImage(index)">Replace</button>
                   </div>
                 </div>
               </div>
               <div v-else-if="element.kind === 'reference'" class="flex flex-col gap-2">
                 <div class="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2.5">
-                  <RouterLink v-if="itemInfo(element) && itemLink(element)" :to="itemLink(element)!" class="min-w-0 flex-1 truncate text-[13px] font-bold">
+                  <RouterLink v-if="itemInfo(element) && itemLink(element)" :to="itemLink(element)!" class="min-w-0 flex-1 truncate text-sm font-bold">
                     {{ itemInfo(element)!.title }}
                   </RouterLink>
-                  <span v-else class="min-w-0 flex-1 text-[13px] text-muted-foreground">
+                  <span v-else class="min-w-0 flex-1 text-sm text-muted-foreground">
                     {{ element.resourceId ? "Unavailable item" : "Nothing chosen yet" }}
                   </span>
                   <StatusChip v-if="itemInfo(element) && itemInfo(element)!.status !== 'ACTIVE'" :status="itemInfo(element)!.status" />
                   <button
                     v-if="editor.editable"
                     type="button"
-                    class="text-[11px] font-bold text-primary hover:underline"
+                    class="text-xs font-bold text-primary hover:underline"
                     @click="startReference(index, element.resourceType && element.resourceType !== 'PAGE' ? element.resourceType : 'POI')"
                   >
                     Change
@@ -736,14 +738,14 @@ function add(kind: ElementKind) {
             </div>
           </li>
           <li v-if="editor.editable && insertAt === index + 1" class="flex flex-wrap items-center gap-2 border-b border-gray-100 bg-accent/40 px-5 py-2.5">
-            <span class="text-[11px] font-semibold text-muted-foreground">Insert after {{ index + 1 }}:</span>
+            <span class="text-xs font-semibold text-muted-foreground">Insert after {{ index + 1 }}:</span>
             <button v-for="action in ADD_ACTIONS" :key="action.kind" type="button" class="add-element" @click="add(action.kind)">
               <component :is="action.icon" class="h-3.5 w-3.5" aria-hidden="true" />{{ action.label }}
             </button>
           </li>
         </template>
       </ol>
-      <p v-if="!form.elements.length" class="px-5 py-4 text-[13px] text-muted-foreground">
+      <p v-if="!form.elements.length" class="px-5 py-4 text-sm text-muted-foreground">
         Nothing written yet. Start with a paragraph, and add references to the points of interest, routes, places, or
         events where the story talks about them.
       </p>
@@ -757,9 +759,9 @@ function add(kind: ElementKind) {
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
-        <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
       </div>
-      <div class="flex flex-col gap-3.5 px-5 py-[18px]">
+      <div class="flex flex-col gap-3.5 px-5 py-4">
         <div class="flex flex-col gap-1.5">
           <label for="f-slug" class="small-label">Slug</label>
           <input
@@ -767,7 +769,7 @@ function add(kind: ElementKind) {
             v-model="form.slug"
             :readonly="!editor.editable"
             spellcheck="false"
-            class="field-input font-mono text-[13px]"
+            class="field-input font-mono text-sm"
             :aria-invalid="editor.fieldError('slug') ? 'true' : undefined"
             :aria-describedby="editor.fieldError('slug') ? 'err-GuideEditorView-1' : undefined"
             :class="{ invalid: editor.fieldError('slug') }"
@@ -776,7 +778,7 @@ function add(kind: ElementKind) {
           <span v-else class="text-xs text-muted-foreground">Used in URLs and QR targets. Changing it breaks printed QR codes.</span>
         </div>
         <div class="flex flex-wrap items-end gap-4">
-          <div class="flex flex-[0_0_170px] flex-col gap-1.5">
+          <div class="flex flex-[0_0_10.625rem] flex-col gap-1.5">
             <label for="f-reading" class="small-label">Reading time (min)</label>
             <input
               id="f-reading"
@@ -808,7 +810,7 @@ function add(kind: ElementKind) {
           <label for="f-internal" class="small-label">Internal name</label>
           <input id="f-internal" v-model="form.internalName" :readonly="!editor.editable" class="field-input" />
         </div>
-        <label class="flex items-center gap-2.5 text-[13px] font-semibold">
+        <label class="flex items-center gap-2.5 text-sm font-semibold">
           <input v-model="form.featured" type="checkbox" :disabled="!editor.editable" class="h-4 w-4 accent-primary" />
           Featured: highlighted in the visitor app's lists
         </label>
@@ -843,13 +845,13 @@ function add(kind: ElementKind) {
 <style scoped>
 .element-position {
   width: auto;
-  padding: 2px 6px;
-  font-size: 12px;
+  padding: 0.125rem 0.375rem;
+  font-size: 0.75rem;
 }
 .icon-button {
   display: inline-flex;
-  height: 26px;
-  width: 26px;
+  height: 1.625rem;
+  width: 1.625rem;
   align-items: center;
   justify-content: center;
   border-radius: 6px;
@@ -865,12 +867,12 @@ function add(kind: ElementKind) {
 .add-element {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
   border: 1px solid #e5e7eb;
   border-radius: 9999px;
   background: #f5f5f7;
-  padding: 7px 14px;
-  font-size: 10px;
+  padding: 0.375rem 0.875rem;
+  font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;

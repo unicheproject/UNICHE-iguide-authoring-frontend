@@ -30,7 +30,7 @@ function stateText(entry: UploadEntry): string {
   <li class="border-b border-gray-100 px-3.5 py-2.5 text-xs last:border-b-0">
     <div class="flex items-center gap-3">
       <span
-        class="flex h-5 w-5 flex-none items-center justify-center rounded-full text-[11px] font-bold"
+        class="flex h-5 w-5 flex-none items-center justify-center rounded-full text-xs font-bold"
         :class="{
           'bg-[#0c6d62] text-white': entry.state === 'done',
           'bg-destructive text-white': entry.state === 'error',
@@ -42,7 +42,7 @@ function stateText(entry: UploadEntry): string {
       </span>
       <span class="min-w-0 flex-1">
         <span class="block truncate font-semibold">{{ entry.file.name }}</span>
-        <span class="block text-[11px] text-muted-foreground">{{ assetTypeLabel(entry.type) }} · {{ formatBytes(entry.file.size) }}</span>
+        <span class="block text-xs text-muted-foreground">{{ assetTypeLabel(entry.type) }} · {{ formatBytes(entry.file.size) }}</span>
       </span>
       <span
         class="w-16 text-right tabular-nums"
@@ -53,7 +53,7 @@ function stateText(entry: UploadEntry): string {
       <button
         v-if="entry.state === 'queued' || entry.state === 'uploading'"
         type="button"
-        class="text-[11px] font-bold text-gray-600"
+        class="text-xs font-bold text-gray-600"
         :aria-label="`Cancel ${entry.file.name}`"
         @click="emit('cancel')"
       >
@@ -62,7 +62,7 @@ function stateText(entry: UploadEntry): string {
       <button
         v-else-if="entry.state === 'error' || entry.state === 'cancelled'"
         type="button"
-        class="text-[11px] font-bold text-primary disabled:cursor-not-allowed disabled:text-gray-300"
+        class="text-xs font-bold text-primary disabled:cursor-not-allowed disabled:text-gray-300"
         :disabled="entry.tooLarge"
         :title="entry.tooLarge ? 'The file must be smaller to upload' : undefined"
         :aria-label="`Retry ${entry.file.name}`"

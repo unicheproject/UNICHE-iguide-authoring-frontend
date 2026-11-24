@@ -44,6 +44,29 @@
   * {
     @apply border-border;
   }
+  /*
+   * The root size every rem follows (D-079): the whole CMS scales from here, by screen width. Percentages, so a reader
+   * who raised the browser's default font size still gets larger text. Laptops, where the CMS is mostly used, get the
+   * smallest step; phones and tablets keep the full size so text stays readable on a small physical screen.
+   */
+  html {
+    font-size: 100%;
+  }
+  @media (min-width: 1024px) {
+    html {
+      font-size: 87.5%;
+    }
+  }
+  @media (min-width: 1536px) {
+    html {
+      font-size: 93.75%;
+    }
+  }
+  @media (min-width: 1920px) {
+    html {
+      font-size: 100%;
+    }
+  }
   body {
     @apply bg-background font-sans text-sm leading-relaxed text-foreground antialiased;
   }
@@ -61,6 +84,40 @@
   }
 }
 
+/*
+ * Scrollbars (D-081): thin and quiet, with no arrow buttons; a light rounded thumb on a transparent track that darkens
+ * on hover. Chromium and Safari draw them through ::-webkit-scrollbar; Firefox, which has no such pseudo-elements,
+ * gets the standard properties. Chromium also honours the standard ones and then ignores ::-webkit-scrollbar, so they
+ * are given only where the pseudo-elements are missing.
+ */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: #d1d5db padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af padding-box;
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #d1d5db transparent;
+  }
+}
+
 @keyframes skelpulse {
   0%,
   100% {
@@ -74,14 +131,15 @@
 /* Form controls of the resource editors, as in the mockup. */
 @layer components {
   .field-label {
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #374151;
   }
+  /* Same step as .field-label (D-079): one label size per form; the lighter grey marks the compact fields. */
   .small-label {
-    font-size: 10px;
+    font-size: 0.75rem;
     font-weight: 800;
     letter-spacing: 0.09em;
     text-transform: uppercase;
@@ -90,10 +148,10 @@
   .field-input {
     width: 100%;
     border: 1.5px solid #e5e7eb;
-    border-radius: 8px;
+    border-radius: 0.5rem;
     background: #fff;
-    padding: 11px 14px;
-    font-size: 14px;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.875rem;
     color: #030712;
   }
   .field-input:focus {
@@ -112,8 +170,8 @@
     border-radius: 999px;
     border: 1px solid #e5e7eb;
     background: #f3f4f6;
-    padding: 10px 20px;
-    font-size: 11px;
+    padding: 0.625rem 1.25rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -121,8 +179,8 @@
   }
   .dialog-primary {
     border-radius: 999px;
-    padding: 10px 20px;
-    font-size: 11px;
+    padding: 0.625rem 1.25rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;

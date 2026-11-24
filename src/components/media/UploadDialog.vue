@@ -67,9 +67,9 @@ async function close() {
 </script>
 
 <template>
-  <AppDialog title="Upload files" width="640px" @close="close">
+  <AppDialog title="Upload files" width="40rem" @close="close">
     <div
-      class="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-5 py-7 text-center text-[13px]"
+      class="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-5 py-7 text-center text-sm"
       :class="dragging ? 'border-primary bg-primary/[0.04] text-primary' : 'border-gray-200 text-gray-700'"
       @dragover.prevent="dragging = true"
       @dragleave.self="dragging = false"
@@ -99,7 +99,7 @@ async function close() {
       <UploadLimits :limits="limits" :failed="limitsFailed" :types="ASSET_TYPES" @reload="ensureLimits" />
     </div>
 
-    <ul v-if="entries.length" class="mt-4 max-h-[300px] overflow-y-auto rounded-lg border">
+    <ul v-if="entries.length" class="mt-4 max-h-[18.75rem] overflow-y-auto rounded-lg border">
       <UploadEntryRow v-for="entry in entries" :key="entry.key" :entry="entry" @retry="retry(entry)" @cancel="cancel(entry)" />
     </ul>
 
@@ -107,7 +107,7 @@ async function close() {
     <p class="sr-only" aria-live="polite">{{ announcement }}</p>
 
     <template #actions>
-      <span class="mr-auto self-center text-[11px] text-muted-foreground">{{ summary }}</span>
+      <span class="mr-auto self-center text-xs text-muted-foreground">{{ summary }}</span>
       <button v-if="anyRunning" type="button" class="dialog-secondary" @click="cancelRemaining">Cancel remaining</button>
       <button type="button" class="dialog-primary bg-primary" @click="close">Done</button>
     </template>

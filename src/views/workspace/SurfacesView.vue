@@ -137,36 +137,36 @@ onBeforeRouteLeave(
   <main class="relative min-w-0 flex-1 overflow-y-auto px-4 pb-16 pt-6 md:px-7">
     <PageHead title="App settings" :subtitle="section.subtitle">
       <template #actions>
-        <span v-if="dirty" class="text-[11px] font-semibold text-[#855400]">Unsaved changes</span>
+        <span v-if="dirty" class="text-xs font-semibold text-[#855400]">Unsaved changes</span>
         <Button :disabled="!dirty || saving || loading" @click="save">{{ saving ? "Saving…" : "Save" }}</Button>
       </template>
     </PageHead>
     <SectionTabs :project-id="project.id" section="surfaces" />
 
     <div v-if="loading && !surfaces.length" class="animate-skeleton rounded-lg border bg-card" role="status" aria-busy="true" aria-label="Loading surfaces">
-      <div v-for="n in 3" :key="n" class="border-b border-gray-100 px-[18px] py-4"><div class="h-3 w-40 rounded bg-[#dcdde2]"></div></div>
+      <div v-for="n in 3" :key="n" class="border-b border-gray-100 px-4 py-4"><div class="h-3 w-40 rounded bg-[#dcdde2]"></div></div>
     </div>
 
-    <div v-else-if="loadError" role="alert" class="max-w-[640px] rounded-lg border border-l-[3px] border-l-destructive bg-card px-[18px] py-4">
-      <strong class="block text-[13px] font-bold text-destructive">
+    <div v-else-if="loadError" role="alert" class="max-w-[40rem] rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-4">
+      <strong class="block text-sm font-bold text-destructive">
         {{ loadError.platformUnavailable ? "The UNICHE platform is not reachable" : "The surfaces could not be loaded" }}
       </strong>
-      <p v-if="loadError.requestId" class="mt-1 font-mono text-[11px] text-muted-foreground">Request id {{ loadError.requestId }}</p>
+      <p v-if="loadError.requestId" class="mt-1 font-mono text-xs text-muted-foreground">Request id {{ loadError.requestId }}</p>
       <Button variant="outline" size="sm" class="mt-3" @click="load">Try again</Button>
     </div>
 
     <template v-else>
-      <div v-if="saveErrorText" role="alert" class="mb-5 rounded-lg border border-l-[3px] border-l-destructive bg-card px-[18px] py-3.5">
-        <strong class="block text-[13px] font-bold text-destructive">{{ saveErrorText.title }}</strong>
-        <p class="mt-0.5 text-[13px] text-gray-700">{{ saveErrorText.detail }}</p>
-        <p v-if="saveError?.requestId" class="mt-1 font-mono text-[11px] text-muted-foreground">Request id {{ saveError.requestId }}</p>
+      <div v-if="saveErrorText" role="alert" class="mb-5 rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-3.5">
+        <strong class="block text-sm font-bold text-destructive">{{ saveErrorText.title }}</strong>
+        <p class="mt-0.5 text-sm text-gray-700">{{ saveErrorText.detail }}</p>
+        <p v-if="saveError?.requestId" class="mt-1 font-mono text-xs text-muted-foreground">Request id {{ saveError.requestId }}</p>
       </div>
 
       <div class="flex flex-col gap-4" :aria-busy="saving">
         <section v-for="name in ORDER" :key="name" class="overflow-hidden rounded-lg border bg-card">
-          <div class="flex flex-wrap items-center gap-3 px-[18px] py-3.5">
-            <div class="min-w-[200px] flex-1">
-              <h2 :id="`surface-${name}`" class="text-[13px] font-bold">{{ COPY[name].label }}</h2>
+          <div class="flex flex-wrap items-center gap-3 px-4 py-3.5">
+            <div class="min-w-[12.5rem] flex-1">
+              <h2 :id="`surface-${name}`" class="text-sm font-bold">{{ COPY[name].label }}</h2>
               <p class="text-xs text-muted-foreground">{{ COPY[name].hint }}</p>
             </div>
             <button
@@ -175,18 +175,18 @@ onBeforeRouteLeave(
               :aria-checked="form[name].enabled"
               :aria-labelledby="`surface-${name}`"
               :disabled="saving"
-              class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.06em]"
+              class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.06em]"
               :class="form[name].enabled ? 'text-primary' : 'text-gray-500'"
               @click="form[name].enabled = !form[name].enabled"
             >
               <span class="relative inline-block h-5 w-9 rounded-full transition-colors" :class="form[name].enabled ? 'bg-primary' : 'bg-gray-300'">
-                <span class="absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all" :class="form[name].enabled ? 'left-[18px]' : 'left-0.5'"></span>
+                <span class="absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all" :class="form[name].enabled ? 'left-4' : 'left-0.5'"></span>
               </span>
               {{ form[name].enabled ? "Enabled" : "Off" }}
             </button>
           </div>
-          <div v-if="name === 'WEB'" class="border-t border-gray-100 px-[18px] py-3.5">
-            <label for="public-base-url" class="mb-1 block text-[11px] font-extrabold uppercase tracking-[0.08em] text-gray-700">Public web address</label>
+          <div v-if="name === 'WEB'" class="border-t border-gray-100 px-4 py-3.5">
+            <label for="public-base-url" class="mb-1 block text-xs font-extrabold uppercase tracking-[0.08em] text-gray-700">Public web address</label>
             <input
               id="public-base-url"
               v-model="form.WEB.publicBaseUrl"
@@ -196,11 +196,11 @@ onBeforeRouteLeave(
               :disabled="saving"
               :aria-invalid="!!fieldErrors['WEB.publicBaseUrl']"
               aria-describedby="public-base-url-help"
-              class="field-input w-full max-w-[560px] font-mono text-[13px]"
+              class="field-input w-full max-w-[35rem] font-mono text-sm"
               :class="{ invalid: fieldErrors['WEB.publicBaseUrl'] }"
             />
             <p v-if="fieldErrors['WEB.publicBaseUrl']" class="mt-1 text-xs font-semibold text-destructive">⚠ {{ fieldErrors["WEB.publicBaseUrl"] }}</p>
-            <p id="public-base-url-help" class="mt-1 max-w-[760px] text-xs text-muted-foreground">
+            <p id="public-base-url-help" class="mt-1 max-w-[47.5rem] text-xs text-muted-foreground">
               Where the organization hosts the web app: https and the address only, without a path. For local tests,
               http://localhost works too. QR codes and shared links are built on it, so changing it later breaks
               printed codes.

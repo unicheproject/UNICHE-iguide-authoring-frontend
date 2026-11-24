@@ -35,12 +35,12 @@ function citationOf(citation: unknown): { text: string; href: string | null } {
 
 <template>
   <div
-    class="rounded-lg border-l-[3px] px-3.5 py-2.5 text-[12px] text-gray-700"
+    class="rounded-lg border-l-[3px] px-3.5 py-2.5 text-xs text-gray-700"
     :class="unreviewed() ? 'border-l-[#855400] bg-[rgba(154,98,0,0.07)]' : 'border-l-gray-300 bg-gray-50'"
   >
     <div class="flex flex-wrap items-center gap-2">
       <span
-        class="rounded-full px-[7px] py-[1px] text-[10px] font-bold uppercase tracking-[0.07em]"
+        class="rounded-full px-1.5 py-px text-2xs font-bold uppercase tracking-[0.07em]"
         :class="unreviewed() ? 'bg-[rgba(154,98,0,0.1)] text-[#855400]' : 'bg-gray-100 text-gray-500'"
       >
         {{ unreviewed() ? "AI · unreviewed" : "AI · reviewed" }}{{ entry.pending ? " · pending" : "" }}
@@ -56,10 +56,10 @@ function citationOf(citation: unknown): { text: string; href: string | null } {
         {{ reviewing ? "Marking…" : "Mark reviewed" }}
       </Button>
     </div>
-    <p v-if="unreviewed()" class="mt-1.5 text-[11px] text-muted-foreground">
+    <p v-if="unreviewed()" class="mt-1.5 text-xs text-muted-foreground">
       Check the text, then mark it reviewed; saving a change to it counts as a review too.
     </p>
-    <div class="mt-1.5 text-[11px]">
+    <div class="mt-1.5 text-xs">
       <span class="font-semibold">Citations:</span>
       <span v-if="!entry.provenance.citations?.length" class="text-muted-foreground"> No citations returned.</span>
       <ul v-else class="mt-0.5 list-disc pl-5">

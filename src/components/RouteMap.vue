@@ -145,12 +145,12 @@ const schematicLine = computed(() => {
         fit-to-bounds
         :markers="markers"
         :lines="lines"
-        height="380px"
+        height="23.75rem"
         :label="mapLabel"
       />
       <div
         v-else
-        class="flex h-[180px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-muted/50 px-6 text-center"
+        class="flex h-[11.25rem] flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-muted/50 px-6 text-center"
       >
         <MapPinned class="h-6 w-6 text-muted-foreground" aria-hidden="true" />
         <p class="max-w-[44ch] text-xs text-muted-foreground">
@@ -161,7 +161,7 @@ const schematicLine = computed(() => {
 
     <div
       v-else
-      class="schematic relative h-[210px] overflow-hidden rounded-lg border-[1.5px]"
+      class="schematic relative h-[13.125rem] overflow-hidden rounded-lg border-[1.5px]"
       role="img"
       :aria-label="`Route map with ${placed.length} placed stops in order`"
     >
@@ -180,18 +180,18 @@ const schematicLine = computed(() => {
         v-for="pin in pins"
         :key="pin.number"
         :title="`${pin.number}. ${pin.title}`"
-        class="absolute -ml-2.5 -mt-2.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-primary text-[10px] font-extrabold text-white shadow-[0_2px_6px_rgba(0,0,0,0.28)]"
+        class="absolute -ml-2.5 -mt-2.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-primary text-2xs font-extrabold text-white shadow-[0_2px_6px_rgba(0,0,0,0.28)]"
         :style="{ left: `${pin.x}%`, top: `${pin.y}%` }"
       >
         {{ pin.number }}
       </span>
     </div>
 
-    <p v-if="frame || indoor" class="mt-2 text-[11px]" :class="note.warn ? 'text-[#855400]' : 'text-muted-foreground'">{{ note.text }}</p>
-    <ul v-if="unplaced.length" class="mt-1 flex flex-col gap-0.5 text-[11px] text-[#855400]">
+    <p v-if="frame || indoor" class="mt-2 text-xs" :class="note.warn ? 'text-[#855400]' : 'text-muted-foreground'">{{ note.text }}</p>
+    <ul v-if="unplaced.length" class="mt-1 flex flex-col gap-0.5 text-xs text-[#855400]">
       <li v-for="stop in unplaced" :key="stop.number">{{ stop.number }}. {{ stop.title }}</li>
     </ul>
-    <p v-if="outside.length" class="mt-1 text-[11px] text-[#855400]">
+    <p v-if="outside.length" class="mt-1 text-xs text-[#855400]">
       Outside the map's area, so visitors may not see them on it:
       {{ outside.map((s) => `${s.number}. ${s.title}`).join(", ") }}
     </p>

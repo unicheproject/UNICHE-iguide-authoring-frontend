@@ -445,8 +445,8 @@ function box(on: boolean) {
       <div class="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
         <button type="button" class="map-tool" aria-label="Zoom out" @click="zoom(-0.5)">−</button>
         <button type="button" class="map-tool" aria-label="Zoom in" @click="zoom(0.5)">+</button>
-        <span class="text-[11px] text-muted-foreground">zoom {{ form.zoom }}</span>
-        <span class="flex-1 text-[11px] text-muted-foreground">
+        <span class="text-xs text-muted-foreground">zoom {{ form.zoom }}</span>
+        <span class="flex-1 text-xs text-muted-foreground">
           {{
             editingBounds
               ? "Editing bounds · drag the corners or the centre handle"
@@ -460,12 +460,12 @@ function box(on: boolean) {
         </button>
       </div>
       <div v-if="form.visitorFilter && !editingBounds" class="flex flex-wrap items-center gap-1.5 border-b border-gray-100 px-4 py-2" aria-label="Visitor filter preview">
-        <span class="mr-1 text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">Visitor filter</span>
+        <span class="mr-1 text-2xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground">Visitor filter</span>
         <button
           v-for="t in filterTypes"
           :key="t.key"
           type="button"
-          class="rounded-full border px-2.5 py-1 text-[10px] font-bold"
+          class="rounded-full border px-2.5 py-1 text-2xs font-bold"
           :class="filter.type === t.key ? 'border-primary bg-primary text-white' : 'bg-white text-gray-700'"
           @click="filter.type = t.key; filter.category = ''"
         >
@@ -476,13 +476,13 @@ function box(on: boolean) {
           v-for="c in filterCategories"
           :key="c.id"
           type="button"
-          class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold"
+          class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-2xs font-bold"
           :class="filter.category === c.id ? 'border-primary bg-primary text-white' : 'bg-white text-gray-700'"
           @click="filter.category = filter.category === c.id ? '' : c.id"
         >
           <CategoryIcon :category="c" :size="12" />{{ c.translations[defaultLanguage ?? '']?.name || c.code }}
         </button>
-        <span class="ml-auto text-[10px] text-muted-foreground">{{ shownSummary }}</span>
+        <span class="ml-auto text-2xs text-muted-foreground">{{ shownSummary }}</span>
       </div>
       <div class="p-3" @pointerdown.capture="gesture" @pointerup.capture="gesture" @wheel.capture="gesture" @keydown.capture="gesture">
         <GeoMapCanvas
@@ -502,34 +502,34 @@ function box(on: boolean) {
       </div>
     </section>
 
-    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-[18px]">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18.75rem),1fr))] gap-4">
       <section class="overflow-hidden rounded-lg border bg-card">
         <div class="border-b px-4 py-3">
-          <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Placed ({{ form.placements.length }})</h2>
+          <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Placed ({{ form.placements.length }})</h2>
         </div>
         <ol>
           <li v-for="(p, index) in form.placements" :key="p.key" class="border-b border-gray-100 px-4 py-2.5 last:border-b-0">
             <div class="flex items-center gap-2">
-              <span class="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-primary text-[10px] font-extrabold text-white">{{ index + 1 }}</span>
+              <span class="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-primary text-2xs font-extrabold text-white">{{ index + 1 }}</span>
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-xs font-bold">{{ title(p.resourceType, p.resourceId) }}</span>
-                <span class="block text-[10px] text-muted-foreground">
+                <span class="block text-2xs text-muted-foreground">
                   {{ kindLabel(p.resourceType) }}<template v-if="!shownBySettings(p.resourceType, p.resourceId)"> · ⊘ hidden from visitors</template>
                 </span>
               </span>
-              <button v-if="!readonly" type="button" class="text-[10px] font-bold text-destructive" @click="form.placements.splice(index, 1)">Remove from map</button>
+              <button v-if="!readonly" type="button" class="text-2xs font-bold text-destructive" @click="form.placements.splice(index, 1)">Remove from map</button>
             </div>
             <div class="mt-1.5 flex gap-2 pl-7">
-              <label class="flex flex-1 flex-col gap-1 text-[10px] font-bold text-muted-foreground">
+              <label class="flex flex-1 flex-col gap-1 text-2xs font-bold text-muted-foreground">
                 Latitude
                 <input v-model="p.lat" :readonly="readonly" :aria-label="`Latitude of ${title(p.resourceType, p.resourceId)}`" inputmode="decimal" class="field-input compact" />
               </label>
-              <label class="flex flex-1 flex-col gap-1 text-[10px] font-bold text-muted-foreground">
+              <label class="flex flex-1 flex-col gap-1 text-2xs font-bold text-muted-foreground">
                 Longitude
                 <input v-model="p.lng" :readonly="readonly" :aria-label="`Longitude of ${title(p.resourceType, p.resourceId)}`" inputmode="decimal" class="field-input compact" />
               </label>
             </div>
-            <p v-if="errorAt(index)" class="mt-1 pl-7 text-[11px] font-semibold text-destructive">⚠ {{ errorAt(index) }}</p>
+            <p v-if="errorAt(index)" class="mt-1 pl-7 text-xs font-semibold text-destructive">⚠ {{ errorAt(index) }}</p>
           </li>
         </ol>
         <p v-if="!form.placements.length" class="px-4 py-3 text-xs text-muted-foreground">Nothing placed yet. Place items from the Unplaced list.</p>
@@ -537,15 +537,15 @@ function box(on: boolean) {
 
       <section class="overflow-hidden rounded-lg border bg-card">
         <div class="border-b px-4 py-3">
-          <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Unplaced ({{ unplaced.length }})</h2>
+          <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Unplaced ({{ unplaced.length }})</h2>
         </div>
-        <ul class="max-h-[420px] overflow-y-auto">
+        <ul class="max-h-[26.25rem] overflow-y-auto">
           <li v-for="u in unplaced" :key="`${u.type}:${u.id}`" class="flex items-center gap-2 border-b border-gray-100 px-4 py-2.5 last:border-b-0">
             <span class="min-w-0 flex-1">
               <span class="block truncate text-xs font-bold">{{ title(u.type, u.id) }}</span>
-              <span class="block text-[10px] text-muted-foreground">{{ kindLabel(u.type) }}{{ u.lat !== null ? " · has coordinates" : "" }}</span>
+              <span class="block text-2xs text-muted-foreground">{{ kindLabel(u.type) }}{{ u.lat !== null ? " · has coordinates" : "" }}</span>
             </span>
-            <button v-if="!readonly" type="button" class="text-[10px] font-bold uppercase tracking-[0.06em] text-primary" @click="place(u.type, u.id, u.lat, u.lng)">Place</button>
+            <button v-if="!readonly" type="button" class="text-2xs font-bold uppercase tracking-[0.06em] text-primary" @click="place(u.type, u.id, u.lat, u.lng)">Place</button>
           </li>
         </ul>
         <p v-if="!unplaced.length" class="px-4 py-3 text-xs text-muted-foreground">Every point of interest and place is on the map.</p>
@@ -554,9 +554,9 @@ function box(on: boolean) {
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
-        <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
       </div>
-      <div class="flex flex-col gap-1.5 px-5 py-[18px]">
+      <div class="flex flex-col gap-1.5 px-5 py-4">
         <label for="m-name" class="small-label">Name</label>
         <input
           id="m-name"
@@ -577,73 +577,73 @@ function box(on: boolean) {
 
     <template #aside>
       <section class="overflow-hidden rounded-lg border bg-card">
-        <div class="border-b px-3.5 py-[11px]">
-          <span class="text-[10px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Visibility</span>
+        <div class="border-b px-3.5 py-2.5">
+          <span class="text-2xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Visibility</span>
         </div>
         <div class="flex flex-col gap-3 px-3.5 py-3">
           <div v-for="g in groups" :key="g.scope">
             <button type="button" class="flex w-full items-center gap-2 text-left" :disabled="readonly" :aria-pressed="g.on" @click="toggleGroup(g.scope)">
-              <span class="flex h-[18px] w-[18px] items-center justify-center rounded border-[1.5px] text-[10px]" :class="box(g.on)">✓</span>
+              <span class="flex h-[1.125rem] w-[1.125rem] items-center justify-center rounded border-[1.5px] text-2xs" :class="box(g.on)">✓</span>
               <span class="flex-1 text-xs font-bold">{{ g.name }}</span>
-              <span class="text-[10px] text-muted-foreground">{{ g.stateLabel }}</span>
+              <span class="text-2xs text-muted-foreground">{{ g.stateLabel }}</span>
             </button>
             <div class="mt-1.5 flex flex-col gap-1 pl-6" :style="{ opacity: g.on ? 1 : 0.45 }">
-              <span class="text-[9px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">By category</span>
+              <span class="text-2xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground">By category</span>
               <button
                 v-for="c in g.cats"
                 :key="c.category.id"
                 type="button"
-                class="flex items-center gap-1.5 text-left text-[11px]"
-                :style="{ paddingLeft: `${c.depth * 18}px`, opacity: c.muted ? 0.45 : 1 }"
+                class="flex items-center gap-1.5 text-left text-xs"
+                :style="{ paddingLeft: `${c.depth * 1.125}rem`, opacity: c.muted ? 0.45 : 1 }"
                 :disabled="readonly"
                 :aria-pressed="c.on"
                 @click="toggleCategory(c.category.id)"
               >
-                <span class="flex h-4 w-4 flex-none items-center justify-center rounded border-[1.5px] text-[9px]" :class="box(c.on)">✓</span>
+                <span class="flex h-4 w-4 flex-none items-center justify-center rounded border-[1.5px] text-2xs" :class="box(c.on)">✓</span>
                 <CategoryIcon :category="c.category" :size="13" />
                 <span class="flex-1 truncate">{{ c.category.translations[defaultLanguage ?? '']?.name || c.category.code }}</span>
-                <span class="text-[10px] text-muted-foreground">{{ c.count }}</span>
+                <span class="text-2xs text-muted-foreground">{{ c.count }}</span>
               </button>
-              <span v-if="!g.cats.length" class="text-[11px] text-muted-foreground">No categories yet</span>
+              <span v-if="!g.cats.length" class="text-xs text-muted-foreground">No categories yet</span>
             </div>
           </div>
-          <span class="text-[11px] text-muted-foreground">Visitors see what is switched on here. Places always show.</span>
+          <span class="text-xs text-muted-foreground">Visitors see what is switched on here. Places always show.</span>
         </div>
       </section>
 
       <section class="overflow-hidden rounded-lg border bg-card">
-        <div class="border-b px-3.5 py-[11px]">
-          <span class="text-[10px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Visitor filter</span>
+        <div class="border-b px-3.5 py-2.5">
+          <span class="text-2xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Visitor filter</span>
         </div>
         <div class="flex flex-col gap-2 px-3.5 py-3">
           <button type="button" class="flex items-center gap-2 text-left" :disabled="readonly" :aria-pressed="form.visitorFilter" @click="form.visitorFilter = !form.visitorFilter">
-            <span class="flex h-[18px] w-[18px] items-center justify-center rounded border-[1.5px] text-[10px]" :class="box(form.visitorFilter)">✓</span>
+            <span class="flex h-[1.125rem] w-[1.125rem] items-center justify-center rounded border-[1.5px] text-2xs" :class="box(form.visitorFilter)">✓</span>
             <span class="text-xs font-bold">Visitors can filter</span>
           </button>
-          <span class="text-[11px] text-muted-foreground">A filter bar on the map lets visitors narrow what is switched on here, by type and category.</span>
+          <span class="text-xs text-muted-foreground">A filter bar on the map lets visitors narrow what is switched on here, by type and category.</span>
         </div>
       </section>
 
       <section class="overflow-hidden rounded-lg border bg-card">
-        <div class="border-b px-3.5 py-[11px]">
-          <label for="m-place" class="text-[10px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Linked Place</label>
+        <div class="border-b px-3.5 py-2.5">
+          <label for="m-place" class="text-2xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Linked Place</label>
         </div>
         <div class="flex flex-col gap-1.5 px-3.5 py-3">
           <select id="m-place" v-model="form.placeId" :disabled="readonly" class="field-input compact" :aria-invalid="editor.fieldError('placeId') ? 'true' : undefined" :aria-describedby="editor.fieldError('placeId') ? 'err-MapEditorView-2' : undefined" :class="{ invalid: editor.fieldError('placeId') }">
             <option value="">No place</option>
             <option v-for="p in outdoorPlaces" :key="p.id" :value="p.id">{{ p.label }}</option>
           </select>
-          <span v-if="editor.fieldError('placeId')" id="err-MapEditorView-2" class="text-[11px] font-semibold text-destructive">⚠ {{ editor.fieldError("placeId") }}</span>
-          <span v-else class="text-[11px] text-muted-foreground">{{ placeNote }}</span>
+          <span v-if="editor.fieldError('placeId')" id="err-MapEditorView-2" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("placeId") }}</span>
+          <span v-else class="text-xs text-muted-foreground">{{ placeNote }}</span>
         </div>
       </section>
 
       <section class="overflow-hidden rounded-lg border bg-card">
-        <div class="border-b px-3.5 py-[11px]">
-          <span class="text-[10px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Initial view</span>
+        <div class="border-b px-3.5 py-2.5">
+          <span class="text-2xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Initial view</span>
         </div>
         <div class="grid grid-cols-3 gap-2 px-3.5 py-3">
-          <label class="flex flex-col gap-1 text-[10px] font-bold text-muted-foreground">
+          <label class="flex flex-col gap-1 text-2xs font-bold text-muted-foreground">
             Latitude
             <input
               v-model="form.lat"
@@ -655,7 +655,7 @@ function box(on: boolean) {
             />
             <span v-if="editor.fieldError('initialLatitude')" id="err-m-lat" class="font-semibold text-destructive">⚠ {{ editor.fieldError("initialLatitude") }}</span>
           </label>
-          <label class="flex flex-col gap-1 text-[10px] font-bold text-muted-foreground">
+          <label class="flex flex-col gap-1 text-2xs font-bold text-muted-foreground">
             Longitude
             <input
               v-model="form.lng"
@@ -667,7 +667,7 @@ function box(on: boolean) {
             />
             <span v-if="editor.fieldError('initialLongitude')" id="err-m-lng" class="font-semibold text-destructive">⚠ {{ editor.fieldError("initialLongitude") }}</span>
           </label>
-          <label class="flex flex-col gap-1 text-[10px] font-bold text-muted-foreground">
+          <label class="flex flex-col gap-1 text-2xs font-bold text-muted-foreground">
             Zoom
             <input
               v-model="form.zoom"
@@ -683,11 +683,11 @@ function box(on: boolean) {
       </section>
 
       <section class="overflow-hidden rounded-lg border bg-card">
-        <div class="border-b px-3.5 py-[11px]">
-          <span class="text-[10px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Bounds</span>
+        <div class="border-b px-3.5 py-2.5">
+          <span class="text-2xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Bounds</span>
         </div>
         <div class="grid grid-cols-2 gap-2 px-3.5 py-3">
-          <label class="flex flex-col gap-1 text-[10px] font-bold text-muted-foreground">
+          <label class="flex flex-col gap-1 text-2xs font-bold text-muted-foreground">
             Min latitude
             <input
               v-model="form.minLat"
@@ -699,7 +699,7 @@ function box(on: boolean) {
             />
             <span v-if="editor.fieldError('minLatitude')" id="err-m-minLatitude" class="font-semibold text-destructive">⚠ {{ editor.fieldError("minLatitude") }}</span>
           </label>
-          <label class="flex flex-col gap-1 text-[10px] font-bold text-muted-foreground">
+          <label class="flex flex-col gap-1 text-2xs font-bold text-muted-foreground">
             Max latitude
             <input
               v-model="form.maxLat"
@@ -711,7 +711,7 @@ function box(on: boolean) {
             />
             <span v-if="editor.fieldError('maxLatitude')" id="err-m-maxLatitude" class="font-semibold text-destructive">⚠ {{ editor.fieldError("maxLatitude") }}</span>
           </label>
-          <label class="flex flex-col gap-1 text-[10px] font-bold text-muted-foreground">
+          <label class="flex flex-col gap-1 text-2xs font-bold text-muted-foreground">
             Min longitude
             <input
               v-model="form.minLng"
@@ -723,7 +723,7 @@ function box(on: boolean) {
             />
             <span v-if="editor.fieldError('minLongitude')" id="err-m-minLongitude" class="font-semibold text-destructive">⚠ {{ editor.fieldError("minLongitude") }}</span>
           </label>
-          <label class="flex flex-col gap-1 text-[10px] font-bold text-muted-foreground">
+          <label class="flex flex-col gap-1 text-2xs font-bold text-muted-foreground">
             Max longitude
             <input
               v-model="form.maxLng"
@@ -735,7 +735,7 @@ function box(on: boolean) {
             />
             <span v-if="editor.fieldError('maxLongitude')" id="err-m-maxLongitude" class="font-semibold text-destructive">⚠ {{ editor.fieldError("maxLongitude") }}</span>
           </label>
-          <span class="col-span-2 text-[11px] text-muted-foreground">Use “Edit bounds” on the map, or type values. Visitors see only this area.</span>
+          <span class="col-span-2 text-xs text-muted-foreground">Use “Edit bounds” on the map, or type values. Visitors see only this area.</span>
         </div>
       </section>
     </template>
@@ -744,15 +744,15 @@ function box(on: boolean) {
 
 <style scoped>
 .compact {
-  padding: 6px 8px;
-  font-size: 12px;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.75rem;
 }
 .map-tool {
   border: 1px solid #e5e7eb;
   border-radius: 999px;
   background: #fff;
-  padding: 4px 10px;
-  font-size: 11px;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: #374151;
 }

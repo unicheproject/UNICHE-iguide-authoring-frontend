@@ -3,11 +3,13 @@
  * Where a Resource sits, on OpenStreetMap tiles: framed on the map of the area it belongs to (`area`, such as its
  * Place's Geographic Map) or else on every saved coordinate of the Project, with the other Resources as hollow dots
  * and this one as the pin. Clicking or dragging moves the pin and reports the new coordinates; the arrow keys nudge
- * it, so the picker also works without a pointer.
+ * it, so the picker also works without a pointer. Coordinates typed in the fields put the pin exactly there, and the
+ * map moves when that spot is off-screen or under the attribution (DECISIONS.md D-077).
  */
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { addBasemap } from "@/components/map/basemap";
+import { parseDecimal } from "@/workspace/formFields";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 export interface GeoPoint {
@@ -45,8 +47,8 @@ let areaLayer: L.LayerGroup | null = null;
 let pin: L.Marker | null = null;
 
 function typed(): GeoPoint | null {
-  const lat = Number(props.latitude.trim());
-  const lng = Number(props.longitude.trim());
+  const lat = parseDecimal(props.latitude);
+  const lng = parseDecimal(props.longitude);
   if (!props.latitude.trim() || !props.longitude.trim() || Number.isNaN(lat) || Number.isNaN(lng)) return null;
   if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   return { lat, lng };
@@ -57,11 +59,20 @@ const interactive = computed(() => !props.disabled && hasFrame.value);
 
 const pick = (lat: number, lng: number) => emit("pick", lat.toFixed(DECIMALS), lng.toFixed(DECIMALS));
 
-/** Frames the area, else every known point, else the typed coordinates. */
+/** Room the attribution takes at the bottom of the map, so nothing that matters is framed under it. */
+function attributionHeight(): number {
+  return host.value?.querySelector<HTMLElement>(".leaflet-control-attribution")?.offsetHeight ?? 0;
+}
+const fitPadding = (edge: number) => ({ paddingTopLeft: [edge, edge] as L.PointTuple, paddingBottomRight: [edge, edge + attributionHeight()] as L.PointTuple });
+
+/** Frames the area (with the saved pin if it lies outside it), else every known point, else the typed coordinates. */
 function frame() {
   if (!map) return;
   if (props.area) {
-    map.fitBounds(L.latLngBounds(props.area), { padding: [8, 8], animate: false });
+    const bounds = L.latLngBounds(props.area);
+    const own = typed();
+    if (own) bounds.extend([own.lat, own.lng]);
+    map.fitBounds(bounds, { ...fitPadding(8), animate: false });
     return;
   }
   const points = [...props.anchors, ...props.others];
@@ -71,7 +82,26 @@ function frame() {
     map.setView([38.3, 23.8], 5, { animate: false });
     return;
   }
-  map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng] as [number, number])), { padding: [24, 24], maxZoom: 17, animate: false });
+  map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng] as [number, number])), { ...fitPadding(24), maxZoom: 17, animate: false });
+}
+
+/**
+ * Keeps the pin in sight: when it lies off-screen, or under the attribution, the map moves to show it together with
+ * the area (or the current view), never zooming in. A pin already in sight leaves the view alone, so clicking and
+ * dragging never shift the map under the pointer.
+ */
+function reveal() {
+  if (!map) return;
+  const at = typed();
+  if (!at) return;
+  const margin = 14;
+  const point = map.latLngToContainerPoint([at.lat, at.lng]);
+  const size = map.getSize();
+  const inSight = point.x >= margin && point.x <= size.x - margin && point.y >= margin && point.y <= size.y - attributionHeight() - margin;
+  if (inSight) return;
+  const bounds = props.area ? L.latLngBounds(props.area) : L.latLngBounds(map.getBounds().getSouthWest(), map.getBounds().getNorthEast());
+  bounds.extend([at.lat, at.lng]);
+  map.fitBounds(bounds, { ...fitPadding(margin + 4), maxZoom: Math.max(map.getZoom(), 15) });
 }
 
 function drawArea() {
@@ -134,6 +164,8 @@ onMounted(() => {
   drawArea();
   drawDots();
   drawPin();
+  // The attribution's height is known once the base map has added it; frame again so the area clears it.
+  map.whenReady(() => setTimeout(frame, 0));
 });
 
 onBeforeUnmount(() => {
@@ -151,7 +183,10 @@ watch(frameKey, () => {
   drawArea();
   drawDots();
 });
-watch(() => [props.latitude, props.longitude, props.disabled], drawPin);
+watch(() => [props.latitude, props.longitude, props.disabled], () => {
+  drawPin();
+  reveal();
+});
 
 function onKeydown(event: KeyboardEvent) {
   if (!interactive.value || !map) return;
@@ -179,17 +214,17 @@ const note = computed(() => {
 
 <template>
   <div class="flex min-w-0 flex-col gap-2">
-    <span class="text-[10px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">{{ label }}</span>
+    <span class="text-2xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">{{ label }}</span>
     <div
       ref="host"
-      class="picker relative z-0 h-[260px] overflow-hidden rounded-lg border-[1.5px] bg-muted"
+      class="picker relative z-0 h-[16.25rem] overflow-hidden rounded-lg border-[1.5px] bg-muted"
       :class="interactive ? 'cursor-crosshair' : 'cursor-default'"
       :tabindex="interactive ? 0 : -1"
       role="group"
       :aria-label="`${label}: pin position. Arrow keys move the pin; the latitude and longitude fields set it exactly.`"
       @keydown="onKeydown"
     ></div>
-    <span class="text-[11px]" :class="note.warn ? 'text-[#855400]' : 'text-muted-foreground'">{{ note.text }}</span>
+    <span class="text-xs" :class="note.warn ? 'text-[#855400]' : 'text-muted-foreground'">{{ note.text }}</span>
   </div>
 </template>
 
@@ -200,5 +235,11 @@ const note = computed(() => {
 }
 .picker.cursor-crosshair :deep(.leaflet-grab) {
   cursor: crosshair;
+}
+/* The credits stay readable but take one or two short lines, not a third of a narrow map. */
+.picker :deep(.leaflet-control-attribution) {
+  font-size: 0.625rem;
+  line-height: 1.35;
+  padding: 1px 0.375rem;
 }
 </style>

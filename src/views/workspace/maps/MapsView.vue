@@ -96,23 +96,23 @@ function onCreated(m: GeoMap) {
     </PageHead>
     <SectionTabs :project-id="projectId" section="maps" />
 
-    <div v-if="loadError" role="alert" class="max-w-[640px] rounded-lg border border-l-[3px] border-l-destructive bg-card px-[18px] py-4">
-      <strong class="block text-[13px] font-bold text-destructive">The maps could not be loaded</strong>
-      <p class="mt-1 text-[13px] text-gray-700">{{ loadError.message }}</p>
+    <div v-if="loadError" role="alert" class="max-w-[40rem] rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-4">
+      <strong class="block text-sm font-bold text-destructive">The maps could not be loaded</strong>
+      <p class="mt-1 text-sm text-gray-700">{{ loadError.message }}</p>
       <Button variant="outline" size="sm" class="mt-3" @click="load">Try again</Button>
     </div>
 
     <div v-else class="overflow-hidden rounded-lg border bg-card shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
       <div v-if="loading" class="animate-skeleton" role="status" aria-busy="true" aria-label="Loading maps">
-        <div v-for="n in 2" :key="n" class="border-b border-gray-100 px-[18px] py-4"><div class="h-[13px] w-1/3 rounded bg-[#e2e3e7]"></div></div>
+        <div v-for="n in 2" :key="n" class="border-b border-gray-100 px-4 py-4"><div class="h-[0.8125rem] w-1/3 rounded bg-[#e2e3e7]"></div></div>
       </div>
       <ul v-else-if="maps.length">
-        <li v-for="m in maps" :key="m.id" class="flex flex-wrap items-center gap-3 border-b border-gray-100 px-[18px] py-3.5 last:border-b-0 hover:bg-muted">
-          <div class="min-w-[min(100%,260px)] flex-1">
-            <RouterLink :to="{ name: 'map-editor', params: { projectId, mapId: m.id } }" class="text-[13px] font-semibold text-foreground no-underline hover:underline">
+        <li v-for="m in maps" :key="m.id" class="flex flex-wrap items-center gap-3 border-b border-gray-100 px-4 py-3.5 last:border-b-0 hover:bg-muted">
+          <div class="min-w-[min(100%,16.25rem)] flex-1">
+            <RouterLink :to="{ name: 'map-editor', params: { projectId, mapId: m.id } }" class="text-sm font-semibold text-foreground no-underline hover:underline">
               {{ m.internalName }}
             </RouterLink>
-            <div class="mt-[3px] text-[11px] text-gray-500">{{ meta(m) }} · {{ formatDate(m.updatedAt) }}</div>
+            <div class="mt-0.5 text-xs text-gray-500">{{ meta(m) }} · {{ formatDate(m.updatedAt) }}</div>
           </div>
           <StatusChip :status="m.status" />
           <StatusChip
@@ -121,10 +121,10 @@ function onCreated(m: GeoMap) {
             label="Pending changes"
             title="Has pending changes that visitors do not see yet"
           />
-          <RouterLink :to="{ name: 'map-editor', params: { projectId, mapId: m.id } }" class="text-[10px] font-bold uppercase tracking-[0.06em] text-primary no-underline">Open</RouterLink>
+          <RouterLink :to="{ name: 'map-editor', params: { projectId, mapId: m.id } }" class="text-2xs font-bold uppercase tracking-[0.06em] text-primary no-underline">Open</RouterLink>
           <button
             type="button"
-            class="rounded-full border bg-muted px-[13px] py-1.5 text-[10px] font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
+            class="rounded-full border bg-muted px-3 py-1.5 text-2xs font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
             :disabled="pendingId === m.id"
             @click="actions.onToggle(m)"
           >
@@ -133,7 +133,7 @@ function onCreated(m: GeoMap) {
           <button
             v-if="m.status !== 'ARCHIVED'"
             type="button"
-            class="text-[10px] font-bold uppercase tracking-[0.06em] text-destructive disabled:opacity-50"
+            class="text-2xs font-bold uppercase tracking-[0.06em] text-destructive disabled:opacity-50"
             :disabled="pendingId === m.id"
             @click="actions.ask(m, 'ARCHIVED')"
           >
@@ -142,7 +142,7 @@ function onCreated(m: GeoMap) {
         </li>
       </ul>
       <div v-else class="px-6 py-12 text-center">
-        <p class="mx-auto mb-[18px] max-w-[440px] text-[13px] text-muted-foreground">
+        <p class="mx-auto mb-4 max-w-[27.5rem] text-sm text-muted-foreground">
           This Project has no geographic map yet. Create one to place Points of Interest and Places by coordinates.
         </p>
         <Button variant="brand" @click="creating = true">New map</Button>

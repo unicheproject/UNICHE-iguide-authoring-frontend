@@ -7,10 +7,10 @@ const selected = defineModel<string>({ required: true });
 <template>
   <!-- A visible label, not only the first option (`14` §4, DECISIONS.md D-042). -->
   <label v-if="options.length || selected !== 'ALL'" class="flex flex-col gap-2">
-    <span class="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Category</span>
+    <span class="text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">Category</span>
     <select
       v-model="selected"
-      class="w-full rounded-lg border-[1.5px] bg-card px-3 py-[8px] text-[13px] text-foreground focus:border-primary"
+      class="w-full rounded-lg border-[1.5px] bg-card px-3 py-2 text-sm text-foreground focus:border-primary"
       :class="selected !== 'ALL' ? 'border-primary font-semibold' : ''"
     >
       <option value="ALL">All categories</option>

@@ -24,6 +24,7 @@ import { referenceKindLabel } from "@/workspace/referenceLinks";
 import type { PreviewModel } from "@/workspace/preview";
 import type { LanguageStatus } from "@/workspace/translationStatus";
 import type { EditableResource, ResourceEditor } from "@/workspace/useResourceEditor";
+import { PINNED_HEAD_CLASS, PINNED_HEAD_STUCK_CLASS, usePinnedHead } from "@/workspace/usePinnedHead";
 
 const props = defineProps<{
   editor: ResourceEditor<T>;
@@ -58,6 +59,10 @@ const editor = computed(() => props.editor);
 const kind = computed(() => props.editor.kind);
 
 // Section › current Resource (D-058); the Resource's crumb waits for it to load, so no placeholder title flashes.
+// The pinned head (D-078): breadcrumb, title, status and the main action stay in sight while the form scrolls.
+const pinnedHead = ref<HTMLElement | null>(null);
+const { stuck: pinnedStuck } = usePinnedHead(pinnedHead);
+
 const crumbs = computed<Crumb[]>(() =>
   props.editor.resource ? [{ label: props.backLabel, to: props.backTo }, { label: props.title }] : [{ label: props.backLabel, to: props.backTo }],
 );
@@ -166,40 +171,20 @@ const readinessAnnouncement = computed(() => {
 
 <template>
   <main class="relative min-w-0 flex-1 overflow-y-auto px-4 pb-16 pt-6 md:px-7">
-    <AppBreadcrumbs :items="crumbs" />
-
-    <div v-if="editor.loading || pending" class="animate-skeleton" role="status" aria-busy="true" :aria-label="`Loading ${kind}`">
-      <div class="mb-[26px] flex flex-col gap-[11px]">
-        <div class="h-[25px] w-[min(55%,340px)] rounded-md bg-[#dcdde2]"></div>
-        <div class="h-3 w-[min(78%,520px)] rounded bg-[#e6e7eb]"></div>
-      </div>
-      <div class="h-64 rounded-lg border bg-card"></div>
-    </div>
-
-    <div
-      v-else-if="editor.loadError || !editor.resource"
-      role="alert"
-      class="max-w-[640px] rounded-lg border border-l-[3px] border-l-destructive bg-card px-[18px] py-4"
-    >
-      <strong class="block text-[13px] font-bold text-destructive">
-        {{
-          editor.loadError?.status === 404
-            ? `This ${kind} does not exist in the Project`
-            : editor.loadError?.platformUnavailable
-              ? "The UNICHE platform is not reachable"
-              : `The ${kind} could not be loaded`
-        }}
-      </strong>
-      <p v-if="editor.loadError && editor.loadError.status !== 404" class="mt-1 text-[13px] text-gray-700">{{ editor.loadError.message }}</p>
-      <p v-if="editor.loadError?.requestId" class="mt-1 font-mono text-[11px] text-muted-foreground">Request id {{ editor.loadError.requestId }}</p>
-      <Button v-if="editor.loadError?.status !== 404" variant="outline" size="sm" class="mt-3" @click="editor.load()">Try again</Button>
-    </div>
-
-    <template v-else>
-      <div>
-      <PageHead :title="title" :subtitle="meta" :status="editor.resource.status" :pending="pendingChip">
+    <!-- The breadcrumb, the title, its status and the main action stay pinned while the form scrolls (D-078). -->
+    <div ref="pinnedHead" :class="[PINNED_HEAD_CLASS, 'mb-5 pb-3', pinnedStuck ? PINNED_HEAD_STUCK_CLASS : 'border-b border-transparent']">
+      <AppBreadcrumbs :items="crumbs" />
+      <PageHead
+        v-if="!(editor.loading || pending) && !editor.loadError && editor.resource"
+        :pinned="false"
+        :title="title"
+        :subtitle="meta"
+        :status="editor.resource.status"
+        :pending="pendingChip"
+        class="!mb-0"
+      >
         <template #actions>
-          <span v-if="editor.dirty" class="text-[11px] font-semibold text-[#855400]">Unsaved changes</span>
+          <span v-if="editor.dirty" class="text-xs font-semibold text-[#855400]">Unsaved changes</span>
           <Button
             v-if="editor.usesWorkingCopy"
             :disabled="(!editor.workingCopy && !editor.dirty) || editor.saving || editor.applying || connection.offline"
@@ -212,15 +197,46 @@ const readinessAnnouncement = computed(() => {
           </Button>
         </template>
       </PageHead>
+    </div>
+
+    <div v-if="editor.loading || pending" class="animate-skeleton" role="status" aria-busy="true" :aria-label="`Loading ${kind}`">
+      <div class="mb-6 flex flex-col gap-2.5">
+        <div class="h-[1.5625rem] w-[min(55%,21.25rem)] rounded-md bg-[#dcdde2]"></div>
+        <div class="h-3 w-[min(78%,32.5rem)] rounded bg-[#e6e7eb]"></div>
+      </div>
+      <div class="h-64 rounded-lg border bg-card"></div>
+    </div>
+
+    <div
+      v-else-if="editor.loadError || !editor.resource"
+      role="alert"
+      class="max-w-[40rem] rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-4"
+    >
+      <strong class="block text-sm font-bold text-destructive">
+        {{
+          editor.loadError?.status === 404
+            ? `This ${kind} does not exist in the Project`
+            : editor.loadError?.platformUnavailable
+              ? "The UNICHE platform is not reachable"
+              : `The ${kind} could not be loaded`
+        }}
+      </strong>
+      <p v-if="editor.loadError && editor.loadError.status !== 404" class="mt-1 text-sm text-gray-700">{{ editor.loadError.message }}</p>
+      <p v-if="editor.loadError?.requestId" class="mt-1 font-mono text-xs text-muted-foreground">Request id {{ editor.loadError.requestId }}</p>
+      <Button v-if="editor.loadError?.status !== 404" variant="outline" size="sm" class="mt-3" @click="editor.load()">Try again</Button>
+    </div>
+
+    <template v-else>
+      <div>
 
       <div
         v-if="editor.pendingDraft"
         role="status"
-        class="mb-5 flex flex-wrap items-center gap-3.5 rounded-lg border-l-[3px] border-l-primary bg-[rgba(76,29,139,0.06)] px-[18px] py-3.5 text-[13px]"
+        class="mb-5 flex flex-wrap items-center gap-3.5 rounded-lg border-l-[3px] border-l-primary bg-[rgba(76,29,139,0.06)] px-4 py-3.5 text-sm"
       >
-        <span class="text-[15px]" aria-hidden="true">↺</span>
-        <div class="min-w-[min(100%,260px)] flex-1">
-          <strong class="mb-0.5 block text-[13px] font-bold">Unsaved changes from {{ formatDate(editor.pendingDraft.savedAt) }} are kept in this browser</strong>
+        <span class="text-base" aria-hidden="true">↺</span>
+        <div class="min-w-[min(100%,16.25rem)] flex-1">
+          <strong class="mb-0.5 block text-sm font-bold">Unsaved changes from {{ formatDate(editor.pendingDraft.savedAt) }} are kept in this browser</strong>
           <span class="text-gray-700">
             {{
               editor.draftOutdated
@@ -232,7 +248,7 @@ const readinessAnnouncement = computed(() => {
         <div class="flex items-center gap-3">
           <button
             type="button"
-            class="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.06em] text-primary disabled:opacity-50"
+            class="whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-primary disabled:opacity-50"
             :disabled="!editor.editable"
             @click="editor.restoreDraft()"
           >
@@ -240,7 +256,7 @@ const readinessAnnouncement = computed(() => {
           </button>
           <button
             type="button"
-            class="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.06em] text-destructive"
+            class="whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-destructive"
             @click="editor.discardDraft()"
           >
             Discard
@@ -251,11 +267,11 @@ const readinessAnnouncement = computed(() => {
       <div
         v-if="editor.usesWorkingCopy && (editor.workingCopy || editor.dirty)"
         role="status"
-        class="mb-5 flex flex-wrap items-center gap-3.5 rounded-lg border-l-[3px] border-l-[#855400] bg-[rgba(154,98,0,0.07)] px-[18px] py-3.5 text-[13px]"
+        class="mb-5 flex flex-wrap items-center gap-3.5 rounded-lg border-l-[3px] border-l-[#855400] bg-[rgba(154,98,0,0.07)] px-4 py-3.5 text-sm"
       >
-        <span class="text-[15px]" aria-hidden="true">✎</span>
-        <div class="min-w-[min(100%,260px)] flex-1">
-          <strong class="mb-0.5 block text-[13px] font-bold">You are editing a working copy</strong>
+        <span class="text-base" aria-hidden="true">✎</span>
+        <div class="min-w-[min(100%,16.25rem)] flex-1">
+          <strong class="mb-0.5 block text-sm font-bold">You are editing a working copy</strong>
           <span class="text-gray-700">
             {{
               editor.workingCopy
@@ -267,7 +283,7 @@ const readinessAnnouncement = computed(() => {
         <div class="flex items-center gap-3">
           <button
             type="button"
-            class="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.06em] text-[#855400] disabled:opacity-50"
+            class="whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-[#855400] disabled:opacity-50"
             :disabled="!editor.dirty || editor.saving || editor.applying || connection.offline"
             @click="editor.save()"
           >
@@ -275,7 +291,7 @@ const readinessAnnouncement = computed(() => {
           </button>
           <button
             type="button"
-            class="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.06em] text-destructive disabled:opacity-50"
+            class="whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-destructive disabled:opacity-50"
             :disabled="editor.saving || editor.applying || connection.offline"
             @click="editor.discardChanges(title)"
           >
@@ -286,11 +302,11 @@ const readinessAnnouncement = computed(() => {
 
       <div
         v-if="!editor.editable"
-        class="mb-5 flex flex-wrap items-center gap-3.5 rounded-lg border-l-[3px] border-l-[#855400] bg-[rgba(154,98,0,0.07)] px-[18px] py-3.5 text-[13px]"
+        class="mb-5 flex flex-wrap items-center gap-3.5 rounded-lg border-l-[3px] border-l-[#855400] bg-[rgba(154,98,0,0.07)] px-4 py-3.5 text-sm"
       >
-        <span class="text-[15px]" aria-hidden="true">✎</span>
-        <div class="min-w-[min(100%,260px)] flex-1">
-          <strong class="mb-0.5 block text-[13px] font-bold">
+        <span class="text-base" aria-hidden="true">✎</span>
+        <div class="min-w-[min(100%,16.25rem)] flex-1">
+          <strong class="mb-0.5 block text-sm font-bold">
             {{ editor.resource.status === "ACTIVE" ? `This ${kind} is ACTIVE and visible to visitors` : `This ${kind} is archived` }}
           </strong>
           <span class="text-gray-700">
@@ -303,7 +319,7 @@ const readinessAnnouncement = computed(() => {
         </div>
         <button
           type="button"
-          class="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.06em] text-[#855400]"
+          class="whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-[#855400]"
           :disabled="editor.transitioning || connection.offline"
           @click="editor.requestTransition('DRAFT')"
         >
@@ -314,10 +330,10 @@ const readinessAnnouncement = computed(() => {
       <!-- Save and apply progress for screen readers; completion comes as a toast (`14` §4, D-042). -->
       <p class="sr-only" role="status">{{ editor.saving ? "Saving…" : editor.applying ? "Applying the changes…" : "" }}</p>
 
-      <div v-if="editor.summary" role="alert" data-error-summary tabindex="-1" class="mb-5 max-w-[760px] rounded-lg border border-l-[3px] border-l-destructive bg-card px-[18px] py-4">
-        <strong class="mb-2 block text-[13px] font-bold text-destructive">{{ editor.summary.title }}</strong>
+      <div v-if="editor.summary" role="alert" data-error-summary tabindex="-1" class="mb-5 max-w-[47.5rem] rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-4">
+        <strong class="mb-2 block text-sm font-bold text-destructive">{{ editor.summary.title }}</strong>
         <ul class="flex flex-col gap-1.5">
-          <li v-for="item in editor.summary.items" :key="item.text" class="text-[13px] text-destructive">
+          <li v-for="item in editor.summary.items" :key="item.text" class="text-sm text-destructive">
             <!-- Each error links to its field (`14` §4, DECISIONS.md D-042). -->
             <button
               v-if="item.path"
@@ -330,22 +346,22 @@ const readinessAnnouncement = computed(() => {
             <template v-else>{{ item.text }}</template>
           </li>
         </ul>
-        <p v-if="editor.summary.requestId" class="mt-1.5 font-mono text-[11px] text-muted-foreground">Request id {{ editor.summary.requestId }}</p>
+        <p v-if="editor.summary.requestId" class="mt-1.5 font-mono text-xs text-muted-foreground">Request id {{ editor.summary.requestId }}</p>
       </div>
 
       <!-- The form fills the main area beside the 360px side column, like the list pages (D-060); below 1024px the side column follows. -->
-      <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div class="flex min-w-0 flex-col gap-[18px]">
+      <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <div class="flex min-w-0 flex-col gap-4">
           <slot />
         </div>
 
         <!-- The side column starts level with the form's first card: below the language tab row (39px) and its
              gap (18px). With a preview, its button takes that row, as in the prototype. -->
-        <aside class="flex min-w-0 flex-col gap-4" :class="{ 'lg:mt-[57px]': tabbed && !preview }">
-          <div v-if="preview" class="flex flex-col gap-4" :class="{ 'lg:min-h-[41px]': tabbed }">
+        <aside class="flex min-w-0 flex-col gap-4" :class="{ 'lg:mt-14': tabbed && !preview }">
+          <div v-if="preview" class="flex flex-col gap-4" :class="{ 'lg:min-h-[2.5625rem]': tabbed }">
             <button
               type="button"
-              class="self-start rounded-full border bg-card px-4 py-2 text-[11px] font-bold uppercase tracking-[0.06em] text-primary shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-accent/40"
+              class="self-start rounded-full border bg-card px-4 py-2 text-xs font-bold uppercase tracking-[0.06em] text-primary shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-accent/40"
               aria-haspopup="dialog"
               :aria-expanded="previewOpen"
               @click="previewOpen = true"
@@ -355,10 +371,10 @@ const readinessAnnouncement = computed(() => {
           </div>
           <section class="overflow-hidden rounded-lg border bg-card" aria-labelledby="status-heading">
             <div class="px-4 pb-1 pt-4">
-              <h2 id="status-heading" class="text-[11px] font-extrabold uppercase tracking-[0.1em] text-gray-700">Status and visibility</h2>
+              <h2 id="status-heading" class="text-xs font-extrabold uppercase tracking-[0.1em] text-gray-700">Status and visibility</h2>
             </div>
-            <div class="flex flex-col gap-3 px-4 pb-4 pt-2 text-[13px]">
-              <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-[13px]">
+            <div class="flex flex-col gap-3 px-4 pb-4 pt-2 text-sm">
+              <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
                 <dt class="text-muted-foreground">Status</dt>
                 <dd class="text-right font-semibold uppercase tracking-[0.03em]">{{ statusLabel[editor.resource.status] ?? editor.resource.status }}</dd>
                 <template v-if="slug">
@@ -377,7 +393,7 @@ const readinessAnnouncement = computed(() => {
                 <button
                   v-if="editor.resource.status === 'DRAFT'"
                   type="button"
-                  class="w-full rounded-full bg-primary px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-white hover:opacity-90 disabled:opacity-50"
+                  class="w-full rounded-full bg-primary px-4 py-2.5 text-xs font-bold uppercase tracking-[0.08em] text-white hover:opacity-90 disabled:opacity-50"
                   :disabled="editor.transitioning || connection.offline"
                   @click="editor.requestTransition('ACTIVE')"
                 >
@@ -386,7 +402,7 @@ const readinessAnnouncement = computed(() => {
                 <button
                   v-else
                   type="button"
-                  class="w-full rounded-full bg-primary px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-white hover:opacity-90 disabled:opacity-50"
+                  class="w-full rounded-full bg-primary px-4 py-2.5 text-xs font-bold uppercase tracking-[0.08em] text-white hover:opacity-90 disabled:opacity-50"
                   :disabled="editor.transitioning || connection.offline"
                   @click="editor.requestTransition('DRAFT')"
                 >
@@ -395,7 +411,7 @@ const readinessAnnouncement = computed(() => {
                 <button
                   v-if="editor.resource.status !== 'ARCHIVED'"
                   type="button"
-                  class="w-full rounded-full border border-destructive px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-destructive hover:bg-[rgba(192,24,94,0.05)] disabled:opacity-50"
+                  class="w-full rounded-full border border-destructive px-4 py-2.5 text-xs font-bold uppercase tracking-[0.08em] text-destructive hover:bg-[rgba(192,24,94,0.05)] disabled:opacity-50"
                   :disabled="editor.transitioning || connection.offline"
                   @click="editor.requestTransition('ARCHIVED')"
                 >
@@ -403,7 +419,7 @@ const readinessAnnouncement = computed(() => {
                 </button>
               </div>
               <div v-if="editor.resource.status === 'ACTIVE'" class="border-t border-gray-100 pt-3">
-                <h3 id="attention-heading" class="mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">What needs attention</h3>
+                <h3 id="attention-heading" class="mb-1.5 text-xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground">What needs attention</h3>
                 <!-- Recomputed after every save; the change is read out (`14` §4, DECISIONS.md D-042). -->
                 <p class="sr-only" aria-live="polite">{{ readinessAnnouncement }}</p>
                 <p v-if="!editor.readiness.length" class="text-xs text-muted-foreground">Nothing: visitors see a complete {{ kind }}.</p>
@@ -415,7 +431,7 @@ const readinessAnnouncement = computed(() => {
                       @click="editor.focusField(issue.path, issue.languageCode)"
                     >
                       <span
-                        class="mt-px whitespace-nowrap rounded-full px-1.5 py-px text-[9px] font-extrabold uppercase tracking-[0.06em]"
+                        class="mt-px whitespace-nowrap rounded-full px-1.5 py-px text-2xs font-extrabold uppercase tracking-[0.06em]"
                         :class="issue.blocking ? 'bg-[rgba(192,24,94,0.1)] text-destructive' : 'bg-[rgba(154,98,0,0.1)] text-[#855400]'"
                       >
                         {{ issue.blocking ? "Blocks" : "Warning" }}
@@ -431,23 +447,23 @@ const readinessAnnouncement = computed(() => {
             </div>
           </section>
           <section v-if="translations?.length" class="overflow-hidden rounded-lg border bg-card" aria-labelledby="translations-heading">
-            <div class="border-b px-3.5 py-[11px]">
-              <span id="translations-heading" class="text-[10px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Translations</span>
+            <div class="border-b px-3.5 py-2.5">
+              <span id="translations-heading" class="text-xs font-extrabold uppercase tracking-[0.1em] text-gray-700">Translations</span>
             </div>
             <ul class="flex flex-col py-1.5">
               <li v-for="s in translations" :key="s.language.languageCode">
                 <button
                   type="button"
-                  class="flex w-full flex-wrap items-center gap-x-2.5 gap-y-0.5 px-3.5 py-1.5 text-left text-[13px] hover:bg-accent/40"
+                  class="flex w-full flex-wrap items-center gap-x-2.5 gap-y-0.5 px-3.5 py-1.5 text-left text-sm hover:bg-accent/40"
                   :aria-current="editor.activeLanguage === s.language.languageCode ? 'true' : undefined"
                   :title="`Edit the ${s.language.displayName} texts`"
                   @click="editor.activeLanguage = s.language.languageCode"
                 >
                   <span class="h-2.5 w-2.5 flex-none rounded-full" :class="dotClass(s)" aria-hidden="true"></span>
                   <span :class="s.language.isDefault ? 'font-bold' : 'font-semibold'">{{ s.language.displayName }}</span>
-                  <span v-if="s.language.isDefault" class="text-[10px] text-muted-foreground">default</span>
-                  <span v-if="editor.activeLanguage === s.language.languageCode" class="whitespace-nowrap text-[10px] font-bold text-primary">· editing</span>
-                  <span class="ml-auto whitespace-nowrap text-[12px]" :class="s.filled === 0 ? 'text-destructive' : 'text-muted-foreground'">
+                  <span v-if="s.language.isDefault" class="text-2xs text-muted-foreground">default</span>
+                  <span v-if="editor.activeLanguage === s.language.languageCode" class="whitespace-nowrap text-2xs font-bold text-primary">· editing</span>
+                  <span class="ml-auto whitespace-nowrap text-xs" :class="s.filled === 0 ? 'text-destructive' : 'text-muted-foreground'">
                     {{ languageProgress(s) }}
                   </span>
                 </button>
@@ -456,12 +472,12 @@ const readinessAnnouncement = computed(() => {
           </section>
           <section v-if="usedIn" class="overflow-hidden rounded-lg border bg-card" aria-labelledby="used-in-heading">
             <div class="px-4 pb-1 pt-4">
-              <h2 id="used-in-heading" class="text-[11px] font-extrabold uppercase tracking-[0.1em] text-gray-700">
+              <h2 id="used-in-heading" class="text-xs font-extrabold uppercase tracking-[0.1em] text-gray-700">
                 Used in ({{ usedIn.length }})
               </h2>
             </div>
             <p v-if="!usedIn.length" class="px-4 pb-4 pt-1 text-xs text-muted-foreground">Not used anywhere yet.</p>
-            <ul v-else class="flex flex-col gap-1.5 px-4 pb-4 pt-1 text-[13px]">
+            <ul v-else class="flex flex-col gap-1.5 px-4 pb-4 pt-1 text-sm">
               <li v-for="r in usedIn" :key="`${r.resourceType}-${r.resourceId}`">
                 <RouterLink
                   v-if="referenceLink?.(r)"
@@ -504,24 +520,24 @@ const readinessAnnouncement = computed(() => {
     <AppDialog
       v-if="editor.applyConflict"
       :title="`${title} changed since your pending changes were started`"
-      width="640px"
+      width="40rem"
       :busy="editor.saving || editor.applying"
       @close="editor.applyConflict = null"
     >
-      <p class="text-[13px] text-gray-700">
+      <p class="text-sm text-gray-700">
         Someone else applied changes to this {{ kind }}. Choose, field by field, whether to keep yours or the current
         value. Your choices are saved as pending changes on the current version; apply them again when ready.
       </p>
-      <p v-if="!editor.applyConflict.fields.length" class="mt-3 text-[13px] text-gray-700">
+      <p v-if="!editor.applyConflict.fields.length" class="mt-3 text-sm text-gray-700">
         No field differs: saving reopens your pending changes on the current version.
       </p>
       <fieldset v-for="field in editor.applyConflict.fields" :key="field.path" class="mt-3 rounded-md border px-3 py-2.5">
-        <legend class="px-1 text-[12px] font-bold">{{ editor.describePath(field.path) }}</legend>
-        <label class="flex items-start gap-2 py-1 text-[13px]">
+        <legend class="px-1 text-xs font-bold">{{ editor.describePath(field.path) }}</legend>
+        <label class="flex items-start gap-2 py-1 text-sm">
           <input v-model="field.choice" type="radio" value="mine" class="mt-0.5" />
           <span><span class="font-semibold">Mine:</span> {{ conflictValue(field.mine) }}</span>
         </label>
-        <label class="flex items-start gap-2 py-1 text-[13px]">
+        <label class="flex items-start gap-2 py-1 text-sm">
           <input v-model="field.choice" type="radio" value="current" class="mt-0.5" />
           <span><span class="font-semibold">Current:</span> {{ conflictValue(field.current) }}</span>
         </label>
@@ -539,31 +555,31 @@ const readinessAnnouncement = computed(() => {
     <AppDialog
       v-if="editor.conflict"
       :title="`Someone else changed this ${kind}`"
-      :width="editor.saveConflict ? '640px' : '560px'"
+      :width="editor.saveConflict ? '40rem' : '35rem'"
       :busy="editor.saving"
       @close="editor.closeConflict()"
     >
       <template v-if="editor.saveConflict">
-        <p class="text-[13px] text-gray-700">
+        <p class="text-sm text-gray-700">
           It was saved by someone else while you were editing (it is now version {{ editor.saveConflict.current.version }}).
           Choose, field by field, whether to keep yours or the current value, then save on top of their version.
         </p>
-        <p v-if="!editor.saveConflict.fields.length" class="mt-3 text-[13px] text-gray-700">
+        <p v-if="!editor.saveConflict.fields.length" class="mt-3 text-sm text-gray-700">
           No field you can edit differs: saving puts your values on top of their version.
         </p>
         <fieldset v-for="field in editor.saveConflict.fields" :key="field.path" class="mt-3 rounded-md border px-3 py-2.5">
-          <legend class="px-1 text-[12px] font-bold">{{ editor.describePath(field.path) }}</legend>
-          <label class="flex items-start gap-2 py-1 text-[13px]">
+          <legend class="px-1 text-xs font-bold">{{ editor.describePath(field.path) }}</legend>
+          <label class="flex items-start gap-2 py-1 text-sm">
             <input v-model="field.choice" type="radio" value="mine" class="mt-0.5" />
             <span><span class="font-semibold">Mine:</span> {{ conflictValue(field.mine) }}</span>
           </label>
-          <label class="flex items-start gap-2 py-1 text-[13px]">
+          <label class="flex items-start gap-2 py-1 text-sm">
             <input v-model="field.choice" type="radio" value="current" class="mt-0.5" />
             <span><span class="font-semibold">Current:</span> {{ conflictValue(field.current) }}</span>
           </label>
         </fieldset>
       </template>
-      <p v-else class="text-[13px] text-gray-700">
+      <p v-else class="text-sm text-gray-700">
         It was saved by someone else while you were editing
         {{ editor.conflict.currentVersion !== null ? `(it is now version ${editor.conflict.currentVersion})` : "" }}. Reload to
         see their version and lose your changes, or keep your changes and save them over theirs.

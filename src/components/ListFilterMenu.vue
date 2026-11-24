@@ -49,14 +49,14 @@ function clearFromChips() {
   <PopoverRoot v-model:open="open" modal>
     <PopoverTrigger
       ref="trigger"
-      class="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] bg-card px-3 py-[8px] text-[12px] font-bold text-foreground transition-colors hover:border-primary/60 hover:bg-accent data-[state=open]:border-primary"
+      class="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] bg-card px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary/60 hover:bg-accent data-[state=open]:border-primary"
       :class="active.length ? 'border-primary text-primary' : ''"
     >
       <SlidersHorizontal class="size-3.5" aria-hidden="true" />
       Filters
       <span
         v-if="active.length"
-        class="inline-flex min-w-[18px] items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-extrabold leading-[18px] text-white"
+        class="inline-flex min-w-[1.125rem] items-center justify-center rounded-full bg-primary px-1.5 text-2xs font-extrabold leading-[1.125rem] text-white"
       >
         {{ active.length }}<span class="sr-only">&nbsp;active</span>
       </span>
@@ -70,10 +70,10 @@ function clearFromChips() {
         :collision-padding="16"
         aria-label="Filters"
         @open-auto-focus="focusFirstFilter"
-        class="z-50 flex max-h-[var(--radix-popover-content-available-height)] w-[min(340px,calc(100vw-32px))] flex-col overflow-hidden rounded-lg border bg-card shadow-[0_8px_28px_rgba(17,24,39,0.14)] outline-none"
+        class="z-50 flex max-h-[var(--radix-popover-content-available-height)] w-[min(21.25rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border bg-card shadow-[0_8px_28px_rgba(17,24,39,0.14)] outline-none"
       >
         <div class="flex items-center justify-between border-b px-4 py-3">
-          <h2 class="text-[13px] font-bold">Filters</h2>
+          <h2 class="text-sm font-bold">Filters</h2>
           <PopoverClose
             class="inline-flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
             aria-label="Close filters"
@@ -87,14 +87,14 @@ function clearFromChips() {
         <div class="flex items-center justify-between gap-3 border-t bg-muted/60 px-4 py-2.5">
           <button
             type="button"
-            class="text-[11px] font-bold uppercase tracking-[0.06em] text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+            class="text-xs font-bold uppercase tracking-[0.06em] text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
             :disabled="!active.length"
             @click="clearAll"
           >
             Clear filters
           </button>
           <PopoverClose
-            class="rounded-full bg-primary px-4 py-[7px] text-[11px] font-bold uppercase tracking-[0.06em] text-white hover:bg-primary/90"
+            class="rounded-full bg-primary px-4 py-1.5 text-xs font-bold uppercase tracking-[0.06em] text-white hover:bg-primary/90"
           >
             Done
           </PopoverClose>
@@ -107,7 +107,7 @@ function clearFromChips() {
     <li v-for="f in active" :key="f.key" class="inline-flex">
       <button
         type="button"
-        class="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-accent py-1 pl-2.5 pr-1.5 text-[11px] font-semibold text-primary hover:border-primary"
+        class="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-accent py-1 pl-2.5 pr-1.5 text-xs font-semibold text-primary hover:border-primary"
         :aria-label="`Remove filter ${f.label}`"
         @click="remove(f)"
       >
@@ -116,7 +116,7 @@ function clearFromChips() {
       </button>
     </li>
     <li v-if="active.length > 1" class="inline-flex">
-      <button type="button" class="px-1 text-[11px] font-bold text-muted-foreground underline-offset-2 hover:text-primary hover:underline" @click="clearFromChips">
+      <button type="button" class="px-1 text-xs font-bold text-muted-foreground underline-offset-2 hover:text-primary hover:underline" @click="clearFromChips">
         Clear all
       </button>
     </li>

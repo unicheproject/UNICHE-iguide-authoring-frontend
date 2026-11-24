@@ -9,10 +9,10 @@ const model = defineModel<string>({ required: true });
 <template>
   <!-- A visible label, not only the first option (`14` §4, DECISIONS.md D-042). Lives in the list filter menu. -->
   <label class="flex flex-col gap-2">
-    <span class="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Search in</span>
+    <span class="text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">Search in</span>
     <select
       v-model="model"
-      class="w-full rounded-lg border-[1.5px] bg-card px-3 py-[8px] text-[13px] text-foreground focus:border-primary"
+      class="w-full rounded-lg border-[1.5px] bg-card px-3 py-2 text-sm text-foreground focus:border-primary"
       :class="model ? 'border-primary font-semibold' : ''"
     >
       <option value="">All languages</option>

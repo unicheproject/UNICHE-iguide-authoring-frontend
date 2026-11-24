@@ -160,61 +160,61 @@ const reorder = useReorder<Category>({
 
     <div
       v-if="noLanguages"
-      class="mb-5 flex flex-wrap items-center gap-3.5 rounded-lg border-l-[3px] border-l-[#855400] bg-[rgba(154,98,0,0.07)] px-[18px] py-3.5 text-[13px]"
+      class="mb-5 flex flex-wrap items-center gap-3.5 rounded-lg border-l-[3px] border-l-[#855400] bg-[rgba(154,98,0,0.07)] px-4 py-3.5 text-sm"
     >
-      <div class="min-w-[min(100%,260px)] flex-1">
-        <strong class="mb-0.5 block text-[13px] font-bold">Add a language first</strong>
+      <div class="min-w-[min(100%,16.25rem)] flex-1">
+        <strong class="mb-0.5 block text-sm font-bold">Add a language first</strong>
         <span class="text-gray-700">Every category has its name per language, starting with the default language.</span>
       </div>
-      <RouterLink :to="{ name: 'project-languages', params: { projectId } }" class="whitespace-nowrap text-[11px] font-bold uppercase tracking-[0.06em] text-primary">
+      <RouterLink :to="{ name: 'project-languages', params: { projectId } }" class="whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-primary">
         Set up languages
       </RouterLink>
     </div>
 
-    <div v-if="loadError" role="alert" class="max-w-[640px] rounded-lg border border-l-[3px] border-l-destructive bg-card px-[18px] py-4">
-      <strong class="block text-[13px] font-bold text-destructive">
+    <div v-if="loadError" role="alert" class="max-w-[40rem] rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-4">
+      <strong class="block text-sm font-bold text-destructive">
         {{ loadError.platformUnavailable ? "The UNICHE platform is not reachable" : "The categories could not be loaded" }}
       </strong>
-      <p class="mt-1 text-[13px] text-gray-700">{{ loadError.message }}</p>
+      <p class="mt-1 text-sm text-gray-700">{{ loadError.message }}</p>
       <Button variant="outline" size="sm" class="mt-3" @click="load">Try again</Button>
     </div>
 
     <div v-else class="overflow-hidden rounded-lg border bg-card shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-      <div class="flex flex-wrap items-center gap-2.5 border-b px-[18px] py-3.5">
-        <label for="categories-search" class="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Search</label>
+      <div class="flex flex-wrap items-center gap-2.5 border-b px-4 py-3.5">
+        <label for="categories-search" class="text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">Search</label>
         <input
           id="categories-search"
           v-model="query"
           type="search"
           placeholder="Search names and codes"
-          class="min-w-[min(100%,200px)] flex-1 rounded-lg border-[1.5px] px-3 py-[9px] text-[13px] focus:border-primary focus:outline-none"
+          class="min-w-[min(100%,12.5rem)] flex-1 rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none"
         />
         <ListFilterMenu :active="activeFilters">
           <FilterChoiceGroup v-model="statusFilter" legend="Status" :options="STATUS_FILTER_OPTIONS" />
           <FilterChoiceGroup v-model="scopeFilter" legend="Applies to" :options="scopeOptions" />
           <SearchLanguageSelect v-model="searchLanguage" :languages="languages" />
         </ListFilterMenu>
-        <span class="ml-auto text-[11px] text-muted-foreground">
+        <span class="ml-auto text-xs text-muted-foreground">
           {{ query || statusFilter !== "ALL" ? "Matches · clear the search and filters to reorder" : "Tree · drag or use the arrows to reorder" }}
         </span>
         <p class="sr-only" aria-live="polite">{{ reorder.announcement }}</p>
       </div>
 
       <div v-if="loading" class="animate-skeleton" role="status" aria-busy="true" aria-label="Loading categories">
-        <div v-for="n in 3" :key="n" class="flex items-center gap-3.5 border-b border-gray-100 px-[18px] py-4">
-          <div class="h-[13px] w-1/3 rounded bg-[#e2e3e7]"></div>
+        <div v-for="n in 3" :key="n" class="flex items-center gap-3.5 border-b border-gray-100 px-4 py-4">
+          <div class="h-[0.8125rem] w-1/3 rounded bg-[#e2e3e7]"></div>
         </div>
       </div>
 
       <div v-else-if="rows.length" class="overflow-x-auto">
-        <table class="w-full min-w-[620px] table-fixed border-collapse">
+        <table class="w-full min-w-[38.75rem] table-fixed border-collapse">
           <thead>
             <tr>
-              <th class="th w-[56px] px-2"><span class="sr-only">Order</span></th>
-              <th class="th w-[40%] px-[18px]">Name</th>
+              <th class="th w-14 px-2"><span class="sr-only">Order</span></th>
+              <th class="th w-[40%] px-4">Name</th>
               <th class="th w-[13%] px-3">Status</th>
               <th class="th w-[17%] px-3">Translations</th>
-              <th class="th w-[30%] px-[18px] text-right">Actions</th>
+              <th class="th w-[30%] px-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -225,24 +225,24 @@ const reorder = useReorder<Category>({
               @drop="reorder.drop(category, $event)"
             >
               <td class="td px-2"><ReorderControls :reorder="reorder" :item="category" :title="name(category)" /></td>
-              <td class="td px-[18px]">
-                <div class="flex items-center gap-2" :style="{ paddingLeft: `${depth * 18}px` }">
+              <td class="td px-4">
+                <div class="flex items-center gap-2" :style="{ paddingLeft: `${depth * 1.125}rem` }">
                   <span v-if="depth" class="text-gray-300" aria-hidden="true">└</span>
                   <span class="flex h-6 w-6 flex-none items-center justify-center rounded-md bg-[#f5f0fb] text-primary">
                     <CategoryIcon :category="category" :size="15" />
                   </span>
                   <RouterLink
                     :to="{ name: 'category-editor', params: { projectId, categoryId: category.id } }"
-                    class="truncate text-[13px] font-semibold no-underline hover:underline"
+                    class="truncate text-sm font-semibold no-underline hover:underline"
                     :class="category.status === 'ARCHIVED' ? 'text-muted-foreground' : 'text-foreground'"
                   >
                     {{ name(category) }}
                   </RouterLink>
-                  <span class="flex-none rounded-full border bg-muted px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+                  <span class="flex-none rounded-full border bg-muted px-2 py-0.5 text-2xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
                     {{ category.scope === "ROUTE" ? "Route" : "POI" }}
                   </span>
                 </div>
-                <div class="mt-[3px] break-words text-[11px] text-gray-500" :style="{ paddingLeft: `${depth * 18 + (depth ? 46 : 32)}px` }">
+                <div class="mt-0.5 break-words text-xs text-gray-500" :style="{ paddingLeft: `${(depth * 18 + (depth ? 46 : 32)) / 16}rem` }">
                   <span class="font-mono">{{ category.code }}</span>
                   <template v-if="!depth && parentName(category) && (query || statusFilter !== 'ALL')"> · in {{ parentName(category) }}</template>
                   · {{ scopeLabel(category.scope) }} · {{ itemsText(category) }} ·
@@ -262,12 +262,12 @@ const reorder = useReorder<Category>({
               <td class="td px-3">
                 <TranslationDots :languages="languages" :completeness="(code) => categoryCompleteness(category, code)" />
               </td>
-              <td class="td px-[18px]">
+              <td class="td px-4">
                 <div class="flex flex-wrap items-center justify-end gap-2.5">
                   <button
                     v-if="category.status !== 'ARCHIVED' && !category.parentCategoryId"
                     type="button"
-                    class="whitespace-nowrap text-[10px] font-bold uppercase tracking-[0.06em] text-primary"
+                    class="whitespace-nowrap text-2xs font-bold uppercase tracking-[0.06em] text-primary"
                     :disabled="!defaultLanguageInfo"
                     @click="newCategory(category.id)"
                   >
@@ -275,7 +275,7 @@ const reorder = useReorder<Category>({
                   </button>
                   <button
                     type="button"
-                    class="whitespace-nowrap rounded-full border bg-muted px-[13px] py-1.5 text-[10px] font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
+                    class="whitespace-nowrap rounded-full border bg-muted px-3 py-1.5 text-2xs font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
                     :disabled="pendingId === category.id"
                     @click="actions.onToggle(category)"
                   >
@@ -284,7 +284,7 @@ const reorder = useReorder<Category>({
                   <button
                     v-if="category.status !== 'ARCHIVED'"
                     type="button"
-                    class="whitespace-nowrap text-[10px] font-bold uppercase tracking-[0.06em] text-destructive disabled:opacity-50"
+                    class="whitespace-nowrap text-2xs font-bold uppercase tracking-[0.06em] text-destructive disabled:opacity-50"
                     :disabled="pendingId === category.id"
                     @click="actions.ask(category, 'ARCHIVED')"
                   >
@@ -298,7 +298,7 @@ const reorder = useReorder<Category>({
       </div>
 
       <div v-else class="px-6 py-12 text-center">
-        <p class="mx-auto mb-[18px] max-w-[440px] text-[13px] text-muted-foreground">
+        <p class="mx-auto mb-4 max-w-[27.5rem] text-sm text-muted-foreground">
           {{
             categories.length
               ? "No category matches the search or the status filter."
@@ -308,7 +308,7 @@ const reorder = useReorder<Category>({
         <Button v-if="!categories.length" variant="brand" :disabled="!defaultLanguageInfo" @click="newCategory()">New category</Button>
       </div>
 
-      <div class="border-t border-gray-100 px-[18px] py-3 text-[11px] text-muted-foreground">{{ countText }}</div>
+      <div class="border-t border-gray-100 px-4 py-3 text-xs text-muted-foreground">{{ countText }}</div>
     </div>
 
     <CreateCategoryDialog

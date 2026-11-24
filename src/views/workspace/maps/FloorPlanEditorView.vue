@@ -238,8 +238,8 @@ function errorAt(prefix: string): string | undefined {
   >
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
-        <span class="flex-1 text-[11px] text-muted-foreground">Coordinate system: normalized 0.00 – 1.00 · {{ imageText }}</span>
-        <button v-if="!readonly" type="button" class="rounded-full border bg-white px-3 py-1 text-[11px] font-bold text-gray-700" @click="pickingImage = true">
+        <span class="flex-1 text-xs text-muted-foreground">Coordinate system: normalized 0.00 – 1.00 · {{ imageText }}</span>
+        <button v-if="!readonly" type="button" class="rounded-full border bg-white px-3 py-1 text-xs font-bold text-gray-700" @click="pickingImage = true">
           Replace image
         </button>
       </div>
@@ -257,7 +257,7 @@ function errorAt(prefix: string): string | undefined {
             v-for="(p, index) in form.positions"
             :key="p.key"
             type="button"
-            class="absolute flex h-[26px] w-[26px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-primary text-[11px] font-extrabold text-white shadow-[0_2px_8px_rgba(0,0,0,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            class="absolute flex h-[1.625rem] w-[1.625rem] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-primary text-xs font-extrabold text-white shadow-[0_2px_8px_rgba(0,0,0,0.25)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             :class="readonly ? 'cursor-default' : 'cursor-grab touch-none'"
             :style="{ left: `${unit(p.x) * 100}%`, top: `${unit(p.y) * 100}%`, transform: `translate(-50%, -50%) rotate(${Number(p.rotation) || 0}deg)` }"
             :aria-label="`${index + 1}. ${title(p.resourceType, p.resourceId)}: arrow keys move it`"
@@ -268,31 +268,31 @@ function errorAt(prefix: string): string | undefined {
             {{ index + 1 }}
           </button>
         </div>
-        <p v-else class="px-2 py-10 text-center text-[13px] text-muted-foreground">The plan image is not available. Replace it from the media library.</p>
+        <p v-else class="px-2 py-10 text-center text-sm text-muted-foreground">The plan image is not available. Replace it from the media library.</p>
       </div>
     </section>
 
-    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-[18px]">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18.75rem),1fr))] gap-4">
       <section class="overflow-hidden rounded-lg border bg-card">
         <div class="border-b px-4 py-3">
-          <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Placed ({{ form.positions.length }})</h2>
+          <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Placed ({{ form.positions.length }})</h2>
         </div>
         <ol>
           <li v-for="(p, index) in form.positions" :key="p.key" class="border-b border-gray-100 px-4 py-2.5 last:border-b-0">
             <div class="flex items-center gap-2">
-              <span class="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-primary text-[10px] font-extrabold text-white">{{ index + 1 }}</span>
+              <span class="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-primary text-2xs font-extrabold text-white">{{ index + 1 }}</span>
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-xs font-bold">{{ title(p.resourceType, p.resourceId) }}</span>
-                <span class="block text-[10px] text-muted-foreground">{{ kindLabel(p.resourceType) }}</span>
+                <span class="block text-2xs text-muted-foreground">{{ kindLabel(p.resourceType) }}</span>
               </span>
-              <button v-if="!readonly" type="button" class="text-[10px] font-bold text-destructive" @click="form.positions.splice(index, 1)">Remove from plan</button>
+              <button v-if="!readonly" type="button" class="text-2xs font-bold text-destructive" @click="form.positions.splice(index, 1)">Remove from plan</button>
             </div>
             <div class="mt-1.5 grid grid-cols-3 gap-2 pl-7">
-              <label class="flex flex-col gap-0.5 text-[9px] font-bold uppercase text-muted-foreground">x<input v-model="p.x" :readonly="readonly" inputmode="decimal" class="field-input compact" /></label>
-              <label class="flex flex-col gap-0.5 text-[9px] font-bold uppercase text-muted-foreground">y<input v-model="p.y" :readonly="readonly" inputmode="decimal" class="field-input compact" /></label>
-              <label class="flex flex-col gap-0.5 text-[9px] font-bold uppercase text-muted-foreground">Rotation °<input v-model="p.rotation" :readonly="readonly" inputmode="numeric" class="field-input compact" /></label>
+              <label class="flex flex-col gap-0.5 text-2xs font-bold uppercase text-muted-foreground">x<input v-model="p.x" :readonly="readonly" inputmode="decimal" class="field-input compact" /></label>
+              <label class="flex flex-col gap-0.5 text-2xs font-bold uppercase text-muted-foreground">y<input v-model="p.y" :readonly="readonly" inputmode="decimal" class="field-input compact" /></label>
+              <label class="flex flex-col gap-0.5 text-2xs font-bold uppercase text-muted-foreground">Rotation °<input v-model="p.rotation" :readonly="readonly" inputmode="numeric" class="field-input compact" /></label>
             </div>
-            <p v-if="errorAt(`positions[${index}]`)" class="mt-1 pl-7 text-[11px] font-semibold text-destructive">⚠ {{ errorAt(`positions[${index}]`) }}</p>
+            <p v-if="errorAt(`positions[${index}]`)" class="mt-1 pl-7 text-xs font-semibold text-destructive">⚠ {{ errorAt(`positions[${index}]`) }}</p>
           </li>
         </ol>
         <p v-if="!form.positions.length" class="px-4 py-3 text-xs text-muted-foreground">Nothing placed yet. Place items from the Unplaced list, then drag them.</p>
@@ -300,15 +300,15 @@ function errorAt(prefix: string): string | undefined {
 
       <section class="overflow-hidden rounded-lg border bg-card">
         <div class="border-b px-4 py-3">
-          <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Unplaced ({{ unplaced.length }})</h2>
+          <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Unplaced ({{ unplaced.length }})</h2>
         </div>
-        <ul class="max-h-[420px] overflow-y-auto">
+        <ul class="max-h-[26.25rem] overflow-y-auto">
           <li v-for="u in unplaced" :key="`${u.type}:${u.id}`" class="flex items-center gap-2 border-b border-gray-100 px-4 py-2.5 last:border-b-0">
             <span class="min-w-0 flex-1">
               <span class="block truncate text-xs font-bold">{{ title(u.type, u.id) }}</span>
-              <span class="block text-[10px] text-muted-foreground">{{ kindLabel(u.type) }}</span>
+              <span class="block text-2xs text-muted-foreground">{{ kindLabel(u.type) }}</span>
             </span>
-            <button v-if="!readonly" type="button" class="text-[10px] font-bold uppercase tracking-[0.06em] text-primary" @click="place(u.type, u.id)">Place</button>
+            <button v-if="!readonly" type="button" class="text-2xs font-bold uppercase tracking-[0.06em] text-primary" @click="place(u.type, u.id)">Place</button>
           </li>
         </ul>
         <p v-if="!unplaced.length" class="px-4 py-3 text-xs text-muted-foreground">Every point of interest and place is on the plan.</p>
@@ -317,8 +317,8 @@ function errorAt(prefix: string): string | undefined {
 
     <template #aside>
       <section class="overflow-hidden rounded-lg border bg-card">
-        <div class="border-b px-3.5 py-[11px]">
-          <span class="text-[10px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Details</span>
+        <div class="border-b px-3.5 py-2.5">
+          <span class="text-2xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Details</span>
         </div>
         <div class="flex flex-col gap-1.5 px-3.5 py-3">
           <label for="fp-name" class="small-label">Name</label>
@@ -331,14 +331,14 @@ function errorAt(prefix: string): string | undefined {
             :aria-describedby="editor.fieldError('internalName') ? 'err-fp-name' : undefined"
             :class="{ invalid: editor.fieldError('internalName') }"
           />
-          <span v-if="editor.fieldError('internalName')" id="err-fp-name" class="text-[11px] font-semibold text-destructive">⚠ {{ editor.fieldError("internalName") }}</span>
+          <span v-if="editor.fieldError('internalName')" id="err-fp-name" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("internalName") }}</span>
           <label for="fp-place" class="small-label mt-2">Linked Place</label>
           <select id="fp-place" v-model="form.placeId" :disabled="readonly" class="field-input compact" :aria-invalid="editor.fieldError('placeId') ? 'true' : undefined" :aria-describedby="editor.fieldError('placeId') ? 'err-FloorPlanEditorView-2' : undefined" :class="{ invalid: editor.fieldError('placeId') }">
             <option value="">No place</option>
             <option v-for="p in indoorPlaces" :key="p.id" :value="p.id">{{ p.label }}</option>
           </select>
-          <span v-if="editor.fieldError('placeId')" id="err-FloorPlanEditorView-2" class="text-[11px] font-semibold text-destructive">⚠ {{ editor.fieldError("placeId") }}</span>
-          <span v-else class="text-[11px] text-muted-foreground">The indoor place whose page shows this plan.</span>
+          <span v-if="editor.fieldError('placeId')" id="err-FloorPlanEditorView-2" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("placeId") }}</span>
+          <span v-else class="text-xs text-muted-foreground">The indoor place whose page shows this plan.</span>
         </div>
       </section>
     </template>
@@ -358,7 +358,7 @@ function errorAt(prefix: string): string | undefined {
 
 <style scoped>
 .compact {
-  padding: 6px 8px;
-  font-size: 12px;
+  padding: 0.375rem 0.5rem;
+  font-size: 0.75rem;
 }
 </style>

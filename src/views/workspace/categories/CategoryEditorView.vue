@@ -207,12 +207,12 @@ const translationRows = computed(() => translationStatus(languages.value, 2, (co
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
-        <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Category setup</h2>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Category setup</h2>
       </div>
-      <div class="flex flex-col gap-[18px] px-5 py-[18px]">
+      <div class="flex flex-col gap-4 px-5 py-4">
         <div class="flex flex-col gap-2" role="group" aria-labelledby="cat-scope-label">
           <span id="cat-scope-label" class="small-label">Applies to</span>
-          <div class="flex flex-wrap gap-[7px]">
+          <div class="flex flex-wrap gap-1.5">
             <button
               v-for="s in CATEGORY_SCOPES"
               :key="s"
@@ -220,7 +220,7 @@ const translationRows = computed(() => translationStatus(languages.value, 2, (co
               :disabled="readonly || (scopeLocked && s !== editor.resource?.scope)"
               :aria-pressed="form.scope === s"
               aria-describedby="cat-scope-help"
-              class="rounded-full border-[1.5px] px-3.5 py-[7px] text-[11px] font-bold disabled:cursor-default"
+              class="rounded-full border-[1.5px] px-3.5 py-1.5 text-xs font-bold disabled:cursor-default"
               :class="[chip(form.scope === s), { 'opacity-50': scopeLocked && s !== editor.resource?.scope }]"
               @click="chooseScope(s)"
             >
@@ -233,14 +233,14 @@ const translationRows = computed(() => translationStatus(languages.value, 2, (co
 
         <div class="flex flex-col gap-2" role="group" aria-labelledby="cat-level-label">
           <span id="cat-level-label" class="small-label">Level</span>
-          <div class="flex flex-wrap gap-[7px]">
+          <div class="flex flex-wrap gap-1.5">
             <button
               v-for="level in ([[false, 'Top-level'], [true, 'Subcategory']] as const)"
               :key="String(level[0])"
               type="button"
               :disabled="readonly"
               :aria-pressed="!!form.parentCategoryId === level[0]"
-              class="rounded-full border-[1.5px] px-3.5 py-[7px] text-[11px] font-bold disabled:cursor-default"
+              class="rounded-full border-[1.5px] px-3.5 py-1.5 text-xs font-bold disabled:cursor-default"
               :class="chip(!!form.parentCategoryId === level[0])"
               @click="chooseLevel(level[0])"
             >
@@ -253,7 +253,7 @@ const translationRows = computed(() => translationStatus(languages.value, 2, (co
             id="f-parent-category"
             v-model="form.parentCategoryId"
             :disabled="readonly"
-            class="field-input max-w-[360px]"
+            class="field-input max-w-[22.5rem]"
             :aria-invalid="editor.fieldError('parentCategoryId') ? 'true' : undefined"
             :aria-describedby="editor.fieldError('parentCategoryId') ? 'err-CategoryEditorView-1' : undefined"
             :class="{ invalid: editor.fieldError('parentCategoryId') }"
@@ -262,7 +262,7 @@ const translationRows = computed(() => translationStatus(languages.value, 2, (co
             <option v-if="!parents.some((o) => o.id === form.parentCategoryId)" :value="form.parentCategoryId">Unavailable category</option>
           </select>
           <span v-if="editor.fieldError('parentCategoryId')" id="err-CategoryEditorView-1" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("parentCategoryId") }}</span>
-          <span v-else class="text-[11px] text-muted-foreground">{{ levelNote }}</span>
+          <span v-else class="text-xs text-muted-foreground">{{ levelNote }}</span>
         </div>
 
         <div class="flex flex-col gap-2" role="group" aria-labelledby="cat-icon-label">
@@ -275,7 +275,7 @@ const translationRows = computed(() => translationStatus(languages.value, 2, (co
               :disabled="readonly"
               :aria-pressed="form.icon === key"
               :title="key ? CATEGORY_ICONS[key][0] : 'None'"
-              class="flex w-[72px] flex-col items-center gap-1 rounded-lg border-[1.5px] px-1.5 py-2 text-[10px] font-semibold disabled:cursor-default"
+              class="flex w-[4.5rem] flex-col items-center gap-1 rounded-lg border-[1.5px] px-1.5 py-2 text-2xs font-semibold disabled:cursor-default"
               :class="form.icon === key ? 'border-primary bg-[#f5f0fb] text-primary' : 'border-gray-200 bg-white text-gray-700 hover:border-primary'"
               @click="form.icon = key"
             >
@@ -284,18 +284,18 @@ const translationRows = computed(() => translationStatus(languages.value, 2, (co
             </button>
           </div>
           <span v-if="editor.fieldError('icon')" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("icon") }}</span>
-          <span v-else class="text-[11px] text-muted-foreground">Marks the category on maps, filters, and lists in the visitor app.</span>
+          <span v-else class="text-xs text-muted-foreground">Marks the category on maps, filters, and lists in the visitor app.</span>
         </div>
       </div>
     </section>
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
-        <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
       </div>
-      <div class="flex flex-col gap-1.5 px-5 py-[18px]">
+      <div class="flex flex-col gap-1.5 px-5 py-4">
         <label for="f-code" class="small-label">Code</label>
-        <input id="f-code" v-model="form.code" :readonly="readonly" spellcheck="false" class="field-input font-mono text-[13px]" :aria-invalid="editor.fieldError('code') ? 'true' : undefined" :aria-describedby="editor.fieldError('code') ? 'err-CategoryEditorView-2' : undefined" :class="{ invalid: editor.fieldError('code') }" />
+        <input id="f-code" v-model="form.code" :readonly="readonly" spellcheck="false" class="field-input font-mono text-sm" :aria-invalid="editor.fieldError('code') ? 'true' : undefined" :aria-describedby="editor.fieldError('code') ? 'err-CategoryEditorView-2' : undefined" :class="{ invalid: editor.fieldError('code') }" />
         <span v-if="editor.fieldError('code')" id="err-CategoryEditorView-2" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("code") }}</span>
         <span v-else class="text-xs text-muted-foreground">Identifies the category in filters and links. Unique in the Project.</span>
       </div>
@@ -303,10 +303,10 @@ const translationRows = computed(() => translationStatus(languages.value, 2, (co
 
     <template #aside>
       <section v-if="editor.resource" class="overflow-hidden rounded-lg border bg-card">
-        <div class="border-b px-3.5 py-[11px]">
-          <span class="text-[10px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Content</span>
+        <div class="border-b px-3.5 py-2.5">
+          <span class="text-2xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Content</span>
         </div>
-        <p class="px-3.5 py-3.5 text-[13px] text-gray-700">
+        <p class="px-3.5 py-3.5 text-sm text-gray-700">
           {{ used }} {{ editor.resource.scope === "ROUTE" ? (used === 1 ? "route" : "routes") : used === 1 ? "point of interest" : "points of interest" }}
           in this category. Choose the category in each {{ editor.resource.scope === "ROUTE" ? "route" : "point of interest" }}'s editor.
         </p>

@@ -24,6 +24,8 @@ const routes = [
   ["GET", /^\/api\/v1\/organisations\/([^/]+)\/projects$/, listProjects],
   ["POST", /^\/api\/v1\/organisations\/([^/]+)\/projects$/, createProject],
   ["GET", /^\/api\/v1\/projects\/([^/]+)$/, getProject],
+  ["PUT", /^\/api\/v1\/projects\/([^/]+)$/, updateProject],
+  ["DELETE", /^\/api\/v1\/projects\/([^/]+)$/, deleteProject],
 ];
 
 function meAuthorization() {
@@ -86,6 +88,28 @@ function getProject(projectId) {
   return json(200, toProject(project));
 }
 
+function updateProject(projectId, body) {
+  const project = projects.get(projectId);
+  if (!project || project.deletedAt) return problem(404, "Project not found");
+  const org = organisations.get(project.orgId);
+  if (!org?.managed) return problem(project.member ? 403 : 404, project.member ? "Only managers of the organisation can rename Projects" : "Project not found");
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  if (!name) return problem(422, "A name is required");
+  project.name = name;
+  project.updatedAt = new Date().toISOString();
+  return json(200, toProject(project));
+}
+
+function deleteProject(projectId) {
+  const project = projects.get(projectId);
+  if (!project || project.deletedAt) return problem(404, "Project not found");
+  const org = organisations.get(project.orgId);
+  if (!org?.managed) return problem(project.member ? 403 : 404, project.member ? "Only managers of the organisation can delete Projects" : "Project not found");
+  project.deletedAt = new Date().toISOString();
+  authorizationRevision++;
+  return { status: 204, headers: {}, body: "" };
+}
+
 function canSeeOrganisation(org) {
   return org.managed || [...projects.values()].some((p) => p.orgId === org.id && p.member && !p.deletedAt);
 }
@@ -132,7 +156,7 @@ createServer(async (req, res) => {
       const [, pattern, handler] = route;
       const params = url.pathname.match(pattern).slice(1).map(decodeURIComponent);
       let body = null;
-      if (req.method === "POST") {
+      if (req.method === "POST" || req.method === "PUT") {
         try {
           body = JSON.parse((await readBody(req)) || "null");
         } catch {

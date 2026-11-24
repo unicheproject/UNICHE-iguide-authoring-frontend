@@ -415,18 +415,18 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
     <PageHead :title="section.title" :subtitle="section.subtitle" />
 
     <div v-if="loading && !data" class="animate-skeleton" role="status" aria-busy="true" aria-label="Loading the menus">
-      <div class="h-[260px] rounded-lg border bg-card"></div>
+      <div class="h-[16.25rem] rounded-lg border bg-card"></div>
     </div>
 
-    <div v-else-if="loadError" role="alert" class="max-w-[640px] rounded-lg border border-l-[3px] border-l-destructive bg-card px-[18px] py-4">
-      <strong class="block text-[13px] font-bold text-destructive">
+    <div v-else-if="loadError" role="alert" class="max-w-[40rem] rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-4">
+      <strong class="block text-sm font-bold text-destructive">
         {{ loadError.platformUnavailable ? "The UNICHE platform is not reachable" : "The menus could not be loaded" }}
       </strong>
-      <p class="mt-1 text-[13px] text-gray-700">{{ loadError.message }}</p>
+      <p class="mt-1 text-sm text-gray-700">{{ loadError.message }}</p>
       <Button variant="outline" size="sm" class="mt-3" @click="load">Try again</Button>
     </div>
 
-    <div v-else-if="data" class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div v-else-if="data" class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_23.75rem]">
       <section class="min-w-0 overflow-hidden rounded-lg border bg-card" aria-labelledby="menus-heading">
         <h2 id="menus-heading" class="sr-only">Menus</h2>
         <div class="flex flex-wrap items-end gap-x-4 gap-y-2 border-b px-4 pt-3">
@@ -439,16 +439,16 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
               role="tab"
               :aria-selected="context === c"
               :aria-controls="`panel-${c}`"
-              class="border-b-2 px-3 pb-2.5 pt-1 text-[12px] font-extrabold uppercase tracking-[0.08em]"
+              class="border-b-2 px-3 pb-2.5 pt-1 text-xs font-extrabold uppercase tracking-[0.08em]"
               :class="context === c ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'"
               @click="context = c; editing = null"
             >
               {{ c === "PRIMARY" ? "Main menu" : "Footer links" }} <span class="font-semibold">({{ count(c) }})</span>
             </button>
           </div>
-          <label class="mb-2 ml-auto flex items-center gap-2 text-[12px] font-semibold text-gray-700">
+          <label class="mb-2 ml-auto flex items-center gap-2 text-xs font-semibold text-gray-700">
             Labels in
-            <select v-model="language" class="field-input w-auto py-1 text-[12px]">
+            <select v-model="language" class="field-input w-auto py-1 text-xs">
               <option v-for="l in languages" :key="l.languageCode" :value="l.languageCode">
                 {{ l.displayName }}{{ l.isDefault ? " (default)" : "" }}
               </option>
@@ -457,7 +457,7 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
         </div>
 
         <div :id="`panel-${context}`" role="tabpanel" :aria-labelledby="`tab-${context}`" class="px-4 py-4">
-          <p class="mb-3 text-[12px] text-muted-foreground">
+          <p class="mb-3 text-xs text-muted-foreground">
             {{
               context === "PRIMARY"
                 ? "Shared by every surface; the Template places it as a header menu, a bottom bar, a burger, or kiosk tiles. Headings group the items under them."
@@ -466,7 +466,7 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
             Changes reach visitors on their next refresh.
           </p>
 
-          <p v-if="!rows.length" class="mb-3 rounded-lg border border-dashed px-4 py-5 text-center text-[13px] text-muted-foreground">
+          <p v-if="!rows.length" class="mb-3 rounded-lg border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">
             {{ context === "PRIMARY" ? "The main menu is empty: the visitor app shows its default menu." : "No footer links yet." }}
           </p>
 
@@ -477,7 +477,7 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
               :key="row.item.id"
               tabindex="-1"
               class="rounded-lg border bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-              :style="{ marginLeft: `${row.item.depth * 28}px` }"
+              :style="{ marginLeft: `${row.item.depth * 1.75}rem` }"
               :class="{ 'opacity-60': dragging === row.item.id }"
               draggable="true"
               @dragstart="dragStart(row, $event)"
@@ -487,15 +487,15 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
             >
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5">
                 <span class="cursor-grab select-none text-muted-foreground" aria-hidden="true">⠿</span>
-                <div class="min-w-0 flex-1 basis-[240px]">
+                <div class="min-w-0 flex-1 basis-60">
                   <span class="sr-only">{{ row.item.depth ? `Level ${row.item.depth + 1}, ` : "" }}</span>
-                  <strong class="block text-[13px]" :class="{ 'text-[#855400]': !row.shown }">{{ row.shown || "No label" }}</strong>
-                  <span class="block text-[11px] text-muted-foreground">
+                  <strong class="block text-sm" :class="{ 'text-[#855400]': !row.shown }">{{ row.shown || "No label" }}</strong>
+                  <span class="block text-xs text-muted-foreground">
                     {{ row.kind }}<template v-if="row.targetTitle"> · {{ row.targetTitle }}</template>
                     <template v-if="!row.own && row.targetTitle"> · uses the title in {{ languageName(language) }}</template>
                     <template v-if="row.childCount"> · {{ row.childCount }} under it</template>
                   </span>
-                  <span v-if="row.warning" class="mt-0.5 block text-[11px] font-semibold text-[#855400]">⚠ {{ row.warning }}</span>
+                  <span v-if="row.warning" class="mt-0.5 block text-xs font-semibold text-[#855400]">⚠ {{ row.warning }}</span>
                 </div>
                 <StatusChip v-if="row.targetStatus && row.targetStatus !== 'ACTIVE'" :status="row.targetStatus" />
                 <div class="flex flex-wrap items-center gap-1">
@@ -521,7 +521,7 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
                   <label class="sr-only" :for="`nav-position-${row.item.id}`">Position of {{ rowName(row) }}</label>
                   <select
                     :id="`nav-position-${row.item.id}`"
-                    class="field-input w-auto px-1.5 py-0.5 text-[11px]"
+                    class="field-input w-auto px-1.5 py-0.5 text-xs"
                     :value="row.position"
                     :disabled="saving || connection.offline || row.siblings.length < 2"
                     @change="moveTo(row, Number(($event.target as HTMLSelectElement).value))"
@@ -597,7 +597,7 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
                       class="field-input"
                       :aria-describedby="`nav-label-note-${row.item.id}-${l.languageCode}`"
                     />
-                    <span :id="`nav-label-note-${row.item.id}-${l.languageCode}`" class="text-[11px] text-muted-foreground">
+                    <span :id="`nav-label-note-${row.item.id}-${l.languageCode}`" class="text-xs text-muted-foreground">
                       <template v-if="row.item.itemType === 'GROUP' && l.isDefault">Required: a heading has no title to fall back on.</template>
                       <template v-else-if="row.item.itemType === 'GROUP'">Empty shows the {{ languageName(defaultLanguage) }} label.</template>
                       <template v-else>
@@ -629,7 +629,7 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
               + Heading
             </Button>
           </div>
-          <p class="mt-3 text-[11px] text-muted-foreground">
+          <p class="mt-3 text-xs text-muted-foreground">
             Items open Places, Points of Interest, Routes, Guides, and Events; Pages can be added once they exist in iGuide.
           </p>
         </div>
@@ -638,13 +638,13 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
 
       <aside class="min-w-0 xl:sticky xl:top-4" aria-labelledby="nav-preview-heading">
         <div class="mb-2 flex items-center gap-2">
-          <h2 id="nav-preview-heading" class="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Preview</h2>
+          <h2 id="nav-preview-heading" class="text-xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Preview</h2>
           <div role="group" aria-label="Surface" class="ml-auto flex gap-1">
             <button
               v-for="s in (['MOBILE', 'WEB'] as const)"
               :key="s"
               type="button"
-              class="rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+              class="rounded-full border px-2.5 py-1 text-xs font-semibold"
               :class="surface === s ? 'border-primary bg-primary text-white' : 'bg-card text-gray-700'"
               :aria-pressed="surface === s"
               @click="surface = s"
@@ -653,7 +653,7 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
             </button>
           </div>
         </div>
-        <div :class="surface === 'MOBILE' ? 'mx-auto max-w-[300px]' : ''">
+        <div :class="surface === 'MOBILE' ? 'mx-auto max-w-[18.75rem]' : ''">
           <DeviceFrame
             :surface="surface"
             :dir="activeLanguage?.direction === 'RTL' ? 'rtl' : 'ltr'"
@@ -672,7 +672,7 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
             />
           </DeviceFrame>
         </div>
-        <p class="mt-2 text-[11px] text-muted-foreground">
+        <p class="mt-2 text-xs text-muted-foreground">
           The menu in {{ languageName(language) }}, drafts included, {{ surface === "MOBILE" ? `as a ${theme.shell.mobileMenu === "BURGER" ? "burger menu" : "bottom bar"} (App settings)` : "in the header" }}.
           <RouterLink :to="sectionLocation(projectId, 'preview')" class="font-semibold text-primary">Open the full preview</RouterLink>
         </p>
@@ -704,7 +704,7 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
         @keydown.enter.prevent="addHeading"
       />
       <span v-if="heading.error" id="nav-heading-error" class="mt-1 block text-xs font-semibold text-destructive">⚠ {{ heading.error }}</span>
-      <span v-else id="nav-heading-help" class="mt-1 block text-[11px] text-muted-foreground">
+      <span v-else id="nav-heading-help" class="mt-1 block text-xs text-muted-foreground">
         A heading opens nothing; the items under it form a submenu. Other languages are added under Labels.
       </span>
       <template #actions>
@@ -719,8 +719,8 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
 .row-btn {
   border: 1px solid #e5e7eb;
   border-radius: 6px;
-  padding: 1px 7px;
-  font-size: 12px;
+  padding: 1px 0.375rem;
+  font-size: 0.75rem;
   color: #374151;
   background: #fff;
 }
@@ -728,8 +728,8 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
   opacity: 0.4;
 }
 .row-link {
-  padding: 2px 4px;
-  font-size: 11px;
+  padding: 0.125rem 0.25rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: hsl(var(--primary));
 }

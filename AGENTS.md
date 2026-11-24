@@ -132,6 +132,12 @@ applies where `12` is silent:
 
 - typography: Montserrat for all UI text; monospace for slugs, codes, readiness `path` and `code`, and
   request ids; page titles bold around 24px; section labels small, uppercase, letter-spaced, grey;
+- sizing (DECISIONS.md D-079): every size is in rem through Tailwind's own scale, so the whole CMS follows the root
+  font size, which steps by screen width in `src/style.css` (100 % below 1024 px, 87.5 % to 1535, 93.75 % to 1919,
+  100 % above). Text uses `text-2xs` (added), `text-xs`, `text-sm`, `text-base`, `text-lg`, `text-xl`, `text-2xl`;
+  spacing uses the 4 px grid (`p-4`, `gap-3`); widths off the grid use rem (`max-w-[47.5rem]`). New code adds no
+  `text-[Npx]` or other px sizes; px stays only for borders, outlines, rings, shadows, map markers, and the device
+  simulations of the preview;
 - colour: canvas `#f3f4f6`, cards white with a `#e5e7eb` border, text `#030712`, muted `#6b7280`, UNICHE
   purple `#4c1d8b` for links, active navigation, and secondary buttons; destructive and blocking in
   crimson (`#c0185e`); pending changes in amber; status chips as pills with a dot (`ACTIVE` green, `DRAFT`

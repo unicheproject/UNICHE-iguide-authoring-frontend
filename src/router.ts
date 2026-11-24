@@ -179,6 +179,13 @@ export const router = createRouter({
           meta: { section: "surfaces" },
         },
         {
+          // Project → Settings: name, short summary, deletion (DECISIONS.md D-072).
+          path: "settings",
+          name: "project-settings",
+          component: () => import("@/views/workspace/ProjectSettingsView.vue"),
+          meta: { section: "settings" },
+        },
+        {
           // Visitor app → Translations (`12` §3 Translation workspace, DECISIONS.md D-021).
           path: "translations",
           name: "project-translations",

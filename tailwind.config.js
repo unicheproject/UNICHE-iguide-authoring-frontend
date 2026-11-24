@@ -16,6 +16,10 @@ export default {
       fontFamily: {
         sans: ["Montserrat", "sans-serif"],
       },
+      // One step below Tailwind's text-xs, for micro labels and chips (D-079); every size follows the root font size.
+      fontSize: {
+        "2xs": ["0.625rem", { lineHeight: "1rem" }],
+      },
       colors: {
         highlight: "hsl(var(--highlight))",
         border: "hsl(var(--border))",

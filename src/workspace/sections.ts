@@ -70,6 +70,7 @@ export const workspaceNav: WorkspaceNavEntry[] = [
   item(section("launch", "Launch", "Readiness, the Application status, preview links, and Deployment Packages")),
   { group: "Project" },
   item(section("audit-log", "Audit log", "Append-only authoring events; visitor analytics are never stored locally")),
+  item(section("settings", "Settings", "The Project's name, its short summary, and deletion")),
 ];
 
 /** Sections shown as tabs of a menu item, with the tab labels, in order. */
@@ -126,6 +127,7 @@ const DEDICATED_ROUTES: Record<string, string> = {
   overview: "overview",
   preview: "preview",
   navigation: "navigation",
+  settings: "project-settings",
 };
 
 export function sectionLocation(projectId: string, slug: string) {

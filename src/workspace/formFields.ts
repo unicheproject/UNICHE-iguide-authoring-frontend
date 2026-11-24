@@ -35,7 +35,9 @@ export function ensureTextRows<K extends string>(keys: readonly K[], languageCod
   }
 }
 
-export const optionalNumber = (value: string): number | null => (value.trim() ? Number(value) : null);
+/** A typed number, accepting the decimal comma of Greek and most European keyboards ("38,6069"). */
+export const parseDecimal = (value: string): number => Number(value.trim().replace(",", "."));
+export const optionalNumber = (value: string): number | null => (value.trim() ? parseDecimal(value) : null);
 export const optionalText = (value: string): string | null => value.trim() || null;
 export const numberText = (value: number | null | undefined): string => value?.toString() ?? "";
 
@@ -48,8 +50,8 @@ export function checkCoordinates(latitude: string, longitude: string, found: Rec
   const lat = latitude.trim();
   const lng = longitude.trim();
   if (!!lat !== !!lng) found.latitude = "Set latitude and longitude together, or leave both empty.";
-  if (lat && (Number.isNaN(Number(lat)) || Math.abs(Number(lat)) > 90)) found.latitude = "A number between -90 and 90.";
-  if (lng && (Number.isNaN(Number(lng)) || Math.abs(Number(lng)) > 180)) found.longitude = "A number between -180 and 180.";
+  if (lat && (Number.isNaN(parseDecimal(lat)) || Math.abs(parseDecimal(lat)) > 90)) found.latitude = "A number between -90 and 90.";
+  if (lng && (Number.isNaN(parseDecimal(lng)) || Math.abs(parseDecimal(lng)) > 180)) found.longitude = "A number between -180 and 180.";
 }
 
 /** "Title (English)" for `translations.en.title`, using the labels of the editor's text fields. */

@@ -161,19 +161,19 @@ watch(pageCount, (count) => {
 
     <div
       v-if="dragging"
-      class="pointer-events-none absolute inset-3 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-primary/[0.06] text-[15px] font-bold text-primary"
+      class="pointer-events-none absolute inset-3 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-primary/[0.06] text-base font-bold text-primary"
     >
       Drop to upload
     </div>
 
     <div class="mb-4 flex flex-wrap items-center gap-2.5">
-      <label for="media-search" class="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Search</label>
+      <label for="media-search" class="text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">Search</label>
       <input
         id="media-search"
         v-model="query"
         type="search"
         placeholder="Search by name, filename or title"
-        class="min-w-[min(100%,200px)] flex-1 rounded-lg border-[1.5px] px-3 py-[9px] text-[13px] focus:border-primary focus:outline-none"
+        class="min-w-[min(100%,12.5rem)] flex-1 rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none"
       />
       <ListFilterMenu :active="activeFilters">
         <FilterChoiceGroup v-model="typeFilter" legend="Type" :options="typeOptions" />
@@ -185,7 +185,7 @@ watch(pageCount, (count) => {
           :key="v"
           type="button"
           :aria-pressed="view === v"
-          class="px-3 py-[7px] text-[11px] font-bold"
+          class="px-3 py-1.5 text-xs font-bold"
           :class="view === v ? 'bg-primary text-white' : 'bg-card text-gray-700'"
           @click="view = v"
         >
@@ -194,38 +194,38 @@ watch(pageCount, (count) => {
       </div>
     </div>
 
-    <div v-if="loadError" role="alert" class="max-w-[640px] rounded-lg border border-l-[3px] border-l-destructive bg-card px-[18px] py-4">
-      <strong class="block text-[13px] font-bold text-destructive">
+    <div v-if="loadError" role="alert" class="max-w-[40rem] rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-4">
+      <strong class="block text-sm font-bold text-destructive">
         {{ loadError.platformUnavailable ? "The UNICHE platform is not reachable" : "The media could not be loaded" }}
       </strong>
-      <p class="mt-1 text-[13px] text-gray-700">{{ loadError.message }}</p>
+      <p class="mt-1 text-sm text-gray-700">{{ loadError.message }}</p>
       <Button variant="outline" size="sm" class="mt-3" @click="load">Try again</Button>
     </div>
 
-    <div v-else-if="loading" class="grid animate-skeleton grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4" role="status" aria-busy="true" aria-label="Loading media">
-      <div v-for="n in 8" :key="n" class="h-[200px] rounded-lg border bg-card"></div>
+    <div v-else-if="loading" class="grid animate-skeleton grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-4" role="status" aria-busy="true" aria-label="Loading media">
+      <div v-for="n in 8" :key="n" class="h-[12.5rem] rounded-lg border bg-card"></div>
     </div>
 
     <template v-else-if="visible.length">
       <!-- Grid -->
-      <ul v-if="view === 'grid'" class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,200px),1fr))] gap-4">
+      <ul v-if="view === 'grid'" class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12.5rem),1fr))] gap-4">
         <li v-for="asset in pageItems" :key="asset.id">
           <RouterLink
             :to="{ name: 'asset-editor', params: { projectId, assetId: asset.id } }"
             class="block overflow-hidden rounded-lg border bg-card text-foreground no-underline shadow-[0_1px_3px_rgba(0,0,0,0.06)] hover:border-primary hover:text-foreground hover:no-underline"
           >
-            <AssetThumb :asset="asset" height="120px" class="rounded-none border-0 border-b" />
+            <AssetThumb :asset="asset" height="7.5rem" class="rounded-none border-0 border-b" />
             <span class="block px-3.5 py-3">
-              <span class="block break-words text-[13px] font-bold">{{ asset.internalName }}</span>
-              <span class="mt-0.5 block text-[11px] text-muted-foreground">{{ assetMeta(asset) }}</span>
+              <span class="block break-words text-sm font-bold">{{ asset.internalName }}</span>
+              <span class="mt-0.5 block text-xs text-muted-foreground">{{ assetMeta(asset) }}</span>
               <span class="mt-2 flex flex-wrap gap-1.5">
                 <StatusChip :status="asset.status" />
-                <span class="rounded-full border bg-muted px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.07em] text-muted-foreground">
+                <span class="rounded-full border bg-muted px-2 py-0.5 text-2xs font-extrabold uppercase tracking-[0.07em] text-muted-foreground">
                   {{ asset.usageCount ? `used in ${asset.usageCount}` : "unused" }}
                 </span>
                 <span
                   v-if="missingAlternativeText(asset, defaultLanguage)"
-                  class="rounded-full bg-[rgba(192,24,94,0.1)] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.07em] text-destructive"
+                  class="rounded-full bg-[rgba(192,24,94,0.1)] px-2 py-0.5 text-2xs font-extrabold uppercase tracking-[0.07em] text-destructive"
                 >
                   no alt text ({{ defaultLanguage }})
                 </span>
@@ -237,27 +237,27 @@ watch(pageCount, (count) => {
 
       <!-- List -->
       <div v-else class="overflow-x-auto rounded-lg border bg-card shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-        <table class="w-full min-w-[720px] border-collapse">
+        <table class="w-full min-w-[45rem] border-collapse">
           <thead>
             <tr>
-              <th class="th w-[64px] px-[18px]"><span class="sr-only">Preview</span></th>
+              <th class="th w-16 px-4"><span class="sr-only">Preview</span></th>
               <th class="th px-3">Name</th>
               <th class="th px-3">Type</th>
               <th class="th px-3">Details</th>
               <th class="th px-3">Status</th>
               <th class="th px-3">Used in</th>
-              <th class="th px-[18px]">Uploaded</th>
+              <th class="th px-4">Uploaded</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="asset in pageItems" :key="asset.id" class="hover:bg-muted">
-              <td class="td px-[18px]"><AssetThumb :asset="asset" height="36px" class="w-12" /></td>
+              <td class="td px-4"><AssetThumb :asset="asset" height="36px" class="w-12" /></td>
               <td class="td px-3">
-                <RouterLink :to="{ name: 'asset-editor', params: { projectId, assetId: asset.id } }" class="text-[13px] font-semibold text-foreground no-underline hover:underline">
+                <RouterLink :to="{ name: 'asset-editor', params: { projectId, assetId: asset.id } }" class="text-sm font-semibold text-foreground no-underline hover:underline">
                   {{ asset.internalName }}
                 </RouterLink>
-                <div class="truncate text-[11px] text-gray-500">{{ asset.originalFilename }}</div>
-                <div v-if="missingAlternativeText(asset, defaultLanguage)" class="text-[11px] font-semibold text-destructive">⚠ No alt text ({{ defaultLanguage }})</div>
+                <div class="truncate text-xs text-gray-500">{{ asset.originalFilename }}</div>
+                <div v-if="missingAlternativeText(asset, defaultLanguage)" class="text-xs font-semibold text-destructive">⚠ No alt text ({{ defaultLanguage }})</div>
               </td>
               <td class="td px-3 text-xs">{{ assetTypeLabel(asset.type) }}</td>
               <td class="td px-3 text-xs text-muted-foreground">{{ assetMeta(asset) }}</td>
@@ -265,13 +265,13 @@ watch(pageCount, (count) => {
                 <StatusChip :status="asset.status" />
               </td>
               <td class="td px-3 text-xs">{{ asset.usageCount || "—" }}</td>
-              <td class="td px-[18px] text-xs text-muted-foreground">{{ formatDate(asset.createdAt) }}</td>
+              <td class="td px-4 text-xs text-muted-foreground">{{ formatDate(asset.createdAt) }}</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <nav class="mt-4 flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground" aria-label="Pages">
+      <nav class="mt-4 flex flex-wrap items-center gap-3 text-xs text-muted-foreground" aria-label="Pages">
         <span>{{ rangeText }}</span>
         <template v-if="pageCount > 1">
           <button type="button" class="font-bold text-primary disabled:text-gray-300" :disabled="page === 0" @click="page--">‹ Previous</button>
@@ -282,7 +282,7 @@ watch(pageCount, (count) => {
     </template>
 
     <div v-else class="rounded-lg border bg-card px-6 py-12 text-center">
-      <p class="mx-auto mb-[18px] max-w-[440px] text-[13px] text-muted-foreground">
+      <p class="mx-auto mb-4 max-w-[27.5rem] text-sm text-muted-foreground">
         {{
           assets.length
             ? "No file matches the search or the filters."

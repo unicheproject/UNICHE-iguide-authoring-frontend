@@ -123,41 +123,41 @@ function requirement(slot: MediaSlot): string {
 </script>
 
 <template>
-  <section class="rounded-lg border bg-card px-[22px] py-5">
-    <h2 class="mb-4 text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Media</h2>
-    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,200px),1fr))] gap-3.5">
+  <section class="rounded-lg border bg-card px-5 py-5">
+    <h2 class="mb-4 text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Media</h2>
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-3.5">
       <div v-for="slot in slots" :key="slot.usage" class="overflow-hidden rounded-lg border">
-        <div class="border-b bg-muted px-3 py-[9px] text-[10px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
+        <div class="border-b bg-muted px-3 py-2 text-2xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
           {{ slot.label }}
         </div>
-        <p v-if="slot.hint" class="border-b border-gray-100 px-3 py-2 text-[11px] text-muted-foreground">{{ slot.hint }}</p>
-        <p v-if="missingRequired(slot)" class="border-b border-gray-100 px-3 py-2 text-[11px] font-semibold text-[#855400]">⚠ {{ missingRequired(slot) }}</p>
+        <p v-if="slot.hint" class="border-b border-gray-100 px-3 py-2 text-xs text-muted-foreground">{{ slot.hint }}</p>
+        <p v-if="missingRequired(slot)" class="border-b border-gray-100 px-3 py-2 text-xs font-semibold text-[#855400]">⚠ {{ missingRequired(slot) }}</p>
 
         <!-- One asset per language -->
         <ul v-if="slot.perLanguage" class="flex flex-col">
           <li v-for="l in languageRows" :key="l.languageCode ?? 'all'" class="border-b border-gray-100 px-3 py-2.5 last:border-b-0">
             <template v-for="{ binding, index } in bindingsOf(slot, l.languageCode)" :key="index">
               <div class="flex items-center gap-2 text-xs">
-                <span class="w-16 flex-none text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{{ l.displayName }}</span>
+                <span class="w-16 flex-none text-2xs font-bold uppercase tracking-[0.06em] text-muted-foreground">{{ l.displayName }}</span>
                 <span class="min-w-0 flex-1 truncate font-bold">{{ assetById.get(binding.assetId)?.internalName ?? "Unavailable asset" }}</span>
-                <button v-if="!readonly" type="button" class="text-[11px] font-bold text-destructive" :aria-label="`Clear ${slot.label} in ${l.displayName}`" @click="clear(index)">Clear</button>
+                <button v-if="!readonly" type="button" class="text-xs font-bold text-destructive" :aria-label="`Clear ${slot.label} in ${l.displayName}`" @click="clear(index)">Clear</button>
               </div>
-              <p v-if="errorAt(index)" class="mt-1 text-[11px] font-semibold text-destructive">⚠ {{ errorAt(index) }}</p>
+              <p v-if="errorAt(index)" class="mt-1 text-xs font-semibold text-destructive">⚠ {{ errorAt(index) }}</p>
             </template>
             <div v-if="!bindingsOf(slot, l.languageCode).length" class="flex items-center gap-2 text-xs">
-              <span class="w-16 flex-none text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{{ l.displayName }}</span>
+              <span class="w-16 flex-none text-2xs font-bold uppercase tracking-[0.06em] text-muted-foreground">{{ l.displayName }}</span>
               <span class="flex-1 text-muted-foreground">—</span>
-              <button v-if="!readonly" type="button" class="text-[11px] font-bold text-primary" @click="choose(slot, l.languageCode)">Choose</button>
+              <button v-if="!readonly" type="button" class="text-xs font-bold text-primary" @click="choose(slot, l.languageCode)">Choose</button>
             </div>
           </li>
-          <li class="px-3 py-2 text-[11px] text-muted-foreground">"All languages" plays when a language has none of its own.</li>
+          <li class="px-3 py-2 text-xs text-muted-foreground">"All languages" plays when a language has none of its own.</li>
         </ul>
 
         <!-- Ordered list -->
         <div v-else-if="slot.multiple" class="px-3 py-3">
           <ul v-if="bindingsOf(slot).length" class="mb-2.5 flex flex-col gap-2">
             <li v-for="({ binding, index }, position) in bindingsOf(slot)" :key="index" class="flex items-center gap-2">
-              <AssetThumb v-if="assetById.get(binding.assetId)" :asset="assetById.get(binding.assetId)!" height="36px" class="w-12 flex-none" />
+              <AssetThumb v-if="assetById.get(binding.assetId)" :asset="assetById.get(binding.assetId)!" height="2.25rem" class="w-12 flex-none" />
               <span class="min-w-0 flex-1 truncate text-xs font-bold">{{ assetById.get(binding.assetId)?.internalName ?? "Unavailable asset" }}</span>
               <template v-if="!readonly">
                 <button type="button" class="px-0.5 text-xs text-muted-foreground disabled:opacity-30" :disabled="position === 0" :aria-label="`Move ${slot.label} ${position + 1} up`" @click="move(slot, position, -1)">↑</button>
@@ -167,11 +167,11 @@ function requirement(slot: MediaSlot): string {
               <span v-if="errorAt(index)" class="sr-only">{{ errorAt(index) }}</span>
             </li>
           </ul>
-          <p v-for="{ index } in bindingsOf(slot).filter((e) => errorAt(e.index))" :key="`e${index}`" class="mb-1.5 text-[11px] font-semibold text-destructive">
+          <p v-for="{ index } in bindingsOf(slot).filter((e) => errorAt(e.index))" :key="`e${index}`" class="mb-1.5 text-xs font-semibold text-destructive">
             ⚠ {{ errorAt(index) }}
           </p>
-          <span v-if="!bindingsOf(slot).length" class="mb-2 block text-[11px] text-muted-foreground">{{ requirement(slot) }}</span>
-          <button v-if="!readonly" type="button" class="w-full rounded-full border bg-muted px-3.5 py-[7px] text-[10px] font-bold uppercase tracking-[0.06em] text-gray-700" @click="choose(slot)">
+          <span v-if="!bindingsOf(slot).length" class="mb-2 block text-xs text-muted-foreground">{{ requirement(slot) }}</span>
+          <button v-if="!readonly" type="button" class="w-full rounded-full border bg-muted px-3.5 py-1.5 text-2xs font-bold uppercase tracking-[0.06em] text-gray-700" @click="choose(slot)">
             Add {{ slot.accept.map(assetTypeLabel).join(" or ").toLowerCase() }}
           </button>
         </div>
@@ -180,32 +180,32 @@ function requirement(slot: MediaSlot): string {
         <template v-else>
           <div v-for="{ binding, index } in bindingsOf(slot)" :key="index" class="p-3">
             <template v-if="assetById.get(binding.assetId)">
-              <AssetThumb :asset="assetById.get(binding.assetId)!" class="mb-[9px]" />
+              <AssetThumb :asset="assetById.get(binding.assetId)!" class="mb-2" />
               <div class="break-words text-xs font-bold">{{ assetById.get(binding.assetId)!.internalName }}</div>
-              <div class="text-[11px] text-muted-foreground">{{ assetMeta(assetById.get(binding.assetId)!) }}</div>
-              <div v-if="missingAlternativeText(assetById.get(binding.assetId)!, defaultLanguage)" class="mt-[7px] text-[11px] font-semibold text-destructive">
+              <div class="text-xs text-muted-foreground">{{ assetMeta(assetById.get(binding.assetId)!) }}</div>
+              <div v-if="missingAlternativeText(assetById.get(binding.assetId)!, defaultLanguage)" class="mt-1.5 text-xs font-semibold text-destructive">
                 ⚠ No alternative text
               </div>
             </template>
             <div v-else class="text-xs text-muted-foreground">Unavailable asset</div>
-            <p v-if="errorAt(index)" class="mt-1.5 text-[11px] font-semibold text-destructive">⚠ {{ errorAt(index) }}</p>
-            <div class="mt-[9px] flex gap-2.5">
+            <p v-if="errorAt(index)" class="mt-1.5 text-xs font-semibold text-destructive">⚠ {{ errorAt(index) }}</p>
+            <div class="mt-2 flex gap-2.5">
               <RouterLink
                 :to="{ name: 'asset-editor', params: { projectId, assetId: binding.assetId } }"
-                class="text-[11px] font-bold text-primary no-underline"
+                class="text-xs font-bold text-primary no-underline"
               >
                 Edit asset
               </RouterLink>
-              <button v-if="!readonly" type="button" class="text-[11px] font-bold text-primary" @click="choose(slot)">Replace</button>
-              <button v-if="!readonly" type="button" class="text-[11px] font-bold text-destructive" @click="clear(index)">Clear</button>
+              <button v-if="!readonly" type="button" class="text-xs font-bold text-primary" @click="choose(slot)">Replace</button>
+              <button v-if="!readonly" type="button" class="text-xs font-bold text-destructive" @click="clear(index)">Clear</button>
             </div>
           </div>
           <div v-if="!bindingsOf(slot).length" class="p-3">
-            <span class="mb-2 block text-[11px]" :class="slot.recommended ? 'text-[#855400]' : 'text-muted-foreground'">{{ requirement(slot) }}</span>
+            <span class="mb-2 block text-xs" :class="slot.recommended ? 'text-[#855400]' : 'text-muted-foreground'">{{ requirement(slot) }}</span>
             <button
               v-if="!readonly"
               type="button"
-              class="w-full rounded-full border bg-muted px-3.5 py-[7px] text-[10px] font-bold uppercase tracking-[0.06em] text-gray-700"
+              class="w-full rounded-full border bg-muted px-3.5 py-1.5 text-2xs font-bold uppercase tracking-[0.06em] text-gray-700"
               @click="choose(slot)"
             >
               Choose asset

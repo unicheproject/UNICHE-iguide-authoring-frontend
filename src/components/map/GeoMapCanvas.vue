@@ -48,7 +48,7 @@ const props = withDefaults(
     /** Accessible name of the map region. */
     label: string;
   }>(),
-  { editBounds: false, limitToBounds: false, fitToBounds: false, frame: null, markers: () => [], lines: () => [], height: "460px", fitKey: "" },
+  { editBounds: false, limitToBounds: false, fitToBounds: false, frame: null, markers: () => [], lines: () => [], height: "28.75rem", fitKey: "" },
 );
 const emit = defineEmits<{
   boundsChange: [bounds: Bounds];

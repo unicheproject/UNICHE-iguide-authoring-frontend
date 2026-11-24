@@ -108,7 +108,7 @@ function chip(selectedValue: boolean) {
 </script>
 
 <template>
-  <AppDialog :title="title" width="960px" @close="emit('close')">
+  <AppDialog :title="title" width="60rem" @close="emit('close')">
     <div
       class="flex flex-wrap gap-5 rounded-lg"
       :class="{ 'outline-dashed outline-2 outline-offset-4 outline-primary': dragging }"
@@ -117,7 +117,7 @@ function chip(selectedValue: boolean) {
       @drop.prevent="onDrop"
     >
       <!-- Filters -->
-      <aside class="flex w-[200px] flex-none flex-col gap-4 text-xs">
+      <aside class="flex w-[12.5rem] flex-none flex-col gap-4 text-xs">
         <div class="flex flex-col gap-1.5">
           <span id="picker-type-label" class="small-label">Type</span>
           <template v-if="accept.length === 1">
@@ -128,7 +128,7 @@ function chip(selectedValue: boolean) {
               v-for="t in (['ALL', ...accept] as const)"
               :key="t"
               type="button"
-              class="rounded-full border px-2.5 py-1 text-[10px]"
+              class="rounded-full border px-2.5 py-1 text-2xs"
               :class="chip(typeFilter === t)"
               :aria-pressed="typeFilter === t"
               @click="typeFilter = t"
@@ -144,7 +144,7 @@ function chip(selectedValue: boolean) {
               v-for="s in (['ALL', 'ACTIVE', 'DRAFT'] as const)"
               :key="s"
               type="button"
-              class="rounded-full border px-2.5 py-1 text-[10px]"
+              class="rounded-full border px-2.5 py-1 text-2xs"
               :class="chip(statusFilter === s)"
               :aria-pressed="statusFilter === s"
               @click="statusFilter = s"
@@ -157,39 +157,39 @@ function chip(selectedValue: boolean) {
           <input v-model="onlyUsed" type="checkbox" class="h-4 w-4 accent-primary" />
           Used in this resource
         </label>
-        <p class="text-[11px] text-muted-foreground">
+        <p class="text-xs text-muted-foreground">
           Alternative text and captions belong to the asset, so they are the same everywhere it is used.
         </p>
       </aside>
 
       <!-- Grid -->
-      <div class="min-w-[min(100%,420px)] flex-1">
+      <div class="min-w-[min(100%,26.25rem)] flex-1">
         <label for="picker-search" class="small-label mb-1.5 block">Search</label>
         <input
           id="picker-search"
           v-model="query"
           type="search"
           placeholder="Search by name, filename or title"
-          class="mb-3 w-full rounded-lg border-[1.5px] px-3 py-[9px] text-[13px] focus:border-primary focus:outline-none"
+          class="mb-3 w-full rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none"
         />
         <div class="mb-3">
           <UploadLimits :limits="limits" :failed="limitsFailed" :types="accept" @reload="ensureLimits" />
         </div>
-        <ul v-if="uploadingEntries.length" class="mb-3 max-h-[180px] overflow-y-auto rounded-lg border">
+        <ul v-if="uploadingEntries.length" class="mb-3 max-h-[11.25rem] overflow-y-auto rounded-lg border">
           <UploadEntryRow v-for="entry in uploadingEntries" :key="entry.key" :entry="entry" @retry="retry(entry)" @cancel="cancel(entry)" />
         </ul>
         <p class="sr-only" aria-live="polite">{{ announcement }}</p>
         <!-- A plain list of toggle buttons: each tile is pressed when chosen; double-click picks at once (D-042). -->
-        <ul class="grid max-h-[400px] grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5 overflow-y-auto p-0.5" :aria-label="title">
+        <ul class="grid max-h-[25rem] grid-cols-[repeat(auto-fill,minmax(9.375rem,1fr))] gap-2.5 overflow-y-auto p-0.5" :aria-label="title">
           <li>
             <button
               type="button"
-              class="flex h-full min-h-[128px] w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed text-xs font-bold text-primary hover:border-primary"
+              class="flex h-full min-h-32 w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed text-xs font-bold text-primary hover:border-primary"
               @click="fileInput?.click()"
             >
               <span class="text-lg" aria-hidden="true">+</span>
               Upload new
-              <span class="text-[10px] font-normal text-muted-foreground">or drop files here</span>
+              <span class="text-2xs font-normal text-muted-foreground">or drop files here</span>
             </button>
             <input ref="fileInput" type="file" multiple class="sr-only" aria-label="Files to upload" :accept="acceptAttribute || undefined" tabindex="-1" @change="onFiles" />
           </li>
@@ -204,18 +204,18 @@ function chip(selectedValue: boolean) {
             >
               <span
                 v-if="selectedId === asset.id"
-                class="absolute right-1.5 top-1.5 z-[1] flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-white"
+                class="absolute right-1.5 top-1.5 z-[1] flex h-5 w-5 items-center justify-center rounded-full bg-primary text-xs font-bold text-white"
                 aria-hidden="true"
               >
                 ✓
               </span>
-              <AssetThumb :asset="asset" height="80px" />
+              <AssetThumb :asset="asset" height="5rem" />
               <span class="truncate text-xs font-bold">{{ asset.internalName }}</span>
-              <span class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+              <span class="flex items-center gap-1.5 text-2xs text-muted-foreground">
                 <span class="truncate">{{ assetMeta(asset) }}</span>
                 <StatusChip :status="asset.status" class="ml-auto" />
               </span>
-              <span class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+              <span class="flex items-center gap-1.5 text-2xs text-muted-foreground">
                 <span class="font-semibold">{{ assetTypeLabel(asset.type) }}</span>
                 <span aria-hidden="true">·</span>
                 <span>{{ usedText(asset) }}</span>
@@ -223,7 +223,7 @@ function chip(selectedValue: boolean) {
             </button>
           </li>
         </ul>
-        <p v-if="!choices.length" class="mt-3 text-[13px] text-muted-foreground">
+        <p v-if="!choices.length" class="mt-3 text-sm text-muted-foreground">
           No {{ typeNames }} file {{ query || onlyUsed || statusFilter !== "ALL" ? "matches the filters" : "in the media library yet" }}. Upload one to use it here.
         </p>
       </div>

@@ -21,6 +21,8 @@ export interface Project {
   name: string;
   slug: string;
   status: string;
+  /** The short summary authors give the Project (`localDescription`, kept by this tool, not the Catalogue; D-072). */
+  summary: string | null;
   /** As the Catalogue dates the Project; null when it sends none. */
   createdAt: string | null;
   updatedAt: string | null;
@@ -63,6 +65,7 @@ export function toProject(response: ProjectResponse, detailed = true): Project {
     name: response.name,
     slug: response.slug,
     status: response.status,
+    summary: response.localDescription?.trim() ? response.localDescription : null,
     createdAt: response.createdAt ?? null,
     updatedAt: response.updatedAt ?? null,
     detailed,
@@ -106,4 +109,28 @@ export async function createProject(orgId: string, input: CreateProjectInput): P
 /** Reads one Project; the backend asks the Catalogue whether the caller may access it. */
 export async function fetchProject(projectId: string, signal?: AbortSignal): Promise<Project> {
   return toProject(await apiRequest<ProjectResponse>(`/projects/${encodeURIComponent(projectId)}`, { signal }));
+}
+
+/** The longest short summary the CMS accepts; the backend allows 2000 characters (DECISIONS.md D-072). */
+export const SUMMARY_MAX = 300;
+
+/**
+ * Renames the Project in the Catalogue and sets its short summary here (`PATCH`; backend `UpdateProjectUseCase`).
+ * An empty summary clears it. The Catalogue lets only managers of the organisation rename, so others get a `403`.
+ */
+export async function updateProject(projectId: string, input: { name: string; summary: string }): Promise<Project> {
+  return toProject(
+    await apiRequest<ProjectResponse>(`/projects/${encodeURIComponent(projectId)}`, {
+      method: "PATCH",
+      body: { name: input.name, localDescription: input.summary },
+    }),
+  );
+}
+
+/**
+ * Deletes the Project in the Catalogue; the backend soft-deletes its companion row and keeps the content, and only a
+ * platform administrator can restore it (`02` §12, `12` §3 Project picker).
+ */
+export async function deleteProject(projectId: string): Promise<void> {
+  await apiRequest<void>(`/projects/${encodeURIComponent(projectId)}`, { method: "DELETE" });
 }

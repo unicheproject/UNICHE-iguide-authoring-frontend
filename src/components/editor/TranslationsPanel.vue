@@ -78,7 +78,7 @@ function error(field: string): string | undefined {
 </script>
 
 <template>
-  <div v-if="!languages.length" class="rounded-lg border bg-card px-[22px] py-5 text-[13px] text-muted-foreground">
+  <div v-if="!languages.length" class="rounded-lg border bg-card px-5 py-5 text-sm text-muted-foreground">
     The Project has no languages, so the texts cannot be edited.
     <RouterLink :to="{ name: 'project-languages', params: { projectId } }">Set up languages</RouterLink>
   </div>
@@ -97,7 +97,7 @@ function error(field: string): string | undefined {
         :class="activeLanguage === l.languageCode ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'"
         @click="activeLanguage = l.languageCode"
       >
-        {{ l.displayName }}<span v-if="l.isDefault" class="ml-1 text-[9px] opacity-70">· default</span>
+        {{ l.displayName }}<span v-if="l.isDefault" class="ml-1 text-2xs opacity-70">· default</span>
         <span v-if="errorLanguages.has(l.languageCode)" class="ml-1 text-destructive" aria-label="has errors">⚠</span>
       </button>
     </div>
@@ -107,7 +107,7 @@ function error(field: string): string | undefined {
       :id="`panel-${active.languageCode}`"
       role="tabpanel"
       :aria-labelledby="`tab-${active.languageCode}`"
-      class="flex flex-col gap-[18px] rounded-lg border bg-card px-[22px] py-5"
+      class="flex flex-col gap-4 rounded-lg border bg-card px-5 py-5"
     >
       <template v-for="group in groups" :key="group.id">
         <button
@@ -117,12 +117,12 @@ function error(field: string): string | undefined {
           :aria-expanded="openGroups[group.id]"
           @click="openGroups[group.id] = !openGroups[group.id]"
         >
-          <span class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">{{ group.label }}</span>
-          <span class="text-[11px] text-muted-foreground">· {{ filledSummary(group.keys) }}</span>
-          <span class="ml-auto text-[10px] text-muted-foreground" aria-hidden="true">{{ openGroups[group.id] ? "▴" : "▾" }}</span>
+          <span class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">{{ group.label }}</span>
+          <span class="text-xs text-muted-foreground">· {{ filledSummary(group.keys) }}</span>
+          <span class="ml-auto text-2xs text-muted-foreground" aria-hidden="true">{{ openGroups[group.id] ? "▴" : "▾" }}</span>
         </button>
         <template v-if="!group.label || openGroups[group.id]">
-          <div v-for="field in group.keys" :key="field" class="flex flex-col gap-[7px]">
+          <div v-for="field in group.keys" :key="field" class="flex flex-col gap-1.5">
             <label :for="`f-${field}`" class="field-label">{{ meta[field].label }}</label>
             <textarea
               v-if="meta[field].multiline"
@@ -131,7 +131,7 @@ function error(field: string): string | undefined {
               :readonly="readonly"
               :lang="active.languageCode"
               :dir="active.direction.toLowerCase()"
-              class="field-input min-h-[92px] resize-y"
+              class="field-input min-h-[5.75rem] resize-y"
               :aria-describedby="error(field) ? `err-translation-${field}` : undefined"
               :class="{ invalid: error(field) }"
               :data-path="`translations.${active.languageCode}.${field}`"

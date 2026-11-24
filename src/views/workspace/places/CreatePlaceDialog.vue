@@ -31,21 +31,17 @@ const setting = computed<PlaceSetting>(() =>
   sub.value ? (props.parentOptions.find((o) => o.id === parentPlaceId.value)?.setting ?? "OUTDOOR") : "OUTDOOR",
 );
 const type = computed<PlaceType>(() => (setting.value === "INDOOR" ? "ROOM" : "AREA"));
-const slug = ref("");
-const slugEdited = ref(false);
+/** Made from the title, always lowercase; never edited (DECISIONS.md D-075). */
+const slug = computed(() => slugify(title.value));
 const submitting = ref(false);
 const errors = ref<Record<string, string>>({});
 useFocusOnErrors(errors);
 const formError = ref<string | null>(null);
 
-watch(title, (value) => {
-  if (!slugEdited.value) slug.value = slugify(value);
+// A new title makes a new slug, so a "slug already used" message no longer applies.
+watch(title, () => {
+  if (errors.value.slug) errors.value = { ...errors.value, slug: "" };
 });
-
-function onSlugInput(event: Event) {
-  slugEdited.value = true;
-  slug.value = (event.target as HTMLInputElement).value;
-}
 
 const titleLabel = computed(() => `Title · ${props.defaultLanguage.displayName}`);
 
@@ -57,10 +53,8 @@ async function submit() {
     return;
   }
   if (!title.value.trim()) errors.value.title = "Enter a title in the default language.";
-  if (!SLUG_PATTERN.test(slug.value)) {
-    errors.value.slug = "Use lowercase Latin letters, digits, and single hyphens.";
-  }
-  if (Object.keys(errors.value).length) return;
+  else if (!SLUG_PATTERN.test(slug.value)) errors.value.slug = "The title needs at least one letter or digit to make the slug from.";
+  if (Object.values(errors.value).some(Boolean)) return;
 
   submitting.value = true;
   try {
@@ -75,7 +69,7 @@ async function submit() {
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
     if (e.code === "DUPLICATE_VALUE") {
-      errors.value = { slug: "Another place already uses this slug. Choose a different one." };
+      errors.value = { slug: `Another place already uses the slug ${slug.value}. Choose a different title.` };
     } else if (e.status === 422 || e.status === 400) {
       const byField = e.fieldMessages();
       errors.value = byField;
@@ -93,11 +87,11 @@ async function submit() {
 
 <template>
   <AppDialog title="New place" :busy="submitting" @close="emit('close')">
-    <p class="mb-4 text-[13px] text-gray-700">
+    <p class="mb-4 text-sm text-gray-700">
       The place starts as a draft. Visitors see it once it is complete and you activate it.
     </p>
     <form id="create-place-form" novalidate class="flex flex-col gap-4" @submit.prevent="submit">
-      <p v-if="formError" role="alert" class="text-[13px] font-semibold text-destructive">{{ formError }}</p>
+      <p v-if="formError" role="alert" class="text-sm font-semibold text-destructive">{{ formError }}</p>
 
       <div class="flex flex-col gap-2" role="group" aria-labelledby="place-level-label">
         <span id="place-level-label" class="field-label">1 · Level</span>
@@ -112,7 +106,7 @@ async function submit() {
             :class="sub === level[0] ? 'border-primary bg-[#f5f0fb]' : 'border-gray-200 bg-white hover:border-primary'"
             @click="chooseLevel(level[0])"
           >
-            <span class="text-[13px] font-bold"><span v-if="sub === level[0]" aria-hidden="true" class="text-primary">✓ </span>{{ level[1] }}</span>
+            <span class="text-sm font-bold"><span v-if="sub === level[0]" aria-hidden="true" class="text-primary">✓ </span>{{ level[1] }}</span>
             <span class="text-xs text-muted-foreground">{{ level[2] }}</span>
           </button>
         </div>
@@ -144,39 +138,29 @@ async function submit() {
           :dir="defaultLanguage.direction.toLowerCase()"
           :lang="defaultLanguage.languageCode"
           class="field-input"
-          :class="{ 'border-destructive': errors.title }"
-          :aria-invalid="!!errors.title"
-          aria-describedby="place-title-error"
+          :class="{ 'border-destructive': errors.title || errors.slug }"
+          :aria-invalid="!!errors.title || !!errors.slug"
+          aria-describedby="place-title-error place-slug place-slug-help"
         />
         <span v-if="errors.title" id="place-title-error" class="text-xs font-semibold text-destructive">⚠ {{ errors.title }}</span>
-      </div>
-
-      <div class="flex flex-col gap-1.5">
-        <label for="place-slug" class="field-label">Slug</label>
-        <input
-          id="place-slug"
-          :value="slug"
-          type="text"
-          autocomplete="off"
-          spellcheck="false"
-          class="field-input font-mono text-[13px]"
-          :class="{ 'border-destructive': errors.slug }"
-          :aria-invalid="!!errors.slug"
-          aria-describedby="place-slug-help"
-          @input="onSlugInput"
-        />
+        <!-- The slug is made from the title and cannot be edited (DECISIONS.md D-075). -->
+        <p id="place-slug" class="flex flex-wrap items-baseline gap-x-2 text-xs">
+          <span class="font-semibold text-gray-700">Slug</span>
+          <span class="break-all font-mono lowercase" :class="slug ? 'text-foreground' : 'text-muted-foreground'">{{ slug || "made from the title" }}</span>
+        </p>
         <span v-if="errors.slug" id="place-slug-help" class="text-xs font-semibold text-destructive">⚠ {{ errors.slug }}</span>
         <span v-else id="place-slug-help" class="text-xs text-muted-foreground">
-          Part of the place's address in the app and of its QR code. Unique in the Project.
+          Made from the title. Part of the place's address in the app and of its QR code.
         </span>
       </div>
+
       </template>
     </form>
 
     <template #actions>
       <button
         type="button"
-        class="rounded-full border bg-muted px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-gray-700"
+        class="rounded-full border bg-muted px-5 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-gray-700"
         :disabled="submitting"
         @click="emit('close')"
       >
@@ -185,7 +169,7 @@ async function submit() {
       <button
         type="submit"
         form="create-place-form"
-        class="rounded-full bg-primary px-5 py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-white disabled:opacity-60"
+        class="rounded-full bg-primary px-5 py-2.5 text-xs font-bold uppercase tracking-[0.06em] text-white disabled:opacity-60"
         :disabled="submitting"
       >
         {{ submitting ? "Creating…" : "Create place" }}
@@ -196,7 +180,7 @@ async function submit() {
 
 <style scoped>
 .field-label {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -207,8 +191,8 @@ async function submit() {
   border: 1.5px solid #e5e7eb;
   border-radius: 8px;
   background: #fff;
-  padding: 10px 12px;
-  font-size: 14px;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
 }
 .field-input:focus {
   border-color: #4c1d8b;

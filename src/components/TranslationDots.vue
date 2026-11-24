@@ -31,9 +31,9 @@ const items = () =>
       v-for="d in items()"
       :key="d.code"
       :title="d.label"
-      class="inline-flex items-center gap-[3px] text-[10px] font-bold text-muted-foreground"
+      class="inline-flex items-center gap-0.5 text-2xs font-bold text-muted-foreground"
     >
-      <span aria-hidden="true" class="text-[11px] leading-none" :style="{ color: d.color }">{{ d.glyph }}</span>
+      <span aria-hidden="true" class="text-xs leading-none" :style="{ color: d.color }">{{ d.glyph }}</span>
       <span aria-hidden="true">{{ d.code }}</span>
       <span class="sr-only">{{ d.label }}</span>
     </span>

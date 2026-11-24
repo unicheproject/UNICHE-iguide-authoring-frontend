@@ -86,10 +86,10 @@ const direction = computed(() => (all.value?.languages.find((l) => l.languageCod
 
 <template>
   <main class="flex min-h-screen flex-1 justify-center bg-muted">
-    <p v-if="error" role="alert" class="m-8 text-[13px] text-destructive">
+    <p v-if="error" role="alert" class="m-8 text-sm text-destructive">
       {{ error.status === 404 ? "This Project is not available." : `The preview could not be loaded: ${error.message}` }}
     </p>
-    <p v-else-if="!all" class="m-8 text-[13px] text-muted-foreground" aria-busy="true">Loading the preview…</p>
+    <p v-else-if="!all" class="m-8 text-sm text-muted-foreground" aria-busy="true">Loading the preview…</p>
     <div
       v-else
       class="flex h-screen flex-col bg-[var(--t-bg)] text-[var(--t-text)] [font-family:var(--t-body)]"
@@ -98,7 +98,7 @@ const direction = computed(() => (all.value?.languages.find((l) => l.languageCod
       :dir="direction"
       :lang="language ?? undefined"
     >
-      <p v-if="unknownCode" role="status" class="border-b bg-[rgba(154,98,0,0.07)] px-4 py-2 text-[13px] text-[#855400]">
+      <p v-if="unknownCode" role="status" class="border-b bg-[rgba(154,98,0,0.07)] px-4 py-2 text-sm text-[#855400]">
         No QR code “{{ unknownCode }}” in this Project. It may have been removed, or the code was mistyped.
       </p>
       <PreviewApp

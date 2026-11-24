@@ -1,43 +1,109 @@
 <script setup lang="ts">
+/**
+ * The Dashboard answers "what do I do now" (`12` §3 Dashboard, DECISIONS.md D-022, D-070): the status card or, for a
+ * Project without content, the getting-started guide; then the changes waiting to be applied; then content counts and
+ * translation progress; then the Project's details and summary. Deletion lives in Project → Settings (D-072). Every
+ * panel loads on its own, so one failing read never blanks the page.
+ */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { RouterLink } from "vue-router";
 import PageHead from "@/components/PageHead.vue";
+import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
 import { ApiError } from "@/platform/api";
-import { describeIssue, fetchReadiness, issueLink, kindName, type Readiness, type ReadinessIssue } from "@/platform/readiness";
+import { listNavigations } from "@/platform/navigation";
+import { fetchContentCounts, type ContentCount } from "@/platform/overview";
+import { fetchReadiness, type Readiness } from "@/platform/readiness";
+import { fetchSettings } from "@/platform/settings";
 import { findOrganisation } from "@/stores/projects";
 import { useCurrentProject } from "@/workspace/currentProject";
+import { sectionLocation } from "@/workspace/sections";
+import { loadItems, type TranslationItem } from "@/workspace/translationCatalog";
+import { useProjectLanguages } from "@/workspace/useProjectLanguages";
+import ContentSummary from "./dashboard/ContentSummary.vue";
+import GettingStarted from "./dashboard/GettingStarted.vue";
+import PendingChanges from "./dashboard/PendingChanges.vue";
+import StatusCard from "./dashboard/StatusCard.vue";
 
 const project = useCurrentProject();
-
+const projectId = computed(() => project.value.id);
 const organisationName = computed(() => findOrganisation(project.value.orgId)?.name ?? "Organisation");
+const { languages, defaultLanguage, loading: languagesLoading } = useProjectLanguages(projectId);
 
-// Readiness: one status card answering "what do I do now" (spec 12 section 3 Dashboard, DECISIONS.md D-022).
-const readiness = ref<Readiness | null>(null);
-const readinessError = ref<ApiError | null>(null);
-const showAll = ref(false);
-let controller: AbortController | null = null;
-
-async function loadReadiness() {
-  controller?.abort();
-  controller = new AbortController();
-  readinessError.value = null;
-  try {
-    readiness.value = await fetchReadiness(project.value.id, controller.signal);
-  } catch (e) {
-    if (e instanceof DOMException && e.name === "AbortError") return;
-    if (!(e instanceof ApiError)) throw e;
-    readinessError.value = e;
+/** Runs one panel's read: aborted on Project switch, its error kept apart from the other panels'. */
+function panel<T>(read: (signal: AbortSignal) => Promise<T>) {
+  const data = ref<T | null>(null) as { value: T | null };
+  const error = ref<ApiError | null>(null);
+  let controller: AbortController | null = null;
+  async function load() {
+    controller?.abort();
+    controller = new AbortController();
+    const signal = controller.signal;
+    error.value = null;
+    try {
+      data.value = await read(signal);
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      if (!(e instanceof ApiError)) throw e;
+      error.value = e;
+    }
   }
+  const reset = () => {
+    controller?.abort();
+    data.value = null;
+  };
+  onBeforeUnmount(() => controller?.abort());
+  return { data, error, load, reset };
 }
-watch(() => project.value.id, loadReadiness, { immediate: true });
-onBeforeUnmount(() => controller?.abort());
 
-const blocking = computed(() => readiness.value?.blocking ?? []);
-const warnings = computed(() => readiness.value?.warnings ?? []);
-const shownBlocking = computed(() => (showAll.value ? blocking.value : blocking.value.slice(0, 3)));
-const link = (issue: ReadinessIssue) => issueLink(project.value.id, issue);
-const where = (issue: ReadinessIssue) =>
-  issue.resourceType === "PROJECT" ? "Project" : `${kindName(issue.resourceType)}${issue.title ? ` “${issue.title}”` : ""}`;
+const readiness = panel<Readiness>((s) => fetchReadiness(projectId.value, s));
+const revision = panel<number>(async (s) => (await fetchSettings(projectId.value, s)).contentRevision);
+const counts = panel<ContentCount[]>((s) => fetchContentCounts(projectId.value, s));
+const menuItems = panel<number>(async (s) => (await listNavigations(projectId.value, s)).find((m) => m.context === "PRIMARY")?.items.length ?? 0);
+const items = panel<TranslationItem[]>((s) => loadItems(projectId.value, defaultLanguage.value, s));
+
+watch(
+  projectId,
+  () => {
+    for (const p of [readiness, revision, counts, menuItems, items]) p.reset();
+    void readiness.load();
+    void revision.load();
+    void counts.load();
+    void menuItems.load();
+  },
+  { immediate: true },
+);
+// Titles come in the default language, so the items wait for the languages.
+watch([projectId, defaultLanguage, languagesLoading], () => {
+  if (!languagesLoading.value) void items.load();
+}, { immediate: true });
+
+/** After an apply or discard: what visitors see, and the pending list, have moved. */
+function refreshAfterChange() {
+  void readiness.load();
+  void revision.load();
+  void items.load();
+}
+
+const totalContent = computed(() => counts.data.value?.reduce((n, c) => n + c.active + c.draft, 0) ?? null);
+const countOf = (path: string) => {
+  const c = counts.data.value?.find((row) => row.kind.path === path);
+  return c ? c.active + c.draft : 0;
+};
+const empty = computed(() => project.value.initialized && totalContent.value === 0);
+const pending = computed(() =>
+  (items.data.value ?? []).filter((i) => i.status === "ACTIVE" && i.hasWorkingCopy && i.kind !== "assets"),
+);
+
+const subtitle = computed(() => {
+  if (!project.value.initialized) return "Finish setting up this Project to start adding content.";
+  if (empty.value) return "Nothing here yet. Follow the steps below to build your visitor app.";
+  const r = readiness.data.value;
+  if (!r) return `${project.value.name} · ${organisationName.value}`;
+  if (r.activatable) return "Nothing blocks visitors from seeing the active content.";
+  const n = r.blocking.length;
+  return `${n} ${n === 1 ? "blocking issue stands" : "blocking issues stand"} between this content and visitors.`;
+});
 
 const details = computed(() => [
   { label: "Organisation", value: organisationName.value },
@@ -50,95 +116,71 @@ const details = computed(() => [
 
 <template>
   <main class="relative min-w-0 flex-1 overflow-y-auto px-4 pb-16 pt-6 md:px-7">
-    <PageHead
-      title="Dashboard"
-      :subtitle="`${project.name} · ${organisationName}. The UNICHE Catalogue confirmed your access to this Project.`"
-      :status="project.status"
-    />
-
-    <section
-      v-if="!project.initialized"
-      class="mb-5 rounded-lg border border-l-[3px] border-l-[#855400] bg-card px-[18px] py-4"
-      aria-labelledby="setup-title"
-    >
-      <h2 id="setup-title" class="text-[15px] font-bold">This Project is not initialized</h2>
-      <p class="mt-1 text-[13px] text-gray-700">
-        It has no Template yet: pick a Template and a style, then its languages and surfaces, to finish setting it up.
-      </p>
-      <RouterLink
-        :to="{ name: 'project-create', query: { resume: project.id } }"
-        class="mt-3 inline-block rounded-full bg-primary px-[22px] py-2.5 text-[11px] font-bold uppercase tracking-[0.06em] text-primary-foreground no-underline hover:bg-[#3a1469] hover:text-primary-foreground hover:no-underline"
-      >
-        Resume initialization
-      </RouterLink>
-    </section>
-
-    <section
-      class="mb-5 rounded-lg border border-l-[3px] bg-card px-[18px] py-4"
-      :class="readiness && !readiness.activatable ? 'border-l-destructive' : 'border-l-[#0c6d62]'"
-      aria-labelledby="readiness-heading"
-      aria-live="polite"
-    >
-      <p v-if="readinessError" class="text-[13px] text-gray-700">
-        <strong id="readiness-heading" class="block text-[13px] font-bold">Readiness could not be checked</strong>
-        {{ readinessError.platformUnavailable ? "The UNICHE platform is not reachable." : readinessError.message }}
-        <button type="button" class="ml-2 text-[11px] font-bold uppercase tracking-[0.06em] text-primary" @click="loadReadiness">Try again</button>
-      </p>
-      <p v-else-if="!readiness" id="readiness-heading" class="text-[13px] text-muted-foreground" aria-busy="true">Checking what visitors would see…</p>
-      <template v-else>
-        <h2 id="readiness-heading" class="text-[15px] font-bold">
-          {{
-            readiness.activatable
-              ? "Ready for visitors"
-              : `${blocking.length} ${blocking.length === 1 ? "thing blocks" : "things block"} going live`
-          }}
-        </h2>
-        <p class="mt-1 text-[13px] text-gray-700">
-          {{
-            readiness.activatable
-              ? "Nothing blocks the application from going live with its active content."
-              : "The application cannot go live until these are fixed in the active content."
-          }}
-          <template v-if="warnings.length">
-            {{ warnings.length }} {{ warnings.length === 1 ? "warning does" : "warnings do" }} not block, but deserve a look.
-          </template>
-        </p>
-        <ul v-if="blocking.length" class="mt-3 flex flex-col gap-1.5">
-          <li v-for="(issue, i) in shownBlocking" :key="`${issue.resourceId}-${issue.path}-${issue.code}-${i}`" class="text-[13px]">
-            <RouterLink v-if="link(issue)" :to="link(issue)!" class="font-semibold text-primary no-underline hover:underline">{{ where(issue) }}</RouterLink>
-            <span v-else class="font-semibold">{{ where(issue) }}</span>:
-            {{ describeIssue(issue) }}<template v-if="issue.languageCode"> ({{ issue.languageCode }})</template>
-          </li>
-        </ul>
-        <button
-          v-if="blocking.length > 3"
-          type="button"
-          class="mt-2 text-[11px] font-bold uppercase tracking-[0.06em] text-primary"
-          :aria-expanded="showAll"
-          @click="showAll = !showAll"
-        >
-          {{ showAll ? "Show fewer" : `Show all ${blocking.length}` }}
-        </button>
-        <details v-if="warnings.length" class="mt-3 text-[13px]">
-          <summary class="cursor-pointer text-[12px] font-bold text-[#855400]">Warnings ({{ warnings.length }})</summary>
-          <ul class="mt-2 flex flex-col gap-1.5">
-            <li v-for="(issue, i) in warnings" :key="`w-${issue.resourceId}-${issue.path}-${issue.code}-${i}`">
-              <RouterLink v-if="link(issue)" :to="link(issue)!" class="font-semibold text-primary no-underline hover:underline">{{ where(issue) }}</RouterLink>
-              <span v-else class="font-semibold">{{ where(issue) }}</span>:
-              {{ describeIssue(issue) }}<template v-if="issue.languageCode"> ({{ issue.languageCode }})</template>
-            </li>
-          </ul>
-        </details>
+    <PageHead title="Dashboard" :subtitle="subtitle" :status="project.status">
+      <template v-if="project.initialized" #actions>
+        <Button as-child variant="brand">
+          <RouterLink :to="sectionLocation(projectId, 'preview')">Preview</RouterLink>
+        </Button>
       </template>
-    </section>
+    </PageHead>
 
-    <div class="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5">
-      <div v-for="d in details" :key="d.label" class="min-w-0 rounded-[10px] border bg-card p-[18px]">
-        <span class="block text-[10px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground">{{ d.label }}</span>
-        <span class="mt-1 block break-words text-[15px] font-bold" :class="d.mono ? 'font-mono text-[13px]' : ''">
-          {{ d.value }}
-        </span>
-      </div>
+    <div class="flex flex-col gap-4">
+      <section
+        v-if="!project.initialized"
+        class="rounded-xl border border-l-[3px] border-l-[#855400] bg-card px-6 py-5"
+        aria-labelledby="setup-title"
+      >
+        <h2 id="setup-title" class="text-xl font-bold leading-snug">This Project is not initialized</h2>
+        <p class="mt-1.5 max-w-[68ch] text-sm text-gray-700">
+          It has no Template yet: pick a Template and a style, then its languages and surfaces, to finish setting it up.
+        </p>
+        <Button as-child class="mt-4">
+          <RouterLink :to="{ name: 'project-create', query: { resume: project.id } }">Resume initialization</RouterLink>
+        </Button>
+      </section>
+
+      <template v-else>
+        <GettingStarted
+          v-if="empty"
+          :project-id="projectId"
+          :places="countOf('places')"
+          :pois="countOf('pois')"
+          :menu-items="menuItems.data.value ?? 0"
+        />
+        <StatusCard
+          v-else
+          :project-id="projectId"
+          :readiness="readiness.data.value"
+          :error="readiness.error.value"
+          :revision="revision.data.value"
+          @retry="readiness.load()"
+        />
+
+        <PendingChanges v-if="pending.length" :project-id="projectId" :items="pending" @changed="refreshAfterChange" />
+
+        <ContentSummary
+          v-if="!empty"
+          :project-id="projectId"
+          :counts="counts.data.value"
+          :counts-error="counts.error.value"
+          :languages="languages"
+          :items="items.data.value"
+          :items-error="items.error.value"
+          @retry="counts.load()"
+        />
+      </template>
+
+      <section class="rounded-xl border bg-card px-6 py-4" aria-labelledby="details-heading">
+        <h2 id="details-heading" class="sr-only">Project details</h2>
+        <p v-if="project.summary" class="mb-3 max-w-[80ch] border-b pb-3 text-sm text-gray-700">{{ project.summary }}</p>
+        <dl class="flex flex-wrap gap-x-10 gap-y-3">
+          <div v-for="d in details" :key="d.label" class="min-w-0">
+            <dt class="text-2xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">{{ d.label }}</dt>
+            <dd class="mt-0.5 break-words text-sm font-semibold" :class="d.mono ? 'font-mono text-xs' : ''">{{ d.value }}</dd>
+          </div>
+        </dl>
+      </section>
+
     </div>
   </main>
 </template>

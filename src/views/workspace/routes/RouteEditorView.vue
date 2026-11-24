@@ -293,7 +293,7 @@ const preview = computed<PreviewModel | null>(() => {
       { key: "description", label: "Description" },
       { key: "instructions", label: "Instructions", heading: "Before you start" },
     ], codes),
-    { type: "list", heading: "Stops", items: form.stops.map((stop) => ({ title: stopTitle(stop), subtitle: stopText(stop) })) },
+    { type: "list", heading: "Stops", items: form.stops.map((stop) => ({ title: stopTitle(stop), subtitle: stopText(stop), target: { type: "POI" as const, id: stop.poiId } })) },
     ...mediaBlocks(form.media, assets.value, codes),
   ];
   return { kindLabel: "Route", language, fallbackName, title: textIn(form.translations, "title", codes), blocks };
@@ -532,19 +532,19 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
-        <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Route metadata</h2>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Route metadata</h2>
       </div>
-      <div class="flex flex-col gap-[18px] px-5 py-[18px]">
+      <div class="flex flex-col gap-4 px-5 py-4">
         <div class="flex flex-col gap-2" role="group" aria-labelledby="route-type-label">
           <span id="route-type-label" class="small-label">Setting</span>
-          <div class="flex flex-wrap gap-[7px]">
+          <div class="flex flex-wrap gap-1.5">
             <button
               v-for="t in ROUTE_TYPES"
               :key="t"
               type="button"
               :disabled="!editor.editable"
               :aria-pressed="form.type === t"
-              class="rounded-full border-[1.5px] px-3.5 py-[7px] text-[11px] font-bold disabled:cursor-default"
+              class="rounded-full border-[1.5px] px-3.5 py-1.5 text-xs font-bold disabled:cursor-default"
               :class="chipClass(form.type === t)"
               @click="form.type = t"
             >
@@ -555,14 +555,14 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
         </div>
         <div class="flex flex-col gap-2" role="group" aria-labelledby="route-mode-label">
           <span id="route-mode-label" class="small-label">Mode</span>
-          <div class="flex flex-wrap gap-[7px]">
+          <div class="flex flex-wrap gap-1.5">
             <button
               v-for="m in ROUTE_MODES"
               :key="m"
               type="button"
               :disabled="!editor.editable"
               :aria-pressed="form.mode === m"
-              class="rounded-full border-[1.5px] px-3.5 py-[7px] text-[11px] font-bold disabled:cursor-default"
+              class="rounded-full border-[1.5px] px-3.5 py-1.5 text-xs font-bold disabled:cursor-default"
               :class="chipClass(form.mode === m)"
               @click="form.mode = form.mode === m ? null : m"
             >
@@ -572,14 +572,14 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
         </div>
         <div class="flex flex-col gap-2" role="group" aria-labelledby="route-difficulty-label">
           <span id="route-difficulty-label" class="small-label">Difficulty</span>
-          <div class="flex flex-wrap gap-[7px]">
+          <div class="flex flex-wrap gap-1.5">
             <button
               v-for="d in ROUTE_DIFFICULTIES"
               :key="d"
               type="button"
               :disabled="!editor.editable"
               :aria-pressed="form.difficulty === d"
-              class="rounded-full border-[1.5px] px-3.5 py-[7px] text-[11px] font-bold disabled:cursor-default"
+              class="rounded-full border-[1.5px] px-3.5 py-1.5 text-xs font-bold disabled:cursor-default"
               :class="chipClass(form.difficulty === d)"
               @click="form.difficulty = form.difficulty === d ? null : d"
             >
@@ -589,7 +589,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
           <span class="text-xs text-muted-foreground">Click the selected difficulty again to leave it unset.</span>
         </div>
         <div class="flex flex-wrap items-end gap-4">
-          <div class="flex flex-[0_0_150px] flex-col gap-1.5">
+          <div class="flex flex-[0_0_9.375rem] flex-col gap-1.5">
             <label for="rt-minutes" class="small-label">Route total (min)</label>
             <input
               id="rt-minutes"
@@ -601,7 +601,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
               :class="{ invalid: editor.fieldError('estimatedDurationMinutes') }"
             />
           </div>
-          <div class="flex flex-[0_0_150px] flex-col gap-1.5">
+          <div class="flex flex-[0_0_9.375rem] flex-col gap-1.5">
             <label for="rt-distance" class="small-label">Distance (m)</label>
             <input
               id="rt-distance"
@@ -614,7 +614,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
               :class="{ invalid: editor.fieldError('distanceMeters') }"
             />
           </div>
-          <div class="flex min-w-[200px] flex-1 flex-col gap-1.5">
+          <div class="flex min-w-[12.5rem] flex-1 flex-col gap-1.5">
             <label for="rt-category" class="small-label">Category</label>
             <select id="rt-category" v-model="form.categoryId" :disabled="!editor.editable" class="field-input" :aria-invalid="editor.fieldError('categoryId') ? 'true' : undefined" :aria-describedby="editor.fieldError('categoryId') ? 'err-RouteEditorView-3' : undefined" :class="{ invalid: editor.fieldError('categoryId') }">
               <option value="">Uncategorised</option>
@@ -628,7 +628,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
           ⚠ {{ editor.fieldError("estimatedDurationMinutes") }}
         </span>
         <span v-if="editor.fieldError('distanceMeters')" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("distanceMeters") }}</span>
-        <label class="flex items-center gap-2.5 text-[13px] font-semibold">
+        <label class="flex items-center gap-2.5 text-sm font-semibold">
           <input v-model="form.loop" type="checkbox" :disabled="!editor.editable" class="h-4 w-4 accent-primary" />
           Loop: the route ends where it started
         </label>
@@ -637,7 +637,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
 
     <section class="overflow-hidden rounded-lg border bg-card" aria-labelledby="stops-heading" data-path="stops" tabindex="-1">
       <div class="flex items-center gap-2.5 border-b px-5 py-3.5">
-        <h2 id="stops-heading" class="flex-1 text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Stops ({{ form.stops.length }})</h2>
+        <h2 id="stops-heading" class="flex-1 text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Stops ({{ form.stops.length }})</h2>
       </div>
       <div class="border-b border-gray-100 px-5 py-4">
         <RouteMap :stops="mapStops" :loop="form.loop" :place-map="placeMap" :indoor="form.type === 'INDOOR'" :project-id="projectId" />
@@ -673,7 +673,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
           <div class="flex flex-wrap items-center gap-2.5">
             <span
               v-if="editor.editable && form.stops.length > 1"
-              class="cursor-grab select-none text-[15px] leading-none text-gray-400 hover:text-gray-700 active:cursor-grabbing"
+              class="cursor-grab select-none text-base leading-none text-gray-400 hover:text-gray-700 active:cursor-grabbing"
               draggable="true"
               aria-hidden="true"
               title="Drag to reorder"
@@ -681,10 +681,10 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
               @dragend="stopDragEnd"
               >⠿</span
             >
-            <span class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-extrabold text-white" aria-hidden="true">
+            <span class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-primary text-xs font-extrabold text-white" aria-hidden="true">
               {{ index + 1 }}
             </span>
-            <RouterLink :to="{ name: 'poi-editor', params: { projectId, poiId: stop.poiId } }" class="min-w-[140px] flex-1 text-[13px] font-bold">
+            <RouterLink :to="{ name: 'poi-editor', params: { projectId, poiId: stop.poiId } }" class="min-w-[8.75rem] flex-1 text-sm font-bold">
               <span class="sr-only">Stop {{ index + 1 }}: </span>{{ stopTitle(stop) }}
             </RouterLink>
             <StatusChip
@@ -693,7 +693,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
               :title="'The point of interest is ' + poiById.get(stop.poiId)!.status"
             />
             <template v-if="editor.editable">
-              <label v-if="form.stops.length > 1" :for="`stop-position-${stop.key}`" class="text-[10px] font-bold text-muted-foreground">Position</label>
+              <label v-if="form.stops.length > 1" :for="`stop-position-${stop.key}`" class="text-2xs font-bold text-muted-foreground">Position</label>
               <select
                 v-if="form.stops.length > 1"
                 :id="`stop-position-${stop.key}`"
@@ -707,7 +707,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
               <button
                 :id="`stop-move-${stop.key}-up`"
                 type="button"
-                class="px-1 text-[13px] text-muted-foreground disabled:opacity-30"
+                class="px-1 text-sm text-muted-foreground disabled:opacity-30"
                 :disabled="index === 0"
                 :aria-label="`Move stop ${index + 1} up`"
                 @click="moveStop(index, -1)"
@@ -717,17 +717,17 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
               <button
                 :id="`stop-move-${stop.key}-down`"
                 type="button"
-                class="px-1 text-[13px] text-muted-foreground disabled:opacity-30"
+                class="px-1 text-sm text-muted-foreground disabled:opacity-30"
                 :disabled="index === form.stops.length - 1"
                 :aria-label="`Move stop ${index + 1} down`"
                 @click="moveStop(index, 1)"
               >
                 ↓
               </button>
-              <button type="button" class="px-1 text-[13px] text-destructive" :aria-label="`Remove stop ${index + 1}`" @click="removeStop(index)">✕</button>
+              <button type="button" class="px-1 text-sm text-destructive" :aria-label="`Remove stop ${index + 1}`" @click="removeStop(index)">✕</button>
             </template>
           </div>
-          <p v-if="stopPoiWarning(stop)" class="mt-1.5 pl-[34px] text-xs font-semibold text-[#855400]">⚠ {{ stopPoiWarning(stop) }}</p>
+          <p v-if="stopPoiWarning(stop)" class="mt-1.5 pl-8 text-xs font-semibold text-[#855400]">⚠ {{ stopPoiWarning(stop) }}</p>
           <label
             v-if="activeLanguageInfo && stop.translations[activeLanguageInfo.languageCode]"
             :for="`stop-walk-${stop.key}`"
@@ -744,11 +744,11 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
               :lang="activeLanguageInfo.languageCode"
               :dir="activeLanguageInfo.direction.toLowerCase()"
               placeholder="Turn left after the fountain…"
-              class="field-input stop-input w-auto min-w-[180px] flex-1"
+              class="field-input stop-input w-auto min-w-[11.25rem] flex-1"
             />
             <button
               type="button"
-              class="text-[10px] font-bold uppercase tracking-[0.06em] text-primary"
+              class="text-2xs font-bold uppercase tracking-[0.06em] text-primary"
               :aria-expanded="!!openStopTexts[stop.key]"
               @click="openStopTexts[stop.key] = !openStopTexts[stop.key]"
             >
@@ -776,7 +776,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
               :readonly="!editor.editable"
               :lang="activeLanguageInfo.languageCode"
               :dir="activeLanguageInfo.direction.toLowerCase()"
-              class="field-input stop-input min-h-[64px] resize-y"
+              class="field-input stop-input min-h-16 resize-y"
             ></textarea>
             <label class="small-label" :for="`stop-narr-${stop.key}`">Narrative</label>
             <textarea
@@ -785,7 +785,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
               :readonly="!editor.editable"
               :lang="activeLanguageInfo.languageCode"
               :dir="activeLanguageInfo.direction.toLowerCase()"
-              class="field-input stop-input min-h-[64px] resize-y"
+              class="field-input stop-input min-h-16 resize-y"
             ></textarea>
             <span class="text-xs text-muted-foreground">
               Narration starts with the stop title, so a visitor listening only knows where they are, and stays under three
@@ -795,13 +795,13 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
           <p v-if="stopError(index)" class="mt-2 text-xs font-semibold text-destructive">⚠ {{ stopError(index) }}</p>
         </li>
       </ol>
-      <p v-if="!form.stops.length" class="px-5 py-4 text-[13px] text-muted-foreground">
+      <p v-if="!form.stops.length" class="px-5 py-4 text-sm text-muted-foreground">
         No stops yet. Add the points of interest in the order visitors meet them.
       </p>
       <div class="px-5 py-3.5">
         <button
           type="button"
-          class="rounded-full border bg-muted px-4 py-2 text-[10px] font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
+          class="rounded-full border bg-muted px-4 py-2 text-2xs font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
           :disabled="!editor.editable"
           @click="picking = true"
         >
@@ -812,9 +812,9 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
-        <h2 class="text-[11px] font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
+        <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
       </div>
-      <div class="flex flex-col gap-3.5 px-5 py-[18px]">
+      <div class="flex flex-col gap-3.5 px-5 py-4">
         <div class="flex flex-col gap-1.5">
           <label for="f-slug" class="small-label">Slug</label>
           <input
@@ -822,7 +822,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
             v-model="form.slug"
             :readonly="!editor.editable"
             spellcheck="false"
-            class="field-input font-mono text-[13px]"
+            class="field-input font-mono text-sm"
             :aria-invalid="editor.fieldError('slug') ? 'true' : undefined"
             :aria-describedby="editor.fieldError('slug') ? 'err-RouteEditorView-4' : undefined"
             :class="{ invalid: editor.fieldError('slug') }"
@@ -834,7 +834,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
           <label for="f-internal" class="small-label">Internal name</label>
           <input id="f-internal" v-model="form.internalName" :readonly="!editor.editable" class="field-input" />
         </div>
-        <label class="flex items-center gap-2.5 text-[13px] font-semibold">
+        <label class="flex items-center gap-2.5 text-sm font-semibold">
           <input v-model="form.featured" type="checkbox" :disabled="!editor.editable" class="h-4 w-4 accent-primary" />
           Featured: highlighted in the visitor app's lists
         </label>
@@ -844,7 +844,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
   </EditorShell>
 
   <AppDialog v-if="picking" title="Add a stop" @close="picking = false">
-    <p class="mb-3 text-[13px] text-gray-700">
+    <p class="mb-3 text-sm text-gray-700">
       Stops are ordered. At least one stop must be an active point of interest before the route can be activated.
     </p>
     <label for="stop-search" class="field-label mb-1.5 block">Search points of interest</label>
@@ -853,18 +853,18 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
       v-model="pickQuery"
       type="search"
       placeholder="Title or exhibit code"
-      class="mb-3 w-full rounded-lg border-[1.5px] px-3 py-[9px] text-[13px] focus:border-primary focus:outline-none"
+      class="mb-3 w-full rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none"
     />
-    <ul v-if="pickable.length" class="max-h-[280px] overflow-y-auto rounded-lg border">
+    <ul v-if="pickable.length" class="max-h-[17.5rem] overflow-y-auto rounded-lg border">
       <li v-for="p in pickable" :key="p.id" class="border-b border-gray-100 last:border-b-0">
-        <button type="button" class="flex w-full items-center gap-2.5 px-3.5 py-[11px] text-left text-[13px] text-gray-700 hover:bg-muted" @click="addStop(p)">
+        <button type="button" class="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm text-gray-700 hover:bg-muted" @click="addStop(p)">
           <span class="flex-1">{{ poiTitle(p, defaultLanguage) }}</span>
-          <span v-if="p.code" class="font-mono text-[10px] text-muted-foreground">{{ p.code }}</span>
+          <span v-if="p.code" class="font-mono text-2xs text-muted-foreground">{{ p.code }}</span>
           <StatusChip :status="p.status" />
         </button>
       </li>
     </ul>
-    <p v-else class="text-[13px] text-muted-foreground">
+    <p v-else class="text-sm text-muted-foreground">
       {{ pois.length ? "No other point of interest matches. Each can be a stop once per route." : "The Project has no points of interest yet." }}
     </p>
     <template #actions>
@@ -877,11 +877,11 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
 /* Stop rows are denser than the main fields. */
 .stop-position {
   width: auto;
-  padding: 2px 6px;
-  font-size: 12px;
+  padding: 0.125rem 0.375rem;
+  font-size: 0.75rem;
 }
 .stop-input {
-  padding: 8px 10px;
-  font-size: 13px;
+  padding: 0.5rem 0.625rem;
+  font-size: 0.875rem;
 }
 </style>

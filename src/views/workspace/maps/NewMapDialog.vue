@@ -116,11 +116,11 @@ async function create() {
 </script>
 
 <template>
-  <AppDialog title="New map" width="820px" :busy="creating" @close="emit('close')">
-    <p class="mb-4 text-[13px] text-gray-700">
+  <AppDialog title="New map" width="51.25rem" :busy="creating" @close="emit('close')">
+    <p class="mb-4 text-sm text-gray-700">
       Search for the area. The map opens framed on it and you can place Points of Interest right away.
     </p>
-    <p v-if="formError" role="alert" class="mb-3 text-[13px] font-semibold text-destructive">{{ formError }}</p>
+    <p v-if="formError" role="alert" class="mb-3 text-sm font-semibold text-destructive">{{ formError }}</p>
 
     <label for="nm-q" class="small-label mb-1.5 block">Find area</label>
     <form class="mb-3 flex gap-2.5" role="search" @submit.prevent="search">
@@ -131,8 +131,8 @@ async function create() {
     <p v-else-if="searched && !results.length" class="mb-2 text-xs text-muted-foreground">No areas found. Try a broader name.</p>
 
     <div class="flex flex-wrap gap-4">
-      <div class="flex min-w-[min(100%,240px)] flex-1 flex-col gap-2">
-        <ul v-if="results.length" class="max-h-[300px] overflow-y-auto rounded-lg border" aria-label="Results from OpenStreetMap Nominatim">
+      <div class="flex min-w-[min(100%,15rem)] flex-1 flex-col gap-2">
+        <ul v-if="results.length" class="max-h-[18.75rem] overflow-y-auto rounded-lg border" aria-label="Results from OpenStreetMap Nominatim">
           <li v-for="r in results" :key="r.placeId" class="border-b border-gray-100 last:border-b-0">
             <button
               type="button"
@@ -141,13 +141,13 @@ async function create() {
               :aria-pressed="selected?.placeId === r.placeId"
               @click="pick(r)"
             >
-              <span class="block text-[13px] font-bold">{{ r.name }}</span>
+              <span class="block text-sm font-bold">{{ r.name }}</span>
               <span class="block truncate text-muted-foreground">{{ r.rest }}</span>
-              <span v-if="r.kind" class="mt-0.5 block text-[10px] font-bold uppercase tracking-[0.06em] text-muted-foreground">{{ r.kind }}</span>
+              <span v-if="r.kind" class="mt-0.5 block text-2xs font-bold uppercase tracking-[0.06em] text-muted-foreground">{{ r.kind }}</span>
             </button>
           </li>
         </ul>
-        <span v-if="results.length" class="text-[10px] text-muted-foreground">Results from OpenStreetMap Nominatim</span>
+        <span v-if="results.length" class="text-2xs text-muted-foreground">Results from OpenStreetMap Nominatim</span>
 
         <template v-if="selected">
           <label for="nm-name" class="small-label mt-2">Map name</label>
@@ -161,14 +161,14 @@ async function create() {
         </template>
       </div>
 
-      <div class="flex min-w-[min(100%,360px)] flex-[2] flex-col gap-1.5">
+      <div class="flex min-w-[min(100%,22.5rem)] flex-[2] flex-col gap-1.5">
         <GeoMapCanvas
           ref="canvas"
           :view="{ lat: 38.3, lng: 23.8, zoom: 5 }"
           :bounds="bounds"
           :edit-bounds="!!bounds"
           :fit-key="fitKey"
-          height="340px"
+          height="21.25rem"
           label="Area of the new map"
           @bounds-change="bounds = $event"
         />
@@ -177,8 +177,8 @@ async function create() {
             Drag the corners or the centre handle. Visitors only see the area inside the bounds. Without a pointer, keep
             the search result's bounds and type exact values in the map editor's Bounds fields after creating it.
           </span>
-          <span class="font-mono text-[11px] text-muted-foreground">{{ bboxText }}</span>
-          <button v-if="adjusted" type="button" class="self-start text-[11px] font-bold text-primary" @click="resetBounds">Reset to search result</button>
+          <span class="font-mono text-xs text-muted-foreground">{{ bboxText }}</span>
+          <button v-if="adjusted" type="button" class="self-start text-xs font-bold text-primary" @click="resetBounds">Reset to search result</button>
         </template>
         <span v-else class="text-xs text-muted-foreground">Search and pick a result to frame the map.</span>
       </div>

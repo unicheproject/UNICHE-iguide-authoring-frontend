@@ -43,7 +43,7 @@ watch(() => route.fullPath, () => {
 </script>
 
 <template>
-  <div ref="root" class="relative ml-1.5 min-w-0 flex-[0_1_340px]">
+  <div ref="root" class="relative ml-1.5 min-w-0 flex-[0_1_21.25rem]">
     <button
       type="button"
       class="flex w-full items-center gap-2.5 overflow-hidden rounded-lg border px-3 py-1.5 text-left"
@@ -53,25 +53,25 @@ watch(() => route.fullPath, () => {
       @click="open = !open"
     >
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-[13px] font-bold text-foreground">
+        <span class="block truncate text-sm font-bold text-foreground">
           {{ current?.name ?? "Select a project" }}
         </span>
-        <span class="block truncate text-[10px] text-muted-foreground">{{ subtitle }}</span>
+        <span class="block truncate text-2xs text-muted-foreground">{{ subtitle }}</span>
       </span>
       <span
         v-if="current"
-        class="inline-flex items-center gap-[5px] rounded-full px-2 py-[3px] text-[9px] font-extrabold uppercase tracking-[0.07em]"
+        class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-extrabold uppercase tracking-[0.07em]"
         :style="statusChipStyle(current.status)"
       >
-        <span class="inline-block h-[5px] w-[5px] rounded-full bg-current"></span>{{ current.status }}
+        <span class="inline-block h-[0.3125rem] w-[0.3125rem] rounded-full bg-current"></span>{{ current.status }}
       </span>
-      <span class="text-[10px] text-muted-foreground" aria-hidden="true">{{ open ? "▴" : "▾" }}</span>
+      <span class="text-2xs text-muted-foreground" aria-hidden="true">{{ open ? "▴" : "▾" }}</span>
     </button>
 
     <div
       v-if="open"
       id="project-switcher-menu"
-      class="absolute left-0 top-[calc(100%+8px)] z-[80] flex max-h-[70vh] w-[340px] flex-col overflow-hidden rounded-[10px] border bg-card shadow-[0_18px_44px_rgba(3,7,18,0.18)]"
+      class="absolute left-0 top-[calc(100%+0.5rem)] z-[80] flex max-h-[70vh] w-[21.25rem] flex-col overflow-hidden rounded-lg border bg-card shadow-[0_18px_44px_rgba(3,7,18,0.18)]"
     >
       <!-- Only the list scrolls, so "Create Project" stays in reach however many Projects there are. -->
       <div class="min-h-0 flex-1 overflow-y-auto">
@@ -90,7 +90,7 @@ watch(() => route.fullPath, () => {
                 : "Projects could not be loaded"
             }}
           </p>
-          <p v-if="projectsState.error?.requestId" class="mt-0.5 font-mono text-[10px] text-muted-foreground">
+          <p v-if="projectsState.error?.requestId" class="mt-0.5 font-mono text-2xs text-muted-foreground">
             Request id {{ projectsState.error.requestId }}
           </p>
           <button type="button" class="mt-2 text-xs font-bold text-primary hover:underline" @click="loadProjects()">
@@ -104,11 +104,11 @@ watch(() => route.fullPath, () => {
           </p>
           <div v-for="group in projectsState.groups" :key="group.organisation.id">
             <div
-              class="border-b bg-muted px-3.5 py-2 text-[9px] font-extrabold uppercase tracking-[0.12em] text-muted-foreground"
+              class="border-b bg-muted px-3.5 py-2 text-2xs font-extrabold uppercase tracking-[0.12em] text-muted-foreground"
             >
               {{ group.organisation.name }}
             </div>
-            <p v-if="!group.projects.length" class="border-b border-gray-100 px-3.5 py-2.5 text-[11px] text-muted-foreground">
+            <p v-if="!group.projects.length" class="border-b border-gray-100 px-3.5 py-2.5 text-xs text-muted-foreground">
               No projects yet.
             </p>
             <ul>
@@ -122,16 +122,16 @@ watch(() => route.fullPath, () => {
                   <span class="flex items-center gap-1.5">
                     <span class="min-w-0 flex-1 break-words text-xs font-bold text-foreground">{{ project.name }}</span>
                     <span
-                      class="rounded-full px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-[0.07em]"
+                      class="rounded-full px-1.5 py-0.5 text-2xs font-extrabold uppercase tracking-[0.07em]"
                       :style="statusChipStyle(needsSetup(project) ? 'DRAFT' : project.status)"
                     >
                       {{ needsSetup(project) ? "Setup" : project.status }}
                     </span>
                   </span>
-                  <span v-if="needsSetup(project)" class="mt-0.5 block text-[10px] font-bold text-primary">
+                  <span v-if="needsSetup(project)" class="mt-0.5 block text-2xs font-bold text-primary">
                     Not initialized · resume initialization
                   </span>
-                  <span v-else class="mt-0.5 block break-words text-[10px] text-muted-foreground">
+                  <span v-else class="mt-0.5 block break-words text-2xs text-muted-foreground">
                     <template v-if="project.template">{{ project.template.name }} · </template>{{ project.slug }} · updated
                     {{ formatDate(project.updatedAt) }}
                   </span>

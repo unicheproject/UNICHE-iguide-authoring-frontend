@@ -17,12 +17,12 @@ defineProps<{
     <span
       v-for="t in triggers"
       :key="t.id"
-      class="whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.06em]"
+      class="whitespace-nowrap rounded-full px-2 py-0.5 text-2xs font-extrabold uppercase tracking-[0.06em]"
       :class="[TRIGGER_CHIP_CLASS[t.triggerType], { 'opacity-60': t.status === 'DRAFT' }]"
       :title="`${TRIGGER_LABELS[t.triggerType]}${t.status === 'DRAFT' ? ' (draft)' : ''}`"
     >
       {{ triggerLabel(t) }}<template v-if="t.status === 'DRAFT'"> (draft)</template>
     </span>
   </div>
-  <p v-else-if="emptyText" class="mt-1 text-[11px] italic text-muted-foreground">{{ emptyText }}</p>
+  <p v-else-if="emptyText" class="mt-1 text-xs italic text-muted-foreground">{{ emptyText }}</p>
 </template>

@@ -43,7 +43,7 @@ watch(
 <template>
   <div v-if="reorder.enabled || reorder.saving" class="flex items-center gap-0.5">
     <span
-      class="cursor-grab select-none px-1 text-[15px] leading-none text-gray-400 hover:text-gray-700 active:cursor-grabbing"
+      class="cursor-grab select-none px-1 text-base leading-none text-gray-400 hover:text-gray-700 active:cursor-grabbing"
       :draggable="reorder.enabled"
       aria-hidden="true"
       title="Drag to reorder"
@@ -54,7 +54,7 @@ watch(
     <div class="flex">
       <button
         type="button"
-        class="inline-flex h-6 w-6 items-center justify-center rounded text-[10px] text-gray-500 hover:text-primary disabled:opacity-25"
+        class="inline-flex h-6 w-6 items-center justify-center rounded text-2xs text-gray-500 hover:text-primary disabled:opacity-25"
         :aria-label="`Move ${title} up`"
         ref="upButton"
         :disabled="!reorder.canMove(item, -1)"
@@ -64,7 +64,7 @@ watch(
       </button>
       <button
         type="button"
-        class="inline-flex h-6 w-6 items-center justify-center rounded text-[10px] text-gray-500 hover:text-primary disabled:opacity-25"
+        class="inline-flex h-6 w-6 items-center justify-center rounded text-2xs text-gray-500 hover:text-primary disabled:opacity-25"
         :aria-label="`Move ${title} down`"
         ref="downButton"
         :disabled="!reorder.canMove(item, 1)"

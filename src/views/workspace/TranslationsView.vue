@@ -574,26 +574,26 @@ const storyText = (body: GuideBody | null | undefined) =>
   <main class="min-w-0 flex-1 overflow-y-auto px-4 pb-16 pt-6 md:px-7">
     <PageHead title="Translations" :subtitle="section.subtitle" />
 
-    <div v-if="!languagesLoading && !targets.length" class="max-w-[640px] rounded-lg border bg-card px-[18px] py-4 text-[13px] text-gray-700">
+    <div v-if="!languagesLoading && !targets.length" class="max-w-[40rem] rounded-lg border bg-card px-4 py-4 text-sm text-gray-700">
       The Project has only one language. Add a language in App settings → Languages to translate into it.
     </div>
 
     <template v-else>
       <!-- Toolbar -->
       <div class="mb-3.5 flex flex-wrap items-center gap-2.5">
-        <label class="flex items-center gap-2 text-[12px] font-semibold text-gray-700">
+        <label class="flex items-center gap-2 text-xs font-semibold text-gray-700">
           Translate into
-          <select v-model="target" class="rounded-lg border-[1.5px] px-2.5 py-[7px] text-[13px]">
+          <select v-model="target" class="rounded-lg border-[1.5px] px-2.5 py-1.5 text-sm">
             <option v-for="l in targets" :key="l.languageCode" :value="l.languageCode">{{ l.displayName }} ({{ l.languageCode }})</option>
           </select>
         </label>
-        <span v-if="sourceInfo" class="text-[11px] text-muted-foreground">from {{ sourceInfo.displayName }}, the default language</span>
+        <span v-if="sourceInfo" class="text-xs text-muted-foreground">from {{ sourceInfo.displayName }}, the default language</span>
         <input
           v-model="query"
           type="search"
           aria-label="Search titles"
           placeholder="Search titles"
-          class="ml-auto min-w-[200px] rounded-lg border-[1.5px] px-3 py-[7px] text-[13px] focus:border-primary focus:outline-none"
+          class="ml-auto min-w-[12.5rem] rounded-lg border-[1.5px] px-3 py-1.5 text-sm focus:border-primary focus:outline-none"
         />
       </div>
       <div class="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Filter by kind">
@@ -601,7 +601,7 @@ const storyText = (body: GuideBody | null | undefined) =>
           v-for="chip in [{ kind: 'ALL', label: 'All' }, ...KINDS] as { kind: 'ALL' | CatalogKind; label: string }[]"
           :key="chip.kind"
           type="button"
-          class="rounded-full border px-[13px] py-1.5 text-[11px]"
+          class="rounded-full border px-3 py-1.5 text-xs"
           :class="kindFilter === chip.kind ? 'border-primary bg-primary font-bold text-white' : 'bg-card font-semibold text-gray-700'"
           :aria-pressed="kindFilter === chip.kind"
           @click="kindFilter = chip.kind"
@@ -614,7 +614,7 @@ const storyText = (body: GuideBody | null | undefined) =>
           v-for="chip in (['ALL', 'missing', 'partial', 'complete'] as const)"
           :key="chip"
           type="button"
-          class="rounded-full border px-[13px] py-1.5 text-[11px]"
+          class="rounded-full border px-3 py-1.5 text-xs"
           :class="stateFilter === chip ? 'border-primary bg-primary font-bold text-white' : 'bg-card font-semibold text-gray-700'"
           :aria-pressed="stateFilter === chip"
           @click="stateFilter = chip"
@@ -623,7 +623,7 @@ const storyText = (body: GuideBody | null | undefined) =>
         </button>
         <button
           type="button"
-          class="rounded-full border px-[13px] py-1.5 text-[11px]"
+          class="rounded-full border px-3 py-1.5 text-xs"
           :class="aiFilter ? 'border-[#855400] bg-[#855400] font-bold text-white' : 'bg-card font-semibold text-gray-700'"
           :aria-pressed="aiFilter"
           @click="aiFilter = !aiFilter"
@@ -632,9 +632,9 @@ const storyText = (body: GuideBody | null | undefined) =>
         </button>
       </div>
 
-      <div v-if="loadError" role="alert" class="max-w-[640px] rounded-lg border border-l-[3px] border-l-destructive bg-card px-[18px] py-4">
-        <strong class="block text-[13px] font-bold text-destructive">The resources could not be loaded</strong>
-        <p class="mt-1 text-[13px] text-gray-700">{{ loadError.message }}</p>
+      <div v-if="loadError" role="alert" class="max-w-[40rem] rounded-lg border border-l-[3px] border-l-destructive bg-card px-4 py-4">
+        <strong class="block text-sm font-bold text-destructive">The resources could not be loaded</strong>
+        <p class="mt-1 text-sm text-gray-700">{{ loadError.message }}</p>
         <Button variant="outline" size="sm" class="mt-3" @click="load">Try again</Button>
       </div>
 
@@ -643,16 +643,16 @@ const storyText = (body: GuideBody | null | undefined) =>
         <section class="overflow-hidden rounded-lg border bg-card" aria-labelledby="matrix-heading">
           <h2 id="matrix-heading" class="sr-only">Translation state by language</h2>
           <div v-if="loading" class="animate-skeleton" role="status" aria-busy="true" aria-label="Loading resources">
-            <div v-for="n in 5" :key="n" class="border-b border-gray-100 px-[18px] py-4"><div class="h-[13px] w-1/2 rounded bg-[#e2e3e7]"></div></div>
+            <div v-for="n in 5" :key="n" class="border-b border-gray-100 px-4 py-4"><div class="h-[0.8125rem] w-1/2 rounded bg-[#e2e3e7]"></div></div>
           </div>
-          <p v-else-if="!rows.length" class="px-[18px] py-6 text-[13px] text-muted-foreground">
+          <p v-else-if="!rows.length" class="px-4 py-6 text-sm text-muted-foreground">
             {{ items.length ? "No resource matches the filters." : "There is no content to translate yet." }}
           </p>
           <div v-else class="max-h-[70vh] overflow-auto">
-            <table class="w-full border-collapse text-[13px]">
+            <table class="w-full border-collapse text-sm">
               <thead class="sticky top-0 bg-card">
                 <tr>
-                  <th class="th px-[18px] text-left">Resource</th>
+                  <th class="th px-4 text-left">Resource</th>
                   <th v-for="l in languages" :key="l.languageCode" class="th px-2 text-left" scope="col">
                     {{ l.languageCode }}<span v-if="l.isDefault" class="sr-only"> (default)</span>
                   </th>
@@ -660,18 +660,18 @@ const storyText = (body: GuideBody | null | undefined) =>
               </thead>
               <tbody>
                 <tr v-for="item in rows" :key="`${item.kind}:${item.id}`" :class="isSelected(item) ? 'bg-accent/50' : 'hover:bg-muted'">
-                  <th scope="row" class="td px-[18px] text-left font-normal">
-                    <button type="button" class="text-left text-[13px] font-semibold text-foreground hover:underline" @click="open(item)">{{ item.title }}</button>
-                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
+                  <th scope="row" class="td px-4 text-left font-normal">
+                    <button type="button" class="text-left text-sm font-semibold text-foreground hover:underline" @click="open(item)">{{ item.title }}</button>
+                    <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
                       <span>{{ kindLabel(item.kind).label }}</span>
-                      <span class="rounded-full px-[7px] py-[1px] font-bold uppercase tracking-[0.07em]" :style="statusChipStyle(item.status)">{{ item.status }}</span>
-                      <span v-if="item.hasWorkingCopy" class="rounded-full px-[7px] py-[1px] font-bold uppercase tracking-[0.07em]" :style="statusChipStyle('PENDING')">Pending changes</span>
+                      <span class="rounded-full px-1.5 py-px font-bold uppercase tracking-[0.07em]" :style="statusChipStyle(item.status)">{{ item.status }}</span>
+                      <span v-if="item.hasWorkingCopy" class="rounded-full px-1.5 py-px font-bold uppercase tracking-[0.07em]" :style="statusChipStyle('PENDING')">Pending changes</span>
                     </div>
                   </th>
                   <td v-for="l in languages" :key="l.languageCode" class="td px-2">
                     <button
                       type="button"
-                      class="flex items-center gap-1.5 whitespace-nowrap text-[11px] text-gray-700 disabled:cursor-default"
+                      class="flex items-center gap-1.5 whitespace-nowrap text-xs text-gray-700 disabled:cursor-default"
                       :disabled="l.isDefault"
                       :aria-label="`${item.title}, ${l.displayName}: ${cellText(item, l.languageCode)}${aiEntries(item, l.languageCode).length ? `, ${aiSummary(aiEntries(item, l.languageCode))}` : ''}${l.isDefault ? ' (default language)' : ', open'}`"
                       @click="open(item, l.languageCode)"
@@ -680,7 +680,7 @@ const storyText = (body: GuideBody | null | undefined) =>
                       {{ cellText(item, l.languageCode) }}
                       <span
                         v-if="aiEntries(item, l.languageCode).length"
-                        class="rounded-full px-[6px] py-[1px] text-[10px] font-bold"
+                        class="rounded-full px-1.5 py-px text-2xs font-bold"
                         :class="aiEntries(item, l.languageCode).some(unreviewed) ? 'bg-[rgba(154,98,0,0.1)] text-[#855400]' : 'bg-gray-100 text-gray-500'"
                         aria-hidden="true"
                       >
@@ -696,8 +696,8 @@ const storyText = (body: GuideBody | null | undefined) =>
 
         <!-- Editor -->
         <section class="rounded-lg border bg-card" aria-labelledby="editor-heading">
-          <div class="flex flex-wrap items-center gap-2.5 border-b px-[18px] py-3">
-            <h2 id="editor-heading" class="min-w-0 flex-1 truncate text-[14px] font-bold">
+          <div class="flex flex-wrap items-center gap-2.5 border-b px-4 py-3">
+            <h2 id="editor-heading" class="min-w-0 flex-1 truncate text-sm font-bold">
               {{ selected ? selected.title : "Choose a resource" }}
               <span v-if="selected && targetInfo" class="font-normal text-muted-foreground"> · {{ targetInfo.displayName }}</span>
             </h2>
@@ -705,16 +705,16 @@ const storyText = (body: GuideBody | null | undefined) =>
             <Button size="sm" :disabled="!dirty || saving || translating || !editable" @click="save">{{ saving ? "Saving…" : "Save" }}</Button>
           </div>
 
-          <p v-if="!selected" class="px-[18px] py-6 text-[13px] text-muted-foreground">
+          <p v-if="!selected" class="px-4 py-6 text-sm text-muted-foreground">
             Pick a resource in the table, or use “Next missing” to go through what still needs translating.
           </p>
-          <div v-else-if="opening" class="px-[18px] py-6 text-[13px] text-muted-foreground" aria-busy="true">Opening…</div>
-          <div v-else class="flex flex-col gap-4 px-[18px] py-4">
-            <div class="flex flex-wrap items-center gap-3 text-[12px]">
+          <div v-else-if="opening" class="px-4 py-6 text-sm text-muted-foreground" aria-busy="true">Opening…</div>
+          <div v-else class="flex flex-col gap-4 px-4 py-4">
+            <div class="flex flex-wrap items-center gap-3 text-xs">
               <RouterLink :to="editorLocation(project.id, selected)" class="font-bold text-primary no-underline hover:underline">Open in its editor</RouterLink>
               <button
                 type="button"
-                class="rounded-full border px-3 py-1 text-[11px] font-semibold"
+                class="rounded-full border px-3 py-1 text-xs font-semibold"
                 :class="aiReady && !translateReason && editable ? 'border-primary text-primary hover:bg-accent' : 'text-gray-400'"
                 :disabled="!aiReady || !!translateReason || !editable || translating || saving"
                 :aria-describedby="translateReason ? 'ai-reason' : aiStatus === 'MOCK' ? 'ai-mock' : undefined"
@@ -725,26 +725,26 @@ const storyText = (body: GuideBody | null | undefined) =>
               <span
                 v-if="aiStatus === 'MOCK' && !translateReason"
                 id="ai-mock"
-                class="rounded-full px-[7px] py-[1px] text-[10px] font-bold uppercase tracking-[0.07em]"
+                class="rounded-full px-1.5 py-px text-2xs font-bold uppercase tracking-[0.07em]"
                 :style="statusChipStyle('PENDING')"
                 title="The dev box's stand-in for the UNICHE AI gateway: its output only marks the source text, it is not a translation."
               >
                 Mock<span class="sr-only">: the dev box's stand-in for the AI gateway, not a real translation</span>
               </span>
-              <span v-if="translateReason" id="ai-reason" class="text-[11px] text-muted-foreground">{{ translateReason }}</span>
-              <span v-else-if="partsOf(selected).length > 1" class="text-[11px] text-muted-foreground">
+              <span v-if="translateReason" id="ai-reason" class="text-xs text-muted-foreground">{{ translateReason }}</span>
+              <span v-else-if="partsOf(selected).length > 1" class="text-xs text-muted-foreground">
                 Translates the texts{{ selected.stops?.length ? ", every stop" : "" }}{{ selected.blocks?.length ? ", and every story block" : "" }}.
               </span>
             </div>
 
             <!-- AI markers: the open language in full (own texts here, stops and story at their place), the others by name -->
             <AiMarker v-if="selectedAi" :entry="selectedAi" :reviewing="reviewing" :disabled="!editable" @review="review('self')" />
-            <div v-if="languages.some((l) => l.languageCode !== target && aiEntries(selected!, l.languageCode).length)" class="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+            <div v-if="languages.some((l) => l.languageCode !== target && aiEntries(selected!, l.languageCode).length)" class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
               Other languages:
               <template v-for="l in languages" :key="l.languageCode">
                 <span
                   v-if="l.languageCode !== target && aiEntries(selected, l.languageCode).length"
-                  class="rounded-full px-[7px] py-[1px] font-bold"
+                  class="rounded-full px-1.5 py-px font-bold"
                   :class="aiEntries(selected, l.languageCode).some(unreviewed) ? 'bg-[rgba(154,98,0,0.1)] text-[#855400]' : 'bg-gray-100 text-gray-500'"
                 >
                   {{ l.languageCode }}: {{ aiSummary(aiEntries(selected, l.languageCode)) }}
@@ -755,28 +755,28 @@ const storyText = (body: GuideBody | null | undefined) =>
             <div
               v-if="selected.status === 'ACTIVE'"
               role="status"
-              class="rounded-lg border-l-[3px] border-l-[#855400] bg-[rgba(154,98,0,0.07)] px-3.5 py-2.5 text-[12px] text-gray-700"
+              class="rounded-lg border-l-[3px] border-l-[#855400] bg-[rgba(154,98,0,0.07)] px-3.5 py-2.5 text-xs text-gray-700"
             >
               This {{ kindLabel(selected.kind).noun }} is active. Saved translations become pending changes; visitors see
               them once you apply the changes in its editor.
             </div>
-            <div v-if="selected.status === 'ARCHIVED'" class="text-[12px] text-muted-foreground">Archived: restore it to translate it.</div>
-            <div v-if="errorSummary" role="alert" class="rounded-lg border border-l-[3px] border-l-destructive px-3.5 py-2.5 text-[12px] text-destructive">
+            <div v-if="selected.status === 'ARCHIVED'" class="text-xs text-muted-foreground">Archived: restore it to translate it.</div>
+            <div v-if="errorSummary" role="alert" class="rounded-lg border border-l-[3px] border-l-destructive px-3.5 py-2.5 text-xs text-destructive">
               {{ errorSummary }}
             </div>
 
             <!-- Resource fields -->
             <div v-for="field in selected.fields" :key="field.key" class="grid gap-x-4 gap-y-1 md:grid-cols-2">
               <div class="min-w-0">
-                <div class="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                <div class="text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
                   {{ field.label }} <span class="font-normal normal-case tracking-normal">· {{ sourceInfo?.displayName }}</span>
                 </div>
-                <p class="mt-1 whitespace-pre-wrap break-words text-[13px]" :class="selected.texts[defaultLanguage ?? '']?.[field.key] ? 'text-gray-800' : 'italic text-muted-foreground'">
+                <p class="mt-1 whitespace-pre-wrap break-words text-sm" :class="selected.texts[defaultLanguage ?? '']?.[field.key] ? 'text-gray-800' : 'italic text-muted-foreground'">
                   {{ selected.texts[defaultLanguage ?? ""]?.[field.key] || "Empty" }}
                 </p>
               </div>
               <div class="min-w-0">
-                <label :for="`tx-${field.key}`" class="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+                <label :for="`tx-${field.key}`" class="text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">
                   {{ field.label }} <span class="font-normal normal-case tracking-normal">· {{ targetInfo?.displayName }}</span>
                 </label>
                 <textarea
@@ -786,7 +786,7 @@ const storyText = (body: GuideBody | null | undefined) =>
                   :readonly="!editable"
                   :dir="targetInfo?.direction === 'RTL' ? 'rtl' : 'ltr'"
                   rows="3"
-                  class="field-input mt-1 w-full text-[13px]"
+                  class="field-input mt-1 w-full text-sm"
                   :class="{ invalid: fieldError(field.key) }"
                   :aria-describedby="field.helper ? `tx-${field.key}-help` : undefined"
                 ></textarea>
@@ -796,19 +796,19 @@ const storyText = (body: GuideBody | null | undefined) =>
                   v-model="form.texts[field.key]"
                   :readonly="!editable"
                   :dir="targetInfo?.direction === 'RTL' ? 'rtl' : 'ltr'"
-                  class="field-input mt-1 w-full text-[13px]"
+                  class="field-input mt-1 w-full text-sm"
                   :class="{ invalid: fieldError(field.key) }"
                   :aria-describedby="field.helper ? `tx-${field.key}-help` : undefined"
                 />
-                <p v-if="field.helper" :id="`tx-${field.key}-help`" class="mt-0.5 text-[11px] text-muted-foreground">{{ field.helper }}</p>
-                <p v-if="fieldError(field.key)" class="mt-0.5 text-[11px] font-semibold text-destructive">⚠ {{ fieldError(field.key) }}</p>
+                <p v-if="field.helper" :id="`tx-${field.key}-help`" class="mt-0.5 text-xs text-muted-foreground">{{ field.helper }}</p>
+                <p v-if="fieldError(field.key)" class="mt-0.5 text-xs font-semibold text-destructive">⚠ {{ fieldError(field.key) }}</p>
               </div>
             </div>
 
             <!-- Guide story, block by block (DECISIONS.md D-031) -->
             <div v-if="selected.blocks && targetInfo" class="flex flex-col gap-3 border-t pt-4">
-              <h3 class="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Story</h3>
-              <p v-if="!selected.blocks.length" class="text-[12px] text-muted-foreground">
+              <h3 class="text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">Story</h3>
+              <p v-if="!selected.blocks.length" class="text-xs text-muted-foreground">
                 This guide has no story yet: write it in the default language in its editor first.
               </p>
               <div
@@ -826,16 +826,16 @@ const storyText = (body: GuideBody | null | undefined) =>
                   @review="review(`block:${block.id}`)"
                 />
                 <div class="min-w-0">
-                  <div class="text-[11px] font-semibold text-muted-foreground">
+                  <div class="text-xs font-semibold text-muted-foreground">
                     {{ index + 1 }}. {{ block.type === "TEXT" ? "Text" : `Reference: ${block.title}` }} · {{ sourceInfo?.languageCode }}
                   </div>
                   <template v-if="block.type === 'TEXT'">
                     <template v-if="storyText(block.bodies[defaultLanguage ?? '']).length">
-                      <p v-for="(line, i) in storyText(block.bodies[defaultLanguage ?? ''])" :key="i" class="mt-1 whitespace-pre-wrap text-[13px] text-gray-800">{{ line }}</p>
+                      <p v-for="(line, i) in storyText(block.bodies[defaultLanguage ?? ''])" :key="i" class="mt-1 whitespace-pre-wrap text-sm text-gray-800">{{ line }}</p>
                     </template>
-                    <p v-else class="mt-1 text-[13px] italic text-muted-foreground">Empty</p>
+                    <p v-else class="mt-1 text-sm italic text-muted-foreground">Empty</p>
                   </template>
-                  <p v-else class="mt-1 whitespace-pre-wrap text-[13px]" :class="block.captions[defaultLanguage ?? ''] ? 'text-gray-800' : 'italic text-muted-foreground'">
+                  <p v-else class="mt-1 whitespace-pre-wrap text-sm" :class="block.captions[defaultLanguage ?? ''] ? 'text-gray-800' : 'italic text-muted-foreground'">
                     {{ block.captions[defaultLanguage ?? ""] || "No caption" }}
                   </p>
                 </div>
@@ -855,7 +855,7 @@ const storyText = (body: GuideBody | null | undefined) =>
                     @uploaded="assets.unshift($event)"
                   />
                   <template v-else>
-                    <label :for="`caption-${block.id}`" class="text-[11px] font-semibold text-muted-foreground">
+                    <label :for="`caption-${block.id}`" class="text-xs font-semibold text-muted-foreground">
                       Caption · {{ targetInfo.languageCode }}
                     </label>
                     <textarea
@@ -864,12 +864,12 @@ const storyText = (body: GuideBody | null | undefined) =>
                       :readonly="!editable"
                       :dir="targetInfo.direction === 'RTL' ? 'rtl' : 'ltr'"
                       rows="2"
-                      class="field-input w-full text-[13px]"
+                      class="field-input w-full text-sm"
                       :class="{ invalid: blockError(block.id)('caption') }"
                       :aria-invalid="blockError(block.id)('caption') ? 'true' : undefined"
                       :aria-describedby="blockError(block.id)('caption') ? `caption-${block.id}-error` : undefined"
                     ></textarea>
-                    <p v-if="blockError(block.id)('caption')" :id="`caption-${block.id}-error`" class="mt-0.5 text-[11px] font-semibold text-destructive">
+                    <p v-if="blockError(block.id)('caption')" :id="`caption-${block.id}-error`" class="mt-0.5 text-xs font-semibold text-destructive">
                       ⚠ {{ blockError(block.id)('caption') }}
                     </p>
                   </template>
@@ -879,9 +879,9 @@ const storyText = (body: GuideBody | null | undefined) =>
 
             <!-- Route stops -->
             <div v-if="selected.stops?.length" class="flex flex-col gap-3 border-t pt-4">
-              <h3 class="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground">Stops</h3>
+              <h3 class="text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">Stops</h3>
               <div v-for="(stop, index) in selected.stops" :key="stop.id ?? index" class="rounded-md border px-3.5 py-3">
-                <div class="mb-2 text-[13px] font-semibold">{{ index + 1 }}. {{ stop.title }}</div>
+                <div class="mb-2 text-sm font-semibold">{{ index + 1 }}. {{ stop.title }}</div>
                 <AiMarker
                   v-if="stop.id && aiOf(selected, target, `stop:${stop.id}`)"
                   class="mb-2"
@@ -891,16 +891,16 @@ const storyText = (body: GuideBody | null | undefined) =>
                   :disabled="!editable"
                   @review="review(`stop:${stop.id}`)"
                 />
-                <p v-if="!stop.id" class="text-[12px] text-muted-foreground">Added in the pending changes only: translate it after applying them.</p>
+                <p v-if="!stop.id" class="text-xs text-muted-foreground">Added in the pending changes only: translate it after applying them.</p>
                 <div v-for="field in STOP_FIELDS" v-else :key="field.key" class="mb-2 grid gap-x-4 gap-y-1 md:grid-cols-2">
                   <div class="min-w-0">
-                    <div class="text-[11px] font-semibold text-muted-foreground">{{ field.label }} · {{ sourceInfo?.languageCode }}</div>
-                    <p class="whitespace-pre-wrap text-[13px]" :class="stop.texts[defaultLanguage ?? '']?.[field.key] ? 'text-gray-800' : 'italic text-muted-foreground'">
+                    <div class="text-xs font-semibold text-muted-foreground">{{ field.label }} · {{ sourceInfo?.languageCode }}</div>
+                    <p class="whitespace-pre-wrap text-sm" :class="stop.texts[defaultLanguage ?? '']?.[field.key] ? 'text-gray-800' : 'italic text-muted-foreground'">
                       {{ stop.texts[defaultLanguage ?? ""]?.[field.key] || "Empty" }}
                     </p>
                   </div>
                   <div class="min-w-0">
-                    <label :for="`stop-${stop.id}-${field.key}`" class="text-[11px] font-semibold text-muted-foreground">
+                    <label :for="`stop-${stop.id}-${field.key}`" class="text-xs font-semibold text-muted-foreground">
                       {{ field.label }} · {{ targetInfo?.languageCode }}
                     </label>
                     <textarea
@@ -909,7 +909,7 @@ const storyText = (body: GuideBody | null | undefined) =>
                       v-model="form.stops[stop.id!][field.key]"
                       :readonly="!editable"
                       rows="2"
-                      class="field-input w-full text-[13px]"
+                      class="field-input w-full text-sm"
                       :class="{ invalid: fieldError(field.key, index) }"
                     ></textarea>
                     <input
@@ -917,11 +917,11 @@ const storyText = (body: GuideBody | null | undefined) =>
                       :id="`stop-${stop.id}-${field.key}`"
                       v-model="form.stops[stop.id!][field.key]"
                       :readonly="!editable"
-                      class="field-input w-full text-[13px]"
+                      class="field-input w-full text-sm"
                       :class="{ invalid: fieldError(field.key, index) }"
                     />
-                    <p v-if="field.helper" class="mt-0.5 text-[11px] text-muted-foreground">{{ field.helper }}</p>
-                    <p v-if="fieldError(field.key, index)" class="mt-0.5 text-[11px] font-semibold text-destructive">⚠ {{ fieldError(field.key, index) }}</p>
+                    <p v-if="field.helper" class="mt-0.5 text-xs text-muted-foreground">{{ field.helper }}</p>
+                    <p v-if="fieldError(field.key, index)" class="mt-0.5 text-xs font-semibold text-destructive">⚠ {{ fieldError(field.key, index) }}</p>
                   </div>
                 </div>
               </div>
