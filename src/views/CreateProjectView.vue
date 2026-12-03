@@ -20,6 +20,7 @@ import {
   type ApplicationTemplate,
   type StylePreset,
 } from "@/platform/templates";
+import { groupsForTemplate, STYLE_GROUPS, STYLE_GUIDE, type StyleGroup, type StyleGuide } from "@/workspace/styleGuide";
 import { KNOWN_LANGUAGES } from "@/lib/languageCatalogue";
 import { SLUG_PATTERN, slugify } from "@/lib/format";
 import { canCreateProjects, manageableOrganisations, projectsState, upsertProject } from "@/stores/projects";
@@ -289,6 +290,27 @@ const DENSITY: Record<string, { pad: string; gap: string; label: string }> = {
   REGULAR: { pad: "12px 13px", gap: "9px", label: "Regular" },
   SPACIOUS: { pad: "16px 17px", gap: "13px", label: "Spacious" },
 };
+
+/** What a preset is for (D-116); a preset the guide does not know falls back to its own description. */
+function guideOf(p: StylePreset): StyleGuide {
+  return STYLE_GUIDE[p.key] ?? { group: "OTHER" as StyleGroup, bestFor: p.description, why: p.description };
+}
+/** The Template's presets by kind of place, the groups that fit the Template first; unknown presets last. */
+const styleGroups = computed(() => {
+  const t = template.value;
+  if (!t) return [];
+  const order = groupsForTemplate(t.key);
+  const groups = order
+    .map((key, i) => {
+      const meta = STYLE_GROUPS.find((g) => g.key === key)!;
+      return { ...meta, fits: i === 0 && fitsTemplate(t.key), presets: t.stylePresets.filter((p) => guideOf(p).group === key) };
+    })
+    .filter((g) => g.presets.length);
+  const other = t.stylePresets.filter((p) => !STYLE_GUIDE[p.key]);
+  if (other.length) groups.push({ key: "OTHER" as StyleGroup, label: "Other styles", hint: "", fits: false, presets: other });
+  return groups;
+});
+const fitsTemplate = (key: string) => key.startsWith("museum") || key.startsWith("outdoor") || key.startsWith("multi-region");
 
 function presetSummary(p: StylePreset): string {
   return `${fontFamily(p.headingFont)} and ${fontFamily(p.bodyFont)} · ${RADIUS[p.cornerRadius]?.label ?? p.cornerRadius} corners · ${
@@ -729,48 +751,74 @@ function close() {
             <h3 id="style-label" class="mb-2.5 text-xs font-extrabold uppercase tracking-[0.08em] text-gray-700">Style</h3>
             <div class="flex flex-wrap items-start gap-4">
               <div class="flex min-w-[min(100%,20rem)] flex-[1_1_20rem] flex-col gap-2.5">
-                <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.75rem),1fr))] gap-2" role="group" aria-labelledby="style-label">
-                  <button
-                    v-for="p in template.stylePresets"
-                    :key="p.key"
-                    type="button"
-                    :aria-pressed="p.key === presetKey"
-                    :aria-label="`${p.name}${p.suggested ? ', suggested' : ''}: ${presetSummary(p)}`"
-                    :title="`${p.name} — ${presetSummary(p)}`"
-                    class="flex flex-col overflow-hidden rounded-lg border-[1.5px] bg-card p-0 text-left"
-                    :class="p.key === presetKey ? 'border-primary shadow-[0_0_0_2.5px_rgba(76,29,139,0.16)]' : 'border-gray-200'"
-                    @click="choosePreset(p.key)"
-                  >
-                    <span
-                      class="flex w-full items-center gap-1 px-2 pb-2 pt-2"
-                      :style="{
-                        background: p.primaryColor,
-                        borderRadius: p.cornerRadius === 'SHARP' ? '0' : '7px 7px 0 0',
-                      }"
-                    >
-                      <span class="text-base font-bold leading-none" :style="{ fontFamily: `'${fontFamily(p.headingFont)}', serif`, color: inkOn(p.primaryColor) }">Aa</span>
-                      <span class="ml-auto flex gap-0.5" aria-hidden="true">
-                        <span class="h-2.5 w-2.5 border border-black/10" :style="{ background: p.backgroundColor, borderRadius: p.cornerRadius === 'SHARP' ? '1px' : '999px' }"></span>
-                        <span class="h-2.5 w-2.5 border border-black/10" :style="{ background: p.textColor, borderRadius: p.cornerRadius === 'SHARP' ? '1px' : '999px' }"></span>
-                      </span>
-                    </span>
-                    <span class="flex w-full flex-col px-2 pb-2 pt-1.5" :class="p.key === presetKey ? 'bg-primary/[0.05]' : ''">
-                      <span class="text-xs font-bold leading-tight">{{ p.name }}</span>
-                      <span class="text-2xs font-extrabold uppercase tracking-[0.06em]" :class="p.key === presetKey ? 'text-primary' : 'text-muted-foreground'">
-                        {{ p.key === presetKey ? "Selected" : p.suggested ? "Suggested" : " " }}
-                      </span>
-                    </span>
-                  </button>
+                <!-- D-116: grouped by the kind of place, the groups that fit the Template first, each saying what it is for. -->
+                <div class="flex flex-col gap-4" role="group" aria-labelledby="style-label">
+                  <section v-for="g in styleGroups" :key="g.key" :aria-label="g.label">
+                    <div class="mb-1.5 flex flex-wrap items-baseline gap-x-2">
+                      <h4 class="text-sm font-bold">{{ g.label }}</h4>
+                      <span class="text-xs text-muted-foreground">{{ g.hint }}</span>
+                      <span v-if="g.fits" class="rounded-full bg-primary/10 px-2 py-0.5 text-2xs font-bold text-primary">Fits {{ template.name }}</span>
+                    </div>
+                    <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
+                      <button
+                        v-for="p in g.presets"
+                        :key="p.key"
+                        type="button"
+                        :aria-pressed="p.key === presetKey"
+                        :aria-label="`${p.name}${p.suggested ? ', suggested' : ''}: ${guideOf(p).bestFor}. ${presetSummary(p)}`"
+                        class="flex overflow-hidden rounded-lg border-[1.5px] bg-card p-0 text-left transition-colors hover:border-primary/60"
+                        :class="p.key === presetKey ? 'border-primary shadow-[0_0_0_2.5px_rgba(76,29,139,0.16)]' : 'border-gray-200'"
+                        @click="choosePreset(p.key)"
+                      >
+                        <span
+                          class="flex w-[4.25rem] shrink-0 flex-col items-center justify-center gap-1.5 py-3"
+                          :style="{ background: p.primaryColor }"
+                          aria-hidden="true"
+                        >
+                          <span class="text-xl font-bold leading-none" :style="{ fontFamily: `'${fontFamily(p.headingFont)}', serif`, color: inkOn(p.primaryColor) }">Aa</span>
+                          <span class="flex gap-0.5">
+                            <span class="h-2.5 w-2.5 border border-black/10" :style="{ background: p.secondaryColor, borderRadius: p.cornerRadius === 'SHARP' ? '1px' : '999px' }"></span>
+                            <span class="h-2.5 w-2.5 border border-black/10" :style="{ background: p.backgroundColor, borderRadius: p.cornerRadius === 'SHARP' ? '1px' : '999px' }"></span>
+                            <span class="h-2.5 w-2.5 border border-black/10" :style="{ background: p.textColor, borderRadius: p.cornerRadius === 'SHARP' ? '1px' : '999px' }"></span>
+                          </span>
+                        </span>
+                        <span class="flex min-w-0 flex-1 flex-col gap-0.5 px-3 py-2.5" :class="p.key === presetKey ? 'bg-primary/[0.05]' : ''">
+                          <span class="flex items-center gap-1.5">
+                            <span class="text-sm font-bold leading-tight">{{ p.name }}</span>
+                            <span v-if="p.key === presetKey" class="text-2xs font-extrabold uppercase tracking-[0.06em] text-primary">Selected</span>
+                            <span v-else-if="p.suggested" class="text-2xs font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Suggested</span>
+                          </span>
+                          <span class="text-xs font-semibold text-gray-800">{{ guideOf(p).bestFor }}</span>
+                          <span class="text-2xs leading-snug text-muted-foreground">{{ presetSummary(p) }}</span>
+                        </span>
+                      </button>
+                    </div>
+                  </section>
                 </div>
-                <p v-if="preset" class="text-xs text-muted-foreground">
-                  <strong class="text-foreground">{{ preset.name }}</strong> · {{ presetSummary(preset) }}. {{ preset.description }}
-                </p>
               </div>
 
-              <figure v-if="preset" class="w-[12.5rem] flex-shrink-0" aria-label="Preview of the Home Page in the chosen style">
+              <!--
+                D-117: the chosen style stays in view beside the list (pinned while it scrolls), so a choice low in the list
+                shows at once, with what the style is for, its type, colours and shapes, and the Home Page in it.
+              -->
+              <figure
+                v-if="preset"
+                class="w-full flex-shrink-0 self-start rounded-xl border bg-card p-4 shadow-sm md:sticky md:top-4 md:w-[17.5rem]"
+                aria-live="polite"
+                aria-label="The chosen style"
+              >
+                <p class="text-2xs font-extrabold uppercase tracking-[0.1em] text-primary">Your style</p>
+                <p class="mt-0.5 text-lg font-bold leading-tight">{{ preset.name }}</p>
+                <p v-if="STYLE_GROUPS.find((g) => g.key === guideOf(preset!).group)" class="text-xs text-muted-foreground">
+                  {{ STYLE_GROUPS.find((g) => g.key === guideOf(preset!).group)?.label }}
+                </p>
+                <p class="mt-2 text-sm font-semibold leading-snug">{{ guideOf(preset).bestFor }}</p>
+                <p class="mt-0.5 text-xs leading-snug text-gray-700">{{ guideOf(preset).why }}</p>
+
                 <div
-                  class="overflow-hidden border border-black/10 shadow-sm"
+                  class="mt-3 overflow-hidden border border-black/10 shadow-sm"
                   :style="{ background: preset.backgroundColor, borderRadius: RADIUS[preset.cornerRadius]?.card === '0px' ? '2px' : '12px', fontFamily: `'${fontFamily(preset.bodyFont)}', sans-serif` }"
+                  aria-hidden="true"
                 >
                   <div class="flex items-center gap-1.5 px-2.5 py-2" :style="{ background: preset.primaryColor, color: inkOn(preset.primaryColor) }">
                     <span class="min-w-0 flex-1 truncate text-xs font-bold" :style="{ fontFamily: `'${fontFamily(preset.headingFont)}', serif` }">
@@ -779,22 +827,46 @@ function close() {
                     <span v-if="chosenLanguages.length > 1" class="rounded-full border border-current px-1.5 text-2xs font-bold">{{ defaultLanguage }} ▾</span>
                   </div>
                   <div class="flex flex-col p-2.5" :style="{ gap: DENSITY[preset.density]?.gap, color: preset.textColor }">
-                    <span class="text-sm font-bold" :style="{ fontFamily: `'${fontFamily(preset.headingFont)}', serif` }">Home</span>
+                    <span class="text-base font-bold leading-tight" :style="{ fontFamily: `'${fontFamily(preset.headingFont)}', serif` }">Welcome</span>
+                    <span class="text-2xs leading-snug opacity-80">Start with the highlights, or let a route guide you.</span>
                     <span
-                      v-for="n in 2"
-                      :key="n"
-                      class="block border border-black/10"
-                      :style="{ borderRadius: RADIUS[preset.cornerRadius]?.card, padding: DENSITY[preset.density]?.pad, background: preset.backgroundColor }"
+                      v-for="label in ['Highlights', 'Plan your visit']"
+                      :key="label"
+                      class="block border border-black/10 text-xs font-semibold"
+                      :style="{ borderRadius: RADIUS[preset.cornerRadius]?.card, padding: DENSITY[preset.density]?.pad, background: preset.backgroundColor, fontFamily: `'${fontFamily(preset.headingFont)}', serif` }"
                     >
-                      <span class="block h-1.5 w-3/4 rounded-sm" :style="{ background: preset.textColor, opacity: 0.18 }"></span>
+                      {{ label }}
                     </span>
-                    <span class="inline-block self-start rounded-full px-2 py-0.5 text-2xs font-bold" :style="{ background: preset.secondaryColor, color: inkOn(preset.secondaryColor) }">
+                    <span class="inline-block self-start rounded-full px-2.5 py-1 text-2xs font-bold" :style="{ background: preset.secondaryColor, color: inkOn(preset.secondaryColor) }">
                       Explore
                     </span>
                   </div>
                 </div>
-                <figcaption class="mt-1.5 text-xs leading-snug text-muted-foreground">
-                  {{ surfacesToSend.join(" · ") || "No surface" }} · the Home Page in {{ preset.name }}, before any content.
+
+                <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs">
+                  <dt class="text-muted-foreground">Headings</dt>
+                  <dd class="truncate font-semibold" :style="{ fontFamily: `'${fontFamily(preset.headingFont)}', serif` }">{{ fontFamily(preset.headingFont) }}</dd>
+                  <dt class="text-muted-foreground">Text</dt>
+                  <dd class="truncate" :style="{ fontFamily: `'${fontFamily(preset.bodyFont)}', sans-serif` }">{{ fontFamily(preset.bodyFont) }}</dd>
+                  <dt class="text-muted-foreground">Colours</dt>
+                  <dd class="flex flex-wrap gap-1.5">
+                    <span
+                      v-for="c in [['Main', preset.primaryColor], ['Accent', preset.secondaryColor], ['Background', preset.backgroundColor], ['Text', preset.textColor]]"
+                      :key="c[0]"
+                      class="inline-flex items-center gap-1"
+                      :title="`${c[0]} ${c[1]}`"
+                    >
+                      <span class="h-3.5 w-3.5 rounded-full border border-black/15" :style="{ background: c[1] }" aria-hidden="true"></span>
+                      <span class="text-2xs text-muted-foreground">{{ c[0] }}</span>
+                    </span>
+                  </dd>
+                  <dt class="text-muted-foreground">Shape</dt>
+                  <dd>{{ RADIUS[preset.cornerRadius]?.label ?? preset.cornerRadius }} corners · {{ DENSITY[preset.density]?.label ?? preset.density }} spacing</dd>
+                  <dt class="text-muted-foreground">Surfaces</dt>
+                  <dd>{{ surfacesToSend.length ? surfacesToSend.map((s) => s.charAt(0) + s.slice(1).toLowerCase()).join(", ") : "None yet" }}</dd>
+                </dl>
+                <figcaption class="mt-2 text-2xs leading-snug text-muted-foreground">
+                  The Home Page before any content. Colours, fonts and the menu can be changed later in App settings.
                 </figcaption>
               </figure>
             </div>
