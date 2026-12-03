@@ -1,8 +1,13 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useRoute } from "vue-router";
 import { onClickOutside, onKeyStroke } from "@vueuse/core";
 import ProjectSwitcher from "@/components/ProjectSwitcher.vue";
 import { logout, session } from "@/platform/auth";
+
+// The welcome page is the Project picker, so it needs no switcher in the header (D-110).
+const route = useRoute();
+const onPicker = computed(() => route.name === "home");
 
 const menuOpen = ref(false);
 const menuRoot = ref<HTMLElement | null>(null);
@@ -35,7 +40,7 @@ function openHelp() {}
     </span>
 
     <!-- Below 768 pixels the switcher takes its own row under the brand and the avatar, keeping the fixed header low (D-062). -->
-    <ProjectSwitcher v-if="session.status === 'authenticated'" class="max-md:order-last max-md:ml-0 max-md:basis-full" />
+    <ProjectSwitcher v-if="session.status === 'authenticated' && !onPicker" class="max-md:order-last max-md:ml-0 max-md:basis-full" />
 
     <div v-if="session.user" class="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
       <button
