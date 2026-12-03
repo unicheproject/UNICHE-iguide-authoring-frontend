@@ -51,7 +51,8 @@ watch(
     >
       Skip to content
     </a>
-    <AppHeader v-if="!bare" />
+    <!-- The sign-in screen carries its own brand bar (D-118). -->
+    <AppHeader v-if="!bare && session.status !== 'unauthenticated'" />
     <OfflineBanner v-if="!bare && session.status === 'authenticated'" />
     <!-- The page's <main> fills this and scrolls; a screen without one (sign-in) scrolls here. -->
     <div class="flex min-h-0 flex-1 items-stretch overflow-y-auto">

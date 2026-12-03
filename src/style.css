@@ -45,26 +45,17 @@
     @apply border-border;
   }
   /*
-   * The root size every rem follows (D-079): the whole CMS scales from here, by screen width. Percentages, so a reader
-   * who raised the browser's default font size still gets larger text. Laptops, where the CMS is mostly used, get the
-   * smallest step; phones and tablets keep the full size so text stays readable on a small physical screen.
+   * The root size every rem follows (D-079, D-122): the whole CMS scales from here. Percentages, so a reader who raised
+   * the browser's default font size still gets larger text. From tablets up the CMS has one size, the owner's
+   * reference (what 90 % zoom showed at 15 px): 13.5 px at 100 % zoom; phones keep the full size so text stays readable
+   * on a small physical screen.
    */
   html {
     font-size: 100%;
   }
-  @media (min-width: 1024px) {
+  @media (min-width: 768px) {
     html {
-      font-size: 87.5%;
-    }
-  }
-  @media (min-width: 1536px) {
-    html {
-      font-size: 93.75%;
-    }
-  }
-  @media (min-width: 1920px) {
-    html {
-      font-size: 100%;
+      font-size: 84.375%;
     }
   }
   body {
@@ -207,4 +198,158 @@
    escape it and make the whole document scroll as well. */
 .app-shell main {
   position: relative;
+}
+
+/*
+ * Visitor-map look (D-086), drawn by `components/map/mapStyle.ts`: pins with their name underneath, white rounded
+ * controls, and the legend pill. Marker parts stay in pixels, as every map marker does (D-079).
+ */
+.ig-pin-host {
+  background: none;
+  border: 0;
+}
+.ig-pin {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--ig-pin);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(17, 24, 39, 0.28);
+  box-sizing: border-box;
+}
+.ig-pin__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+}
+.ig-pin--place {
+  background: #fff;
+  border: 2.5px solid var(--ig-pin);
+}
+.ig-pin--place .ig-pin__dot {
+  background: var(--ig-pin);
+}
+.ig-pin__number {
+  font: 800 11px/1 Montserrat, sans-serif;
+  color: #fff;
+}
+.ig-pin.is-selected {
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--ig-pin) 22%, transparent),
+    0 2px 8px rgba(17, 24, 39, 0.3);
+}
+.ig-pin.is-selected .ig-pin__dot {
+  width: 8px;
+  height: 8px;
+}
+.ig-pin.is-muted {
+  background: #9ca3af;
+  border: 2px dashed #4b5563;
+}
+.ig-pin__badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  color: #4b5563;
+  font: 800 10px/14px Montserrat, sans-serif;
+  text-align: center;
+}
+.ig-pin__label {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 11px/1.2 Montserrat, sans-serif;
+  color: #374151;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 2px #fff,
+    0 0 3px #fff;
+  pointer-events: none;
+}
+.leaflet-marker-icon.ig-pin-host:focus-visible {
+  outline: none;
+}
+.leaflet-marker-icon.ig-pin-host:focus-visible .ig-pin {
+  outline: 2px solid #111827;
+  outline-offset: 3px;
+}
+.ig-map-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ig-map-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ig-map-button {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: #111827;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.16);
+}
+.ig-map-button:hover {
+  background: #f7f7f5;
+}
+.ig-map-button.is-primary {
+  background: #4c1d8b;
+  color: #fff;
+}
+.ig-map-button.is-primary:hover {
+  background: #5b2aa3;
+}
+.ig-map-button:focus-visible {
+  outline: 2px solid #111827;
+  outline-offset: 2px;
+}
+.ig-map-legend {
+  display: flex;
+  gap: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  padding: 4px 10px;
+  box-shadow: 0 1px 4px rgba(17, 24, 39, 0.12);
+  font: 500 11px/16px Montserrat, sans-serif;
+  color: #374151;
+}
+.ig-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.ig-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.ig-legend-dot.is-hollow {
+  border: 2px solid;
+  background: #fff;
+}
+.ig-legend-route {
+  width: 16px;
+  border-top: 2.5px dotted #c2571a;
+}
+.leaflet-control-attribution {
+  border-radius: 999px 0 0 0;
+  font-size: 10px;
 }
