@@ -8,7 +8,7 @@ import { expectGradientTextContrast, expectNoAxeViolations } from "./support/a11
  * returns to the button that opened it).
  */
 const LISTS = [
-  { path: "places", heading: /^Places$/, create: /^New place$/ },
+  { path: "places", heading: /^Spatial Areas$/, create: /^New area$/ },
   { path: "pois", heading: /^Points of Interest$/i, create: /^New point of interest$/ },
   { path: "routes", heading: /^Routes$/, create: /^New route$/ },
   { path: "guides", heading: /^Guides$/, create: /^New guide$/ },
@@ -67,7 +67,8 @@ for (const list of LISTS.filter((l) => l.path !== "maps")) {
     await expect.poll(() => menu.evaluate((d) => d.contains(d.ownerDocument.activeElement))).toBe(true);
     await expectNoAxeViolations(page, `${list.path} filter menu`);
 
-    // The first group is Type on Media and Status elsewhere; ArrowRight moves its choice off "All".
+    // The first group is Type on Media and Status elsewhere; ArrowRight moves its choice off the default ("All",
+    // or "All but archived", D-099).
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();

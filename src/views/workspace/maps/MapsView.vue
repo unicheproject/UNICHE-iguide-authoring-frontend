@@ -18,6 +18,7 @@ import { referenceLink } from "@/workspace/referenceLinks";
 import { findSection } from "@/workspace/sections";
 import { useProjectLanguages } from "@/workspace/useProjectLanguages";
 import { useStatusActions } from "@/workspace/useStatusActions";
+import { notArchived } from "@/workspace/listFilters";
 import NewMapDialog from "./NewMapDialog.vue";
 
 const section = findSection("maps")!;
@@ -27,6 +28,10 @@ const projectId = computed(() => project.value.id);
 const { defaultLanguage } = useProjectLanguages(projectId);
 
 const maps = ref<GeoMap[]>([]);
+// Archived maps stay out of the default view (D-099), one click away.
+const showArchived = ref(false);
+const shownMaps = computed(() => (showArchived.value ? maps.value : maps.value.filter(notArchived)));
+const archivedCount = computed(() => maps.value.length - maps.value.filter(notArchived).length);
 const places = ref<Place[]>([]);
 const placeableCount = ref(0);
 const loading = ref(true);
@@ -106,8 +111,9 @@ function onCreated(m: GeoMap) {
       <div v-if="loading" class="animate-skeleton" role="status" aria-busy="true" aria-label="Loading maps">
         <div v-for="n in 2" :key="n" class="border-b border-gray-100 px-4 py-4"><div class="h-[0.8125rem] w-1/3 rounded bg-[#e2e3e7]"></div></div>
       </div>
-      <ul v-else-if="maps.length">
-        <li v-for="m in maps" :key="m.id" class="flex flex-wrap items-center gap-3 border-b border-gray-100 px-4 py-3.5 last:border-b-0 hover:bg-muted">
+      <template v-else-if="maps.length">
+      <ul>
+        <li v-for="m in shownMaps" :key="m.id" class="flex flex-wrap items-center gap-3 border-b border-gray-100 px-4 py-3.5 last:border-b-0 hover:bg-muted">
           <div class="min-w-[min(100%,16.25rem)] flex-1">
             <RouterLink :to="{ name: 'map-editor', params: { projectId, mapId: m.id } }" class="text-sm font-semibold text-foreground no-underline hover:underline">
               {{ m.internalName }}
@@ -141,6 +147,12 @@ function onCreated(m: GeoMap) {
           </button>
         </li>
       </ul>
+      <div v-if="archivedCount" class="border-t px-4 py-2.5 text-xs">
+        <button type="button" class="font-semibold text-primary underline-offset-2 hover:underline" :aria-pressed="showArchived" @click="showArchived = !showArchived">
+          {{ showArchived ? "Hide archived" : `Show archived (${archivedCount})` }}
+        </button>
+      </div>
+      </template>
       <div v-else class="px-6 py-12 text-center">
         <p class="mx-auto mb-4 max-w-[27.5rem] text-sm text-muted-foreground">
           This Project has no geographic map yet. Create one to place Points of Interest and Places by coordinates.

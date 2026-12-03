@@ -168,7 +168,7 @@ async function create() {
           :bounds="bounds"
           :edit-bounds="!!bounds"
           :fit-key="fitKey"
-          height="21.25rem"
+          height="clamp(12rem, 100dvh - 27rem, 21.25rem)"
           label="Area of the new map"
           @bounds-change="bounds = $event"
         />

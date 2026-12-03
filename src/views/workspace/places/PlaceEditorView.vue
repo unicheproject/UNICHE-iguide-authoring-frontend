@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, reactive, ref, shallowRef, watch } from "vue";
+import AreaFloorPlanEditor from "@/components/spatial/AreaFloorPlanEditor.vue";
+import AssetPickerDialog from "@/components/media/AssetPickerDialog.vue";
 import EditorShell from "@/components/editor/EditorShell.vue";
 import TranslationsPanel, { type TextFieldGroup, type TextFieldMeta } from "@/components/editor/TranslationsPanel.vue";
 import TriggersCard from "@/components/editor/TriggersCard.vue";
@@ -12,7 +14,6 @@ import {
   fetchPlace,
   listPlaces,
   PLACE_TEXT_FIELDS,
-  PLACE_TYPES_BY_SETTING,
   placeFromResponse,
   placeTitle,
   placeWorkingCopyPayload,
@@ -38,15 +39,16 @@ import { referenceLink } from "@/workspace/referenceLinks";
 import { heroBlock, mediaBlocks, previewLanguages, textBlocks, textIn, type PreviewBlock, type PreviewModel } from "@/workspace/preview";
 import { filledFields, translationStatus } from "@/workspace/translationStatus";
 import { useProjectLanguages } from "@/workspace/useProjectLanguages";
-import { useResourceEditor } from "@/workspace/useResourceEditor";
-import { placeTypeLabel, settingForType } from "./placeTree";
+import { useResourceEditor, type ResourceEditor } from "@/workspace/useResourceEditor";
+import { AREA_KIND_HINTS, AREA_KIND_LABELS, AREA_KINDS, kindOf, PARENT_KINDS, placeTypeLabel, settingForKind, settingForType, typeForKind, type AreaKind } from "./placeTree";
 import NewFloorPlanDialog from "../maps/NewFloorPlanDialog.vue";
 import NewMapDialog from "../maps/NewMapDialog.vue";
-import GeoMapCanvas, { type Bounds, type CanvasMarker } from "@/components/map/GeoMapCanvas.vue";
+import AreaMapEditor from "@/components/spatial/AreaMapEditor.vue";
+import type { Bounds, CanvasMarker } from "@/components/map/GeoMapCanvas.vue";
 import { listAssets, type Asset, type MediaBinding } from "@/platform/assets";
-import { listFloorPlans, type FloorPlan } from "@/platform/floorPlans";
-import { listMaps, mapFromResponse, mapWorkingCopyPayload, updateMap, type GeoMap, type UpdateMapInput } from "@/platform/maps";
-import { applyWorkingCopy, fetchWorkingCopy, saveWorkingCopy, type WorkingCopyResponse } from "@/platform/workingCopies";
+import { createFloorPlan, listFloorPlans, type FloorPlan } from "@/platform/floorPlans";
+import { askConfirm } from "@/stores/confirm";
+import { listMaps, type GeoMap } from "@/platform/maps";
 import { fetchSpatialLink, setSpatialLink, type SpatialLink } from "@/platform/places";
 import { showToast } from "@/stores/toast";
 import { ApiError } from "@/platform/api";
@@ -120,8 +122,12 @@ function input(place: Place): Omit<UpdatePlaceInput, "version"> {
   };
 }
 
+/** The area's floor plan or map editor on this page, saved with it (D-115). */
+const companion = shallowRef<ResourceEditor<any> | null>(null);
+
 const editor = useResourceEditor<Place>({
   kind: "place",
+  alsoDirty: () => !!companion.value?.dirty,
   source: () => props.placeId,
   languages,
   defaultLanguage,
@@ -201,7 +207,7 @@ const subtitle = computed(() => {
   const place = editor.resource;
   if (!place) return "";
   const level = parentTitle.value ? `inside ${parentTitle.value}` : "top-level place";
-  return `${placeTypeLabel(place.type)} · ${level} · ${place.slug}`;
+  return `${placeTypeLabel(place.type)} · ${level}`;
 });
 // A trigger that opens this place links to its own "How visitors reach it" card.
 const toReference = (r: ResourceReference) => referenceLink(projectId.value, r, { resourceType: "PLACE", resourceId: props.placeId });
@@ -218,14 +224,18 @@ const parentChoices = computed(() => {
       }
     }
   }
+  // Only areas that can hold this kind: a Floor in a Building, a Room in a Floor or Building, … (D-113).
+  const holds = PARENT_KINDS[kindOf({ type: form.type, setting: chosenSetting.value })];
   return allPlaces.value
     .filter((p) => !inside.has(p.id) && (p.status !== "ARCHIVED" || p.id === form.parentPlaceId))
-    .map((p) => ({ id: p.id, label: placeTitle(p, null, defaultLanguage.value) }));
+    .filter((p) => holds.includes(kindOf(p)) || p.id === editor.resource?.parentPlaceId)
+    .map((p) => ({ id: p.id, label: `${placeTitle(p, null, defaultLanguage.value)} · ${AREA_KIND_LABELS[kindOf(p)]}` }));
 });
 function chooseLevel(sub: boolean) {
   subPlace.value = sub;
   form.parentPlaceId = sub ? form.parentPlaceId || parentChoices.value[0]?.id || "" : "";
 }
+
 /** The setting the Place has now; the link step works on it until a changed setting is saved. */
 const savedSetting = computed<PlaceSetting>(() => editor.resource?.setting ?? "OUTDOOR");
 /** The setting the form's type gives; an unchanged type keeps the saved setting, whatever it is. */
@@ -237,13 +247,21 @@ const chosenSetting = computed<PlaceSetting>(() => {
 const settingChanged = computed(() => !!editor.resource && chosenSetting.value !== editor.resource.setting);
 const settingLocked = computed(() => !!(link.value.mapId || link.value.floorPlanId));
 const settingError = computed(() => editor.fieldError("setting") ?? editor.fieldError("environment"));
-/** Every type, outdoor ones first; while a map or floor plan is linked, only the types that keep its setting. */
-const typeChoices = computed(() => {
-  const fitting = settingLocked.value
-    ? PLACE_TYPES_BY_SETTING[savedSetting.value]
-    : [...PLACE_TYPES_BY_SETTING.OUTDOOR.filter((t) => t !== "OTHER"), ...PLACE_TYPES_BY_SETTING.INDOOR];
-  return fitting.includes(form.type) ? fitting : [form.type, ...fitting];
-});
+/*
+ * The area's kind (D-113): Building, Floor, Room (floor plan) or Place (map). Choosing one sets the type, and with it
+ * the setting, saved with the page. A kind of the other setting is refused while a map or floor plan is attached.
+ */
+const formKind = computed<AreaKind>(() => kindOf({ type: form.type, setting: chosenSetting.value }));
+function kindLocked(kind: AreaKind): boolean {
+  return settingLocked.value && settingForKind(kind) !== savedSetting.value;
+}
+function chooseKind(kind: AreaKind) {
+  if (!editor.editable || kindLocked(kind) || formKind.value === kind) return;
+  const saved = editor.resource;
+  form.type = saved && kindOf(saved) === kind ? saved.type : typeForKind(kind);
+  // A parent that cannot hold this kind is dropped; the author picks another.
+  if (form.parentPlaceId && !parentChoices.value.some((o) => o.id === form.parentPlaceId)) form.parentPlaceId = "";
+}
 // The map or floor plan the Place's page shows; linking applies at once (mockup place setup).
 const maps = ref<GeoMap[]>([]);
 const floorPlans = ref<FloorPlan[]>([]);
@@ -264,24 +282,15 @@ async function loadSpatial() {
 }
 watch(() => props.placeId, loadSpatial, { immediate: true });
 
-const linkedId = computed(() => (savedSetting.value === "INDOOR" ? link.value.floorPlanId : link.value.mapId) ?? "");
-
-// The linked map is shown on this page, below its choice, as visitors see it.
+// The area's saved map, for the page preview (`12` §3, D-014); its edits are in the map card below (D-114).
 const linkedMap = computed(() =>
-  editor.resource && savedSetting.value === "OUTDOOR" && link.value.mapId
-    ? (maps.value.find((m) => m.id === link.value.mapId) ?? null)
-    : null,
+  editor.resource && savedSetting.value === "OUTDOOR" && link.value.mapId ? (maps.value.find((m) => m.id === link.value.mapId) ?? null) : null,
 );
-// An ACTIVE map with pending changes is shown as they would read after apply, so a crop saved here shows here.
-const pendingMap = ref<{ copy: WorkingCopyResponse; map: GeoMap } | null>(null);
-const shownMap = computed(() => (pendingMap.value && pendingMap.value.map.id === linkedMap.value?.id ? pendingMap.value.map : linkedMap.value));
 const linkedMapView = computed(() =>
-  shownMap.value
-    ? { lat: shownMap.value.initialLatitude, lng: shownMap.value.initialLongitude, zoom: shownMap.value.initialZoom }
-    : { lat: 0, lng: 0, zoom: 2 },
+  linkedMap.value ? { lat: linkedMap.value.initialLatitude, lng: linkedMap.value.initialLongitude, zoom: linkedMap.value.initialZoom } : { lat: 0, lng: 0, zoom: 2 },
 );
 const linkedMapBounds = computed<Bounds | null>(() => {
-  const m = shownMap.value;
+  const m = linkedMap.value;
   if (!m || m.minLatitude === null || m.minLongitude === null || m.maxLatitude === null || m.maxLongitude === null) return null;
   return [
     [m.minLatitude, m.minLongitude],
@@ -289,33 +298,18 @@ const linkedMapBounds = computed<Bounds | null>(() => {
   ];
 });
 const linkedMapMarkers = computed<CanvasMarker[]>(() =>
-  (shownMap.value?.placements ?? []).map((p, i) => {
+  (linkedMap.value?.placements ?? []).map((p, i) => {
     const place = p.resourceType === "PLACE" ? allPlaces.value.find((x) => x.id === p.resourceId) : undefined;
     return {
       key: `${p.resourceType}:${p.resourceId}`,
       lat: p.latitude,
       lng: p.longitude,
       label: String(i + 1),
-      title: place ? placeTitle(place, null, defaultLanguage.value) : p.resourceType === "POI" ? "Point of Interest" : "Place",
+      title: place ? placeTitle(place, null, defaultLanguage.value) : p.resourceType === "POI" ? "Point of interest" : "Area",
     };
   }),
 );
-const linkOptions = computed(() => {
-  const list = savedSetting.value === "INDOOR" ? floorPlans.value : maps.value;
-  return list
-    .filter((x) => x.status !== "ARCHIVED")
-    .map((x) => {
-      const other = x.placeId && x.placeId !== props.placeId ? allPlaces.value.find((p) => p.id === x.placeId) : undefined;
-      return { id: x.id, label: x.internalName + (other ? ` · linked to ${placeTitle(other, null, defaultLanguage.value)}` : "") };
-    });
-});
-const linkNote = computed(() => {
-  const current = (savedSetting.value === "INDOOR" ? floorPlans.value : maps.value).find((x) => x.id === linkedId.value);
-  if (current) return `Visitors open this place on “${current.internalName}”.`;
-  return savedSetting.value === "INDOOR"
-    ? "Link an existing floor plan, or add a new one, to position indoor Points of Interest."
-    : "Link an existing map, or create one by searching for the area.";
-});
+
 
 // The Place as visitors would open it, from the live form (`12` §3 Resource editors, DECISIONS.md D-014).
 const preview = computed<PreviewModel | null>(() => {
@@ -332,7 +326,7 @@ const preview = computed<PreviewModel | null>(() => {
     ], codes),
     ...mediaBlocks(form.media, libraryAssets.value, codes),
   ];
-  if (linkedMap.value) blocks.push({ type: "map", view: linkedMapView.value, bounds: linkedMapBounds.value, markers: linkedMapMarkers.value });
+  if (linkedMap.value) blocks.push({ type: "map", view: linkedMapView.value, bounds: linkedMapBounds.value, markers: linkedMapMarkers.value, mapId: linkedMap.value.id });
   return { kindLabel: "Place", language, fallbackName, title: textIn(form.translations, "title", codes), blocks };
 });
 
@@ -350,6 +344,57 @@ async function changeLink(id: string) {
   }
 }
 
+/*
+ * The floor plan of an indoor area (D-114): uploaded here, then edited here. The first plan of the area is the one
+ * edited; more than one (made before Spatial Areas) are listed by name.
+ */
+const areaPlans = computed(() =>
+  floorPlans.value.filter((f) => f.placeId === props.placeId && f.status !== "ARCHIVED").sort((a, b) => a.sortOrder - b.sortOrder),
+);
+const pickingPlanImage = ref(false);
+const creatingPlan = ref(false);
+async function startPlanUpload() {
+  if (!libraryAssets.value.length) libraryAssets.value = await listAssets(projectId.value);
+  pickingPlanImage.value = true;
+}
+async function onPlanImage(a: Asset) {
+  pickingPlanImage.value = false;
+  creatingPlan.value = true;
+  try {
+    await createFloorPlan(projectId.value, { internalName: heading.value, assetId: a.id, placeId: props.placeId });
+    await loadSpatial();
+    showToast("Floor plan added", "Place the points on it, then save.", "success");
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e;
+    showToast("The floor plan was not added", e.platformUnavailable ? "The UNICHE platform is not reachable." : e.message, "error");
+  } finally {
+    creatingPlan.value = false;
+  }
+}
+async function removePlans() {
+  if (companion.value?.dirty) return showToast("Save first", "Save or undo the floor plan changes before removing it.", "warning");
+  const ok = await askConfirm({
+    title: "Remove the floor plan from this area?",
+    body: "The plan and its points are kept in the project but no longer belong to this area. You can then upload another one.",
+    confirmLabel: "Remove",
+    cancelLabel: "Keep it",
+    danger: true,
+  });
+  if (ok) await changeLink("");
+}
+
+async function removeMap() {
+  if (companion.value?.dirty) return showToast("Save first", "Save or undo the map changes before removing it.", "warning");
+  const ok = await askConfirm({
+    title: "Remove the map from this area?",
+    body: "The map and its points are kept in the project but no longer belong to this area. You can then find the area again.",
+    confirmLabel: "Remove",
+    cancelLabel: "Keep it",
+    danger: true,
+  });
+  if (ok) await changeLink("");
+}
+
 async function startNewLink() {
   if (savedSetting.value === "INDOOR" && !libraryAssets.value.length) libraryAssets.value = await listAssets(projectId.value);
   creatingLink.value = true;
@@ -361,127 +406,6 @@ async function onLinkCreated() {
   showToast("Created and linked", "The place page shows it now.");
 }
 
-/*
- * The linked map's area is cropped here too, as in the map editor's "Edit bounds". A DRAFT map is saved at once; an
- * ACTIVE one gets the crop in its pending changes (`03` §1), which "Apply" here or the map editor make live.
- */
-const mapCanvas = ref<InstanceType<typeof GeoMapCanvas> | null>(null);
-const editingArea = ref(false);
-const areaDraft = ref<Bounds | null>(null);
-const savingArea = ref(false);
-const areaEditable = computed(() => linkedMap.value?.status === "DRAFT" || linkedMap.value?.status === "ACTIVE");
-const applyingMap = ref(false);
-
-async function loadPendingMap(m: GeoMap | null) {
-  pendingMap.value = null;
-  if (!m || m.status !== "ACTIVE" || !m.hasWorkingCopy) return;
-  try {
-    const copy = await fetchWorkingCopy(projectId.value, "maps", m.id);
-    if (linkedMap.value?.id === m.id && copy.resource) pendingMap.value = { copy, map: mapFromResponse(copy.resource) };
-  } catch (e) {
-    if (!(e instanceof ApiError)) throw e;
-  }
-}
-watch(() => [linkedMap.value?.id, linkedMap.value?.status, linkedMap.value?.hasWorkingCopy] as const, () => loadPendingMap(linkedMap.value), {
-  immediate: true,
-});
-
-function mapError(e: ApiError): string {
-  if (e.code === "VERSION_CONFLICT") return "Someone changed the map meanwhile. Reload the page and crop it again.";
-  if (e.platformUnavailable) return "The UNICHE platform is not reachable.";
-  return Object.values(e.fieldMessages()).join(" ") || e.message;
-}
-
-async function applyMap() {
-  const m = linkedMap.value;
-  if (!m) return;
-  applyingMap.value = true;
-  try {
-    await applyWorkingCopy(projectId.value, "maps", m.id);
-    maps.value = await listMaps(projectId.value);
-    showToast("Map changes applied", `Visitors now see the new “${m.internalName}”.`);
-  } catch (e) {
-    if (!(e instanceof ApiError)) throw e;
-    showToast("The map changes were not applied", mapError(e), "error");
-  } finally {
-    applyingMap.value = false;
-  }
-}
-
-function startAreaEdit() {
-  const v = linkedMapView.value;
-  areaDraft.value = linkedMapBounds.value ?? [
-    [v.lat - 0.02, v.lng - 0.03],
-    [v.lat + 0.02, v.lng + 0.03],
-  ];
-  editingArea.value = true;
-}
-
-function cancelAreaEdit() {
-  editingArea.value = false;
-  areaDraft.value = null;
-}
-
-async function saveArea() {
-  const m = shownMap.value;
-  const live = linkedMap.value;
-  const b = areaDraft.value;
-  if (!m || !live || !b) return;
-  const [[south, west], [north, east]] = b;
-  // The initial view stays where it was when it lies inside the new area (the backend refuses it outside), and
-  // opens at least as close as the area fills the canvas.
-  const inside = m.initialLatitude >= south && m.initialLatitude <= north && m.initialLongitude >= west && m.initialLongitude <= east;
-  const fit = mapCanvas.value?.zoomFor(b) ?? m.initialZoom;
-  const fields: Omit<UpdateMapInput, "version"> = {
-    internalName: m.internalName,
-    placeId: m.placeId,
-    initialLatitude: inside ? m.initialLatitude : Number(((south + north) / 2).toFixed(6)),
-    initialLongitude: inside ? m.initialLongitude : Number(((west + east) / 2).toFixed(6)),
-    initialZoom: Math.min(22, Math.max(m.initialZoom, fit)),
-    minLatitude: south,
-    minLongitude: west,
-    maxLatitude: north,
-    maxLongitude: east,
-    showPois: m.showPois,
-    showRoutes: m.showRoutes,
-    hiddenCategoryIds: m.hiddenCategoryIds,
-    visitorFilter: m.visitorFilter,
-    placements: m.placements,
-  };
-  savingArea.value = true;
-  try {
-    if (live.status === "ACTIVE") {
-      // Into the pending changes, on top of what is already pending there.
-      const copy = pendingMap.value?.copy ?? null;
-      const saved = await saveWorkingCopy(projectId.value, "maps", live.id, {
-        baseVersion: copy?.baseVersion ?? live.version,
-        workingCopyVersion: copy?.version ?? null,
-        payload: await mapWorkingCopyPayload(projectId.value, fields),
-      });
-      if (saved.errors.length) {
-        showToast("The map area was not saved", saved.errors.map((x) => x.message).join(" "), "error");
-        return;
-      }
-      maps.value = maps.value.map((x) => (x.id === live.id ? { ...x, hasWorkingCopy: true } : x));
-      if (saved.resource) pendingMap.value = { copy: saved, map: mapFromResponse(saved.resource) };
-      cancelAreaEdit();
-      showToast("Map area saved to pending changes", `Visitors still see the previous area of “${live.internalName}” until you apply.`);
-      return;
-    }
-    const saved = await updateMap(projectId.value, live.id, { version: live.version, ...fields });
-    maps.value = maps.value.map((x) => (x.id === saved.id ? saved : x));
-    cancelAreaEdit();
-    showToast("Map area saved", `“${saved.internalName}” now shows only this area.`);
-  } catch (e) {
-    if (!(e instanceof ApiError)) throw e;
-    showToast("The map area was not saved", mapError(e), "error");
-  } finally {
-    savingArea.value = false;
-  }
-}
-watch(linkedMap, (m, before) => {
-  if (m?.id !== before?.id) cancelAreaEdit();
-});
 
 
 // The Translations panel counts the fields the content list counts for its completion dots.
@@ -492,7 +416,7 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
   <EditorShell
     tabbed
     :editor="editor"
-    back-label="Places"
+    back-label="Spatial Areas"
     :back-to="{ name: 'places', params: { projectId } }"
     :title="heading"
     :subtitle="subtitle"
@@ -501,6 +425,8 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
     :pending="languagesLoading"
     :translations="translationRows"
     :preview="preview"
+    :companion="companion"
+    :companion-title="`${savedSetting === 'INDOOR' ? 'Floor plan' : 'Map'} of ${heading}`"
   >
     <TranslationsPanel
       v-model:active-language="editor.activeLanguage"
@@ -514,6 +440,146 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
       :field-error="editor.fieldError"
       title-required-hint="Required in the default language before the place can be activated."
     />
+
+    <section class="overflow-hidden rounded-lg border bg-card" aria-labelledby="place-setup-heading">
+      <div class="flex flex-wrap items-baseline gap-2 border-b px-5 py-3.5">
+        <h2 id="place-setup-heading" class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Area setup</h2>
+      </div>
+      <div class="flex flex-col gap-4 px-5 py-4">
+        <div class="flex flex-col gap-2" role="group" aria-labelledby="setup-kind-label">
+          <span id="setup-kind-label" class="small-label">1 · What is it?</span>
+          <div class="grid max-w-[44rem] grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <button
+              v-for="kind in AREA_KINDS"
+              :key="kind"
+              type="button"
+              :aria-pressed="formKind === kind"
+              :disabled="!editor.editable || kindLocked(kind)"
+              class="flex flex-col gap-1 rounded-lg border-[1.5px] px-3.5 py-3 text-left disabled:opacity-50"
+              :class="formKind === kind ? 'border-primary bg-[#f5f0fb]' : 'border-gray-200 bg-white hover:border-primary'"
+              @click="chooseKind(kind)"
+            >
+              <span class="text-sm font-bold">
+                <span v-if="formKind === kind" aria-hidden="true" class="text-primary">✓ </span>{{ AREA_KIND_LABELS[kind] }}
+              </span>
+              <span class="text-xs text-muted-foreground">{{ AREA_KIND_HINTS[kind] }}</span>
+            </button>
+          </div>
+          <span v-if="settingError" class="text-xs font-semibold text-destructive">⚠ {{ settingError }}</span>
+          <span v-else-if="settingLocked" class="text-xs text-muted-foreground">
+            To make it a {{ savedSetting === "INDOOR" ? "Place" : "Building, Floor or Room" }}, first remove its
+            {{ savedSetting === "INDOOR" ? "floor plan" : "map" }} below.
+          </span>
+        </div>
+
+        <div class="flex flex-col gap-2" role="group" aria-labelledby="setup-level-label">
+          <span id="setup-level-label" class="small-label">2 · Level</span>
+          <div class="grid max-w-[35rem] grid-cols-2 gap-2.5">
+            <button
+              v-for="level in ([[false, 'Top-level area', 'Stands on its own'], [true, 'Inside another area', 'A floor in a building, a room on a floor…']] as const)"
+              :key="String(level[0])"
+              type="button"
+              :aria-pressed="subPlace === level[0]"
+              :disabled="!editor.editable || (level[0] && !parentChoices.length)"
+              class="flex flex-col gap-1 rounded-lg border-[1.5px] px-3.5 py-3 text-left disabled:opacity-50"
+              :class="subPlace === level[0] ? 'border-primary bg-[#f5f0fb]' : 'border-gray-200 bg-white hover:border-primary'"
+              @click="chooseLevel(level[0])"
+            >
+              <span class="text-sm font-bold">
+                <span v-if="subPlace === level[0]" aria-hidden="true" class="text-primary">✓ </span>{{ level[1] }}
+              </span>
+              <span class="text-xs text-muted-foreground">{{ level[2] }}</span>
+            </button>
+          </div>
+          <template v-if="subPlace">
+            <label for="f-parent" class="small-label">Inside</label>
+            <select
+              id="f-parent"
+              v-model="form.parentPlaceId"
+              :disabled="!editor.editable"
+              class="field-input max-w-[35rem]"
+              :aria-invalid="editor.fieldError('parentPlaceId') ? 'true' : undefined"
+              :aria-describedby="editor.fieldError('parentPlaceId') ? 'err-PlaceEditorView-1' : undefined"
+              :class="{ invalid: editor.fieldError('parentPlaceId') }"
+            >
+              <option value="" disabled>Choose the area it is in…</option>
+              <option v-for="o in parentChoices" :key="o.id" :value="o.id">{{ o.label }}</option>
+            </select>
+            <span v-if="editor.fieldError('parentPlaceId')" id="err-PlaceEditorView-1" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("parentPlaceId") }}</span>
+          </template>
+        </div>
+
+        <!-- 3 · Floor plan, uploaded and edited here (D-114). -->
+        <div v-if="savedSetting === 'INDOOR' && !settingChanged" class="flex flex-col gap-2" data-path="floorPlan">
+          <div class="flex flex-wrap items-baseline gap-2">
+            <span class="small-label">3 · Floor plan</span>
+            <button v-if="areaPlans.length && editor.editable" type="button" class="ml-auto text-xs font-bold text-destructive" @click="removePlans">
+              Remove floor plan
+            </button>
+          </div>
+          <div v-if="!areaPlans.length" class="flex flex-col items-start gap-2 rounded-lg border border-dashed bg-muted/40 px-4 py-5">
+            <p class="text-sm text-gray-700">Upload an image of this {{ placeTypeLabel(form.type).toLowerCase() }}'s floor plan, then place its points on it.</p>
+            <button
+              type="button"
+              class="rounded-full bg-primary px-4 py-2 text-xs font-bold uppercase tracking-[0.06em] text-white disabled:opacity-50"
+              :disabled="!editor.resource || editor.resource.status === 'ARCHIVED' || creatingPlan"
+              @click="startPlanUpload"
+            >
+              {{ creatingPlan ? "Adding…" : "Upload the floor plan" }}
+            </button>
+          </div>
+          <template v-else>
+            <AreaFloorPlanEditor
+              :key="areaPlans[0].id"
+              :project-id="projectId"
+              :plan-id="areaPlans[0].id"
+              :area-id="placeId"
+              :area-label="heading"
+              :languages="languages"
+              :default-language="defaultLanguage"
+              @editor="companion = $event"
+            />
+            <p v-if="areaPlans.length > 1" class="text-xs text-muted-foreground">
+              Also attached, from before: {{ areaPlans.slice(1).map((p) => p.internalName).join(", ") }}.
+            </p>
+          </template>
+        </div>
+        <!-- 3 · Map, found and edited here (D-114). -->
+        <div v-else-if="savedSetting === 'OUTDOOR' && !settingChanged" class="flex flex-col gap-2" data-path="map">
+          <div class="flex flex-wrap items-baseline gap-2">
+            <span class="small-label">3 · Map</span>
+            <button v-if="link.mapId && editor.editable" type="button" class="ml-auto text-xs font-bold text-destructive" @click="removeMap">
+              Remove map
+            </button>
+          </div>
+          <div v-if="!link.mapId" class="flex flex-col items-start gap-2 rounded-lg border border-dashed bg-muted/40 px-4 py-5">
+            <p class="text-sm text-gray-700">Find this place on the map and frame the area visitors see, then place its points on it.</p>
+            <button
+              type="button"
+              class="rounded-full bg-primary px-4 py-2 text-xs font-bold uppercase tracking-[0.06em] text-white disabled:opacity-50"
+              :disabled="!editor.resource || editor.resource.status === 'ARCHIVED'"
+              @click="startNewLink"
+            >
+              Find the area on the map
+            </button>
+          </div>
+          <AreaMapEditor
+            v-else
+            :key="link.mapId"
+            :project-id="projectId"
+            :map-id="link.mapId"
+            :area-id="placeId"
+            :area-label="heading"
+            :languages="languages"
+            :default-language="defaultLanguage"
+            @editor="companion = $event"
+          />
+        </div>
+        <p v-else class="text-xs text-[#855400]">
+          A {{ placeTypeLabel(form.type).toLowerCase() }} has a {{ chosenSetting === "INDOOR" ? "floor plan" : "map" }}: save first, then add it here.
+        </p>
+      </div>
+    </section>
 
     <MediaSlots
       :project-id="projectId"
@@ -535,149 +601,11 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
       position-label="Use the place's position"
     />
 
-    <section class="overflow-hidden rounded-lg border bg-card" aria-labelledby="place-setup-heading">
-      <div class="flex flex-wrap items-baseline gap-2 border-b px-5 py-3.5">
-        <h2 id="place-setup-heading" class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Place setup</h2>
-        <span v-if="linkedMap" class="text-xs text-muted-foreground">{{ linkedMap.internalName }} · as visitors open it</span>
-      </div>
-      <div class="flex flex-col gap-4 px-5 py-4">
-        <div class="flex flex-col gap-2" role="group" aria-labelledby="setup-level-label">
-          <span id="setup-level-label" class="small-label">1 · Level</span>
-          <div class="grid max-w-[35rem] grid-cols-2 gap-2.5">
-            <button
-              v-for="level in ([[false, 'Top-level place', 'Stands on its own'], [true, 'Sub-place', 'Sits inside another place']] as const)"
-              :key="String(level[0])"
-              type="button"
-              :aria-pressed="subPlace === level[0]"
-              :disabled="!editor.editable || (level[0] && !parentChoices.length)"
-              class="flex flex-col gap-1 rounded-lg border-[1.5px] px-3.5 py-3 text-left disabled:opacity-50"
-              :class="subPlace === level[0] ? 'border-primary bg-[#f5f0fb]' : 'border-gray-200 bg-white hover:border-primary'"
-              @click="chooseLevel(level[0])"
-            >
-              <span class="text-sm font-bold">
-                <span v-if="subPlace === level[0]" aria-hidden="true" class="text-primary">✓ </span>{{ level[1] }}
-              </span>
-              <span class="text-xs text-muted-foreground">{{ level[2] }}</span>
-            </button>
-          </div>
-          <template v-if="subPlace">
-            <label for="f-parent" class="small-label">Parent place</label>
-            <select
-              id="f-parent"
-              v-model="form.parentPlaceId"
-              :disabled="!editor.editable"
-              class="field-input max-w-[35rem]"
-              :aria-invalid="editor.fieldError('parentPlaceId') ? 'true' : undefined"
-              :aria-describedby="editor.fieldError('parentPlaceId') ? 'err-PlaceEditorView-1' : undefined"
-              :class="{ invalid: editor.fieldError('parentPlaceId') }"
-            >
-              <option value="" disabled>Choose the parent place…</option>
-              <option v-for="o in parentChoices" :key="o.id" :value="o.id">{{ o.label }}</option>
-            </select>
-            <span v-if="editor.fieldError('parentPlaceId')" id="err-PlaceEditorView-1" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("parentPlaceId") }}</span>
-          </template>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="f-link" class="small-label">2 · {{ savedSetting === "INDOOR" ? "Floor plan" : "Map" }}</label>
-          <select
-            id="f-link"
-            :value="linkedId"
-            :disabled="linking || settingChanged || !editor.resource || editor.resource.status === 'ARCHIVED'"
-            class="field-input max-w-[32.5rem]"
-            @change="changeLink(($event.target as HTMLSelectElement).value)"
-          >
-            <option value="">{{ savedSetting === "INDOOR" ? "No floor plan" : "No map" }}</option>
-            <option v-for="o in linkOptions" :key="o.id" :value="o.id">{{ o.label }}</option>
-          </select>
-          <span v-if="settingChanged" class="text-xs text-[#855400]">
-            A {{ placeTypeLabel(form.type).toLowerCase() }} uses a {{ chosenSetting === "INDOOR" ? "floor plan" : "map" }}: save first, then link one.
-          </span>
-          <span v-else class="text-xs text-muted-foreground">{{ linkNote }}</span>
-          <div v-if="editor.resource && !settingChanged" class="flex flex-wrap gap-3">
-            <RouterLink
-              v-if="linkedId"
-              :to="savedSetting === 'INDOOR' ? { name: 'floor-plan-editor', params: { projectId, planId: linkedId } } : { name: 'map-editor', params: { projectId, mapId: linkedId } }"
-              class="text-xs font-bold text-primary no-underline"
-            >
-              Open {{ savedSetting === "INDOOR" ? "floor plan" : "map" }}
-            </RouterLink>
-            <button v-else type="button" class="text-xs font-bold text-primary" @click="startNewLink">
-              New {{ savedSetting === "INDOOR" ? "floor plan" : "map" }}
-            </button>
-          </div>
-        </div>
-      </div>
-      <div v-if="linkedMap" class="flex flex-col gap-2 px-3 pb-3">
-        <div class="flex flex-wrap items-center gap-2 px-2">
-          <span class="flex-1 text-xs text-muted-foreground">
-            {{
-              editingArea
-                ? linkedMap.status === "ACTIVE"
-                  ? "Drag the corners or the centre handle. The new area waits in the map's pending changes until you apply it."
-                  : "Drag the corners or the centre handle. Visitors see only the area inside."
-                : pendingMap
-                  ? "Pending changes: visitors still see the map as it was until you apply them."
-                  : areaEditable
-                    ? "Visitors see only this area."
-                    : "This map is archived: restore it in the map editor to change its area."
-            }}
-          </span>
-          <template v-if="editingArea">
-            <button type="button" class="dialog-secondary" :disabled="savingArea" @click="cancelAreaEdit">Cancel</button>
-            <button type="button" class="dialog-primary bg-primary" :disabled="savingArea" @click="saveArea">
-              {{ savingArea ? "Saving…" : "Save map area" }}
-            </button>
-          </template>
-          <template v-else-if="areaEditable">
-            <button type="button" class="dialog-secondary" @click="startAreaEdit">Edit map area</button>
-            <button v-if="pendingMap" type="button" class="dialog-primary bg-primary" :disabled="applyingMap" @click="applyMap">
-              {{ applyingMap ? "Applying…" : "Apply map changes" }}
-            </button>
-          </template>
-        </div>
-        <GeoMapCanvas
-          ref="mapCanvas"
-          :key="linkedMap.id"
-          :view="linkedMapView"
-          :bounds="editingArea ? areaDraft : linkedMapBounds"
-          :edit-bounds="editingArea"
-          :markers="linkedMapMarkers"
-          limit-to-bounds
-          height="360px"
-          :label="`Map ${linkedMap.internalName}`"
-          @bounds-change="areaDraft = $event"
-        />
-      </div>
-    </section>
-
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
         <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
       </div>
       <div class="flex flex-col gap-3.5 px-5 py-4">
-        <div class="flex flex-col gap-1.5">
-          <label for="f-type" class="small-label">Type</label>
-          <select
-            id="f-type"
-            v-model="form.type"
-            :disabled="!editor.editable"
-            class="field-input max-w-[26.25rem]"
-            :class="{ invalid: settingError }"
-            :aria-invalid="settingError ? 'true' : undefined"
-            aria-describedby="f-type-help"
-          >
-            <option v-for="t in typeChoices" :key="t" :value="t">{{ placeTypeLabel(t) }}</option>
-          </select>
-          <span v-if="settingError" id="f-type-help" class="text-xs font-semibold text-destructive">⚠ {{ settingError }}</span>
-          <span v-else-if="settingLocked" id="f-type-help" class="text-xs text-muted-foreground">
-            To make it a {{ savedSetting === "INDOOR" ? "site or area" : "building, floor, or room" }}, unlink the
-            {{ savedSetting === "INDOOR" ? "floor plan" : "map" }} in Place setup first.
-          </span>
-          <span v-else id="f-type-help" class="text-xs text-muted-foreground">
-            Buildings, floors, and rooms use a floor plan; the other types use a geographic map.
-          </span>
-        </div>
         <div class="flex flex-col gap-1.5">
           <label for="f-slug" class="small-label">Slug</label>
           <input
@@ -694,11 +622,6 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
             The place's address in the app and its QR target. Changing it breaks printed QR codes.
           </span>
         </div>
-        <div class="flex flex-col gap-1.5">
-          <label for="f-internal" class="small-label">Internal name</label>
-          <input id="f-internal" v-model="form.internalName" :readonly="!editor.editable" class="field-input" aria-describedby="f-internal-help" />
-          <span id="f-internal-help" class="text-xs text-muted-foreground">Only authors see it, for example an inventory number.</span>
-        </div>
         <label class="flex items-center gap-2.5 text-sm font-semibold">
           <input v-model="form.featured" type="checkbox" :disabled="!editor.editable" class="h-4 w-4 accent-primary" />
           Featured: highlighted in the visitor app's lists
@@ -708,6 +631,16 @@ const translationRows = computed(() => translationStatus(languages.value, PLACE_
 
   </EditorShell>
 
+  <AssetPickerDialog
+    v-if="pickingPlanImage"
+    :project-id="projectId"
+    title="Upload or choose the floor plan image"
+    :assets="libraryAssets"
+    :accept="['FLOOR_PLAN', 'IMAGE']"
+    @close="pickingPlanImage = false"
+    @pick="onPlanImage"
+    @uploaded="libraryAssets.unshift($event)"
+  />
   <NewMapDialog
     v-if="creatingLink && savedSetting === 'OUTDOOR'"
     :project-id="projectId"

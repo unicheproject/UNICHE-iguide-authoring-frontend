@@ -107,6 +107,13 @@ export interface ResourceEditorOptions<T extends EditableResource> {
   workingCopy?: WorkingCopySupport<T>;
   /** Where-used list loaded before deactivating or archiving; absent when nothing can reference the kind. */
   loadReferences?: (resource: T) => Promise<ResourceReference[]>;
+  /**
+   * An editor inside another editor's page, saved with it (D-115), such as a Spatial Area's map or floor plan: its
+   * stored draft gets a key of its own, and it registers no leave guard (the page's editor asks for both).
+   */
+  companion?: boolean;
+  /** Other unsaved work on the page, such as a companion editor's, that the leave guard also protects. */
+  alsoDirty?: () => boolean;
 }
 
 export function useResourceEditor<T extends EditableResource>(options: ResourceEditorOptions<T>) {
@@ -461,15 +468,18 @@ export function useResourceEditor<T extends EditableResource>(options: ResourceE
   const applyConflict = ref<{ current: T; fields: ConflictField[] } | null>(null);
 
   /** Makes the pending changes live after a confirmation naming the Resource (spec 12 section 4). */
-  async function applyChanges(title: string) {
+  /** `confirmed`: the page already asked, for this editor and its companion together (D-115). */
+  async function applyChanges(title: string, opts: { confirmed?: boolean } = {}) {
     const support = options.workingCopy;
     if (!support || !resource.value) return;
-    const confirmed = await askConfirm({
-      title: `Apply the changes to ${title}?`,
-      body: `Visitors see the changed ${kind} on their next refresh of the app.`,
-      confirmLabel: "Apply changes",
-      cancelLabel: "Keep editing",
-    });
+    const confirmed =
+      opts.confirmed ||
+      (await askConfirm({
+        title: `Apply the changes to ${title}?`,
+        body: `Visitors see the changed ${kind} on their next refresh of the app.`,
+        confirmLabel: "Apply changes",
+        cancelLabel: "Keep editing",
+      }));
     if (!confirmed) return;
     if (dirty.value || !workingCopy.value) {
       await saveCopy();
@@ -722,7 +732,7 @@ export function useResourceEditor<T extends EditableResource>(options: ResourceE
 
   function draftKey(): string | null {
     const subject = session.user?.subject;
-    return subject ? `iguide:draft:${subject}:${draftRoute.path}` : null;
+    return subject ? `iguide:draft:${subject}:${draftRoute.path}${options.companion ? `#${options.kind}` : ""}` : null;
   }
 
   function readDraft(): StoredDraft | null {
@@ -800,10 +810,12 @@ export function useResourceEditor<T extends EditableResource>(options: ResourceE
   // Leave guard --------------------------------------------------------------------------------------
 
   onBeforeRouteLeave(async () => {
-    if (!dirty.value) return true;
+    if (options.companion) return true;
+    const other = options.alsoDirty?.() ?? false;
+    if (!dirty.value && !other) return true;
     const leave = await askConfirm({
       title: "Leave without saving?",
-      body: `You have unsaved changes to this ${options.kind}. If you leave now, they are lost.`,
+      body: `You have unsaved changes to this ${options.kind}${other ? " or its map or floor plan" : ""}. If you leave now, they are lost.`,
       confirmLabel: "Leave without saving",
       cancelLabel: "Keep editing",
       danger: true,
@@ -817,7 +829,7 @@ export function useResourceEditor<T extends EditableResource>(options: ResourceE
   // Closing or reloading the tab can only use the browser's own prompt; browsers allow no custom dialog there.
   // The changes are written to storage first, so a reload or a login redirect does not lose them.
   function onBeforeUnload(event: BeforeUnloadEvent) {
-    if (!dirty.value) return;
+    if (!dirty.value && !(options.alsoDirty?.() ?? false)) return;
     writeDraft();
     event.preventDefault();
   }

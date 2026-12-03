@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import CategoryIcon from "@/components/CategoryIcon.vue";
 import EditorShell from "@/components/editor/EditorShell.vue";
-import GeoMapCanvas, { type Bounds, type CanvasMarker, type LatLng } from "@/components/map/GeoMapCanvas.vue";
+import type { Bounds } from "@/components/map/GeoMapCanvas.vue";
+import VisitorMap, { type VisitorMapItem } from "@/components/map/VisitorMap.vue";
+import { filterCategories as visitorFilterCategories, shownBySettings as isShown, visitorMapItems } from "@/components/map/visitorMapItems";
 import { categoryTree, listCategories, type Category, type CategoryScope } from "@/platform/categories";
 import {
   changeMapStatus,
@@ -18,7 +20,8 @@ import {
 import { listPlaces, placeTitle, type Place } from "@/platform/places";
 import { listPois, poiTitle, type Poi } from "@/platform/pois";
 import type { ResourceReference } from "@/platform/references";
-import { listRoutes, type Route } from "@/platform/routes";
+import { listRoutes, routeTitle, type Route } from "@/platform/routes";
+import { useRouter } from "vue-router";
 import { showToast } from "@/stores/toast";
 import { useCurrentProject } from "@/workspace/currentProject";
 import { referenceLink } from "@/workspace/referenceLinks";
@@ -34,7 +37,8 @@ const pois = ref<Poi[]>([]);
 const places = ref<Place[]>([]);
 const routes = ref<Route[]>([]);
 const categories = ref<Category[]>([]);
-const canvas = ref<InstanceType<typeof GeoMapCanvas> | null>(null);
+const canvas = ref<InstanceType<typeof VisitorMap> | null>(null);
+const router = useRouter();
 
 interface PlacementForm {
   key: string;
@@ -180,6 +184,15 @@ const editor = useResourceEditor<GeoMap>({
 });
 
 const toReference = (r: ResourceReference) => referenceLink(projectId.value, r);
+// A map or floor plan that belongs to a Spatial Area is edited on the area's page (D-114): this editor stays only for
+// ones attached to no area, and forwards the others there.
+watch(
+  () => editor.resource?.placeId,
+  (placeId) => {
+    if (placeId) void router.replace({ name: "place-editor", params: { projectId: projectId.value, placeId } });
+  },
+);
+
 const readonly = computed(() => !editor.editable);
 
 // Resources ---------------------------------------------------------------------------------------------
@@ -232,32 +245,9 @@ function onMarkerMove(key: string, lat: number, lng: number) {
 
 const hidden = computed(() => new Set(form.hiddenCategoryIds));
 
-function categoryOf(type: PlaceableType | "ROUTE", id: string): Category | undefined {
-  const categoryId = type === "POI" ? poiById.value.get(id)?.categoryId : type === "ROUTE" ? routes.value.find((r) => r.id === id)?.categoryId : null;
-  return categoryId ? categories.value.find((c) => c.id === categoryId) : undefined;
-}
-
 /** Whether the map's visibility settings show the item; Places always show. */
-function shownBySettings(type: PlaceableType | "ROUTE", id: string): boolean {
-  if (type === "PLACE") return true;
-  if (type === "POI" && !form.showPois) return false;
-  if (type === "ROUTE" && !form.showRoutes) return false;
-  const c = categoryOf(type, id);
-  return !c || (!hidden.value.has(c.id) && !(c.parentCategoryId && hidden.value.has(c.parentCategoryId)));
-}
-
-// The visitor filter bar, previewed above the map.
-const filter = reactive({ type: "" as "" | "POI" | "ROUTE", category: "" });
-
-function shownByFilter(type: PlaceableType | "ROUTE", id: string): boolean {
-  if (!form.visitorFilter || editingBounds.value || type === "PLACE") return true;
-  if (filter.type && filter.type !== type) return false;
-  if (filter.category) {
-    const c = categoryOf(type, id);
-    return !!c && (c.id === filter.category || c.parentCategoryId === filter.category);
-  }
-  return true;
-}
+const shownBySettings = (type: PlaceableType | "ROUTE", id: string) =>
+  isShown(mapSettings.value, { pois: pois.value, routes: routes.value, categories: categories.value, defaultLanguage: null, title: () => "" }, type, id);
 
 function toggleCategory(id: string) {
   if (readonly.value) return;
@@ -294,18 +284,8 @@ function toggleGroup(scope: CategoryScope) {
   else form.showRoutes = !form.showRoutes;
 }
 
-const filterTypes = computed(() => [
-  { key: "" as const, label: "All" },
-  ...(form.showPois ? [{ key: "POI" as const, label: "Points of Interest" }] : []),
-  ...(form.showRoutes ? [{ key: "ROUTE" as const, label: "Routes" }] : []),
-]);
-const filterCategories = computed(() =>
-  (filter.type ? [filter.type] : (["POI", "ROUTE"] as const))
-    .filter((scope) => (scope === "POI" ? form.showPois : form.showRoutes))
-    .flatMap((scope) => categoryTree(categories.value, scope))
-    .filter(({ category }) => !hidden.value.has(category.id) && !(category.parentCategoryId && hidden.value.has(category.parentCategoryId)))
-    .map(({ category }) => category),
-);
+const mapSettings = computed(() => ({ showPois: form.showPois, showRoutes: form.showRoutes, hiddenCategoryIds: form.hiddenCategoryIds }));
+const filterCategories = computed(() => visitorFilterCategories(mapSettings.value, categories.value, defaultLanguage.value));
 
 // Canvas -------------------------------------------------------------------------------------------------
 
@@ -321,38 +301,32 @@ const bounds = computed<Bounds | null>(() => {
   ];
 });
 
-const markers = computed<CanvasMarker[]>(() =>
-  form.placements
-    .map((p, i) => ({ p, i }))
-    .filter(({ p }) => shownByFilter(p.resourceType, p.resourceId))
-    .map(({ p, i }) => ({
-      key: p.key,
-      lat: Number(p.lat),
-      lng: Number(p.lng),
-      label: String(i + 1),
-      title: title(p.resourceType, p.resourceId),
-      draggable: !readonly.value,
-      muted: !shownBySettings(p.resourceType, p.resourceId),
-    })),
+/** The placed points of interest and places, then the routes the visibility shows, as the visitor map lists them. */
+const mapItems = computed(() =>
+  visitorMapItems(
+    form.placements.map((p) => ({ resourceType: p.resourceType, resourceId: p.resourceId, lat: Number(p.lat), lng: Number(p.lng) })),
+    mapSettings.value,
+    {
+      pois: pois.value,
+      routes: routes.value,
+      categories: categories.value,
+      defaultLanguage: defaultLanguage.value,
+      title: (type, id) => (type === "ROUTE" ? routeTitleOf(id) : title(type, id)),
+    },
+    { withHidden: true, draggable: !readonly.value },
+  ),
 );
+function routeTitleOf(id: string): string {
+  const route = routes.value.find((r) => r.id === id);
+  return route ? routeTitle(route, defaultLanguage.value) : "Unavailable route";
+}
 
-/** Route lines through the stops' positions on this map, or their own coordinates. */
-const lines = computed<LatLng[][]>(() => {
-  const onMap = new Map(form.placements.filter((p) => p.resourceType === "POI").map((p) => [p.resourceId, [Number(p.lat), Number(p.lng)] as LatLng]));
-  return routes.value
-    .filter((r) => r.status !== "ARCHIVED" && shownBySettings("ROUTE", r.id) && shownByFilter("ROUTE", r.id))
-    .map((r) =>
-      r.stops.flatMap((s) => {
-        const at = onMap.get(s.poiId);
-        if (at) return [at];
-        const poi = poiById.value.get(s.poiId);
-        return poi && poi.latitude !== null && poi.longitude !== null ? [[poi.latitude, poi.longitude] as LatLng] : [];
-      }),
-    )
-    .filter((l) => l.length > 1);
-});
-
-const shownSummary = computed(() => `${markers.value.length} of ${form.placements.length} placed shown`);
+/** "View details" opens the Resource's own editor. */
+function openDetails(item: VisitorMapItem) {
+  const [type, id] = item.key.split(":");
+  const to = toReference({ resourceType: type, resourceId: id, title: item.title, status: "DRAFT" });
+  if (to) void router.push(to);
+}
 
 function onBoundsChange(b: Bounds) {
   if (readonly.value) return;
@@ -397,11 +371,6 @@ function onViewChange(current: { lat: number; lng: number; zoom: number }) {
   form.zoom = String(current.zoom);
 }
 
-function zoom(delta: number) {
-  gesture();
-  canvas.value?.zoomBy(delta);
-}
-
 // Linked Place ---------------------------------------------------------------------------------------------
 
 const outdoorPlaces = computed(() =>
@@ -441,65 +410,43 @@ function box(on: boolean) {
     :reference-link="toReference"
     :pending="languagesLoading"
   >
-    <section class="overflow-hidden rounded-lg border bg-card">
-      <div class="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
-        <button type="button" class="map-tool" aria-label="Zoom out" @click="zoom(-0.5)">−</button>
-        <button type="button" class="map-tool" aria-label="Zoom in" @click="zoom(0.5)">+</button>
-        <span class="text-xs text-muted-foreground">zoom {{ form.zoom }}</span>
-        <span class="flex-1 text-xs text-muted-foreground">
-          {{
-            editingBounds
-              ? "Editing bounds · drag the corners or the centre handle"
-              : readonly
-                ? "Visitor view · the map is limited to the bounds"
-                : "Visitor view · visitors open the map where you pan and zoom it"
-          }}
-        </span>
-        <button type="button" class="map-tool px-3" :class="{ 'border-primary text-primary': editingBounds }" :disabled="readonly" @click="toggleBounds">
-          {{ editingBounds ? "Done" : "Edit bounds" }}
-        </button>
-      </div>
-      <div v-if="form.visitorFilter && !editingBounds" class="flex flex-wrap items-center gap-1.5 border-b border-gray-100 px-4 py-2" aria-label="Visitor filter preview">
-        <span class="mr-1 text-2xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground">Visitor filter</span>
-        <button
-          v-for="t in filterTypes"
-          :key="t.key"
-          type="button"
-          class="rounded-full border px-2.5 py-1 text-2xs font-bold"
-          :class="filter.type === t.key ? 'border-primary bg-primary text-white' : 'bg-white text-gray-700'"
-          @click="filter.type = t.key; filter.category = ''"
-        >
-          {{ t.label }}
-        </button>
-        <span v-if="filterCategories.length" class="mx-1 h-4 w-px bg-gray-200" aria-hidden="true"></span>
-        <button
-          v-for="c in filterCategories"
-          :key="c.id"
-          type="button"
-          class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-2xs font-bold"
-          :class="filter.category === c.id ? 'border-primary bg-primary text-white' : 'bg-white text-gray-700'"
-          @click="filter.category = filter.category === c.id ? '' : c.id"
-        >
-          <CategoryIcon :category="c" :size="12" />{{ c.translations[defaultLanguage ?? '']?.name || c.code }}
-        </button>
-        <span class="ml-auto text-2xs text-muted-foreground">{{ shownSummary }}</span>
-      </div>
-      <div class="p-3" @pointerdown.capture="gesture" @pointerup.capture="gesture" @wheel.capture="gesture" @keydown.capture="gesture">
-        <GeoMapCanvas
-          v-if="editor.resource"
-          ref="canvas"
-          :view="view"
-          :bounds="bounds"
-          :edit-bounds="editingBounds"
-          limit-to-bounds
-          :markers="markers"
-          :lines="lines"
-          label="Map"
-          @bounds-change="onBoundsChange"
-          @marker-move="onMarkerMove"
-          @view-change="onViewChange"
-        />
-      </div>
+    <section class="rounded-lg border bg-card p-4 text-sm md:p-5">
+      <VisitorMap
+        v-if="editor.resource"
+        ref="canvas"
+        :name="form.internalName || 'Map'"
+        :items="mapItems"
+        :view="view"
+        :bounds="bounds"
+        :edit-bounds="editingBounds"
+        :filter-enabled="form.visitorFilter"
+        :categories="filterCategories"
+        map-height="36em"
+        @details="openDetails"
+        @select="lastGesture = 0"
+        @gesture="gesture"
+        @bounds-change="onBoundsChange"
+        @marker-move="onMarkerMove"
+        @view-change="onViewChange"
+      >
+        <template #tools>
+          <div class="flex flex-wrap items-center gap-2 rounded-lg bg-muted/60 px-3 py-2">
+            <span class="text-xs font-semibold text-gray-700">Zoom {{ form.zoom }}</span>
+            <span class="flex-1 text-xs text-muted-foreground">
+              {{
+                editingBounds
+                  ? "Editing bounds · drag the corners or the centre handle"
+                  : readonly
+                    ? "Visitor view · the map is limited to the bounds"
+                    : "Visitor view · visitors open the map where you pan and zoom it; drag a pin to move it"
+              }}
+            </span>
+            <button type="button" class="map-tool" :class="{ 'is-on': editingBounds }" :disabled="readonly" @click="toggleBounds">
+              {{ editingBounds ? "Done" : "Edit bounds" }}
+            </button>
+          </div>
+        </template>
+      </VisitorMap>
     </section>
 
     <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18.75rem),1fr))] gap-4">
@@ -510,7 +457,7 @@ function box(on: boolean) {
         <ol>
           <li v-for="(p, index) in form.placements" :key="p.key" class="border-b border-gray-100 px-4 py-2.5 last:border-b-0">
             <div class="flex items-center gap-2">
-              <span class="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-primary text-2xs font-extrabold text-white">{{ index + 1 }}</span>
+              <span class="h-2.5 w-2.5 flex-none rounded-full" :class="p.resourceType === 'POI' ? 'bg-primary' : 'border-2 border-primary bg-white'" aria-hidden="true"></span>
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-xs font-bold">{{ title(p.resourceType, p.resourceId) }}</span>
                 <span class="block text-2xs text-muted-foreground">
@@ -519,7 +466,7 @@ function box(on: boolean) {
               </span>
               <button v-if="!readonly" type="button" class="text-2xs font-bold text-destructive" @click="form.placements.splice(index, 1)">Remove from map</button>
             </div>
-            <div class="mt-1.5 flex gap-2 pl-7">
+            <div class="mt-1.5 flex gap-2 pl-[1.125rem]">
               <label class="flex flex-1 flex-col gap-1 text-2xs font-bold text-muted-foreground">
                 Latitude
                 <input v-model="p.lat" :readonly="readonly" :aria-label="`Latitude of ${title(p.resourceType, p.resourceId)}`" inputmode="decimal" class="field-input compact" />
@@ -529,7 +476,7 @@ function box(on: boolean) {
                 <input v-model="p.lng" :readonly="readonly" :aria-label="`Longitude of ${title(p.resourceType, p.resourceId)}`" inputmode="decimal" class="field-input compact" />
               </label>
             </div>
-            <p v-if="errorAt(index)" class="mt-1 pl-7 text-xs font-semibold text-destructive">⚠ {{ errorAt(index) }}</p>
+            <p v-if="errorAt(index)" class="mt-1 pl-[1.125rem] text-xs font-semibold text-destructive">⚠ {{ errorAt(index) }}</p>
           </li>
         </ol>
         <p v-if="!form.placements.length" class="px-4 py-3 text-xs text-muted-foreground">Nothing placed yet. Place items from the Unplaced list.</p>
@@ -747,14 +694,23 @@ function box(on: boolean) {
   padding: 0.375rem 0.5rem;
   font-size: 0.75rem;
 }
+/* The map's pill buttons (D-088). */
 .map-tool {
-  border: 1px solid #e5e7eb;
   border-radius: 999px;
   background: #fff;
-  padding: 0.25rem 0.625rem;
+  padding: 0.5rem 1rem;
   font-size: 0.75rem;
   font-weight: 700;
-  color: #374151;
+  color: #111827;
+  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.12);
+}
+.map-tool:hover:not(:disabled) {
+  background: #f7f7f5;
+}
+.map-tool.is-on,
+.map-tool.is-on:hover:not(:disabled) {
+  background: #111827;
+  color: #fff;
 }
 .map-tool:disabled {
   opacity: 0.5;

@@ -34,14 +34,14 @@ const floorPlans = section("floor-plans", "Maps & Floor Plans", "Indoor plans wi
 
 export const workspaceNav: WorkspaceNavEntry[] = [
   { group: "Content" },
-  item(section("places", "Places", "Physical or conceptual locations, from region to room")),
+  // D-113: one section for every spatial area and its map or floor plan (`12` §3 change requested in Q-012).
+  item(section("places", "Spatial Areas", "Buildings, floors, rooms and outdoor places, with their floor plans and maps")),
   item(section("pois", "Points of Interest", "Objects and spots visitors can open directly")),
   item(section("routes", "Routes", "Ordered sequences of stops through your content")),
   item(section("guides", "Guides", "Entries with text and an optional story: reading pieces, products, businesses, archive items")),
   item(section("events", "Events", "Dated happenings visitors can plan around")),
   item(section("categories", "Categories", "Taxonomy used to group and filter content")),
   item(section("media", "Media", "Images, audio, video, documents and 3D models used by your content")),
-  item(maps),
   { group: "Visitor app" },
   item(
     section(
@@ -87,7 +87,9 @@ export const tabGroups: Record<string, { slug: string; label: string }[]> = {
   ],
 };
 
-const tabSections = [languages, surfaces, features, floorPlans];
+// Maps and floor plans live inside their Spatial Area (D-113, D-114); their own lists stay reachable for the ones not
+// attached to an area, from a note on the Spatial Areas list, and are not in the menu.
+const tabSections = [languages, surfaces, features, maps, floorPlans];
 
 export const workspaceSections: WorkspaceSection[] = [
   ...workspaceNav.flatMap((e) => ("section" in e ? [e.section] : [])),

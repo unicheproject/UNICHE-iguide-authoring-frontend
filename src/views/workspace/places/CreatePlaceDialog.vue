@@ -26,7 +26,7 @@ function chooseLevel(subPlace: boolean) {
   parentPlaceId.value = subPlace ? parentPlaceId.value || props.parentOptions[0]?.id || "" : "";
 }
 
-/** A sub-place takes over its parent's setting, a top-level place starts outdoor; the editor's type changes it. */
+/** A sub-place takes over its parent's setting, a top-level place starts outdoor; the editor's setup chooses its kind. */
 const setting = computed<PlaceSetting>(() =>
   sub.value ? (props.parentOptions.find((o) => o.id === parentPlaceId.value)?.setting ?? "OUTDOOR") : "OUTDOOR",
 );
@@ -49,7 +49,7 @@ async function submit() {
   errors.value = {};
   formError.value = null;
   if (!step2.value) {
-    formError.value = "Choose whether the place sits inside another one.";
+    formError.value = "Choose whether the area sits inside another one.";
     return;
   }
   if (!title.value.trim()) errors.value.title = "Enter a title in the default language.";
@@ -69,7 +69,7 @@ async function submit() {
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
     if (e.code === "DUPLICATE_VALUE") {
-      errors.value = { slug: `Another place already uses the slug ${slug.value}. Choose a different title.` };
+      errors.value = { slug: `Another area already uses the slug ${slug.value}. Choose a different title.` };
     } else if (e.status === 422 || e.status === 400) {
       const byField = e.fieldMessages();
       errors.value = byField;
@@ -86,9 +86,9 @@ async function submit() {
 </script>
 
 <template>
-  <AppDialog title="New place" :busy="submitting" @close="emit('close')">
+  <AppDialog title="New area" :busy="submitting" @close="emit('close')">
     <p class="mb-4 text-sm text-gray-700">
-      The place starts as a draft. Visitors see it once it is complete and you activate it.
+      The area starts as a draft. Visitors see it once it is complete and you activate it.
     </p>
     <form id="create-place-form" novalidate class="flex flex-col gap-4" @submit.prevent="submit">
       <p v-if="formError" role="alert" class="text-sm font-semibold text-destructive">{{ formError }}</p>
@@ -97,7 +97,7 @@ async function submit() {
         <span id="place-level-label" class="field-label">1 · Level</span>
         <div class="grid grid-cols-2 gap-2.5">
           <button
-            v-for="level in ([[false, 'Top-level place', 'Stands on its own'], [true, 'Sub-place', 'Sits inside another place']] as const)"
+            v-for="level in ([[false, 'Top-level area', 'Stands on its own'], [true, 'Inside another area', 'A floor in a building, a room on a floor…']] as const)"
             :key="String(level[0])"
             type="button"
             :disabled="level[0] && !parentOptions.length"
@@ -110,7 +110,7 @@ async function submit() {
             <span class="text-xs text-muted-foreground">{{ level[2] }}</span>
           </button>
         </div>
-        <label v-if="sub" for="place-parent" class="field-label">Parent place</label>
+        <label v-if="sub" for="place-parent" class="field-label">Inside</label>
         <select
           v-if="sub"
           id="place-parent"
@@ -120,14 +120,14 @@ async function submit() {
           :aria-invalid="errors.parentPlaceId ? 'true' : undefined"
           :aria-describedby="errors.parentPlaceId ? 'place-parent-error' : undefined"
         >
-          <option value="" disabled>Choose the parent place…</option>
+          <option value="" disabled>Choose the area it is in…</option>
           <option v-for="o in parentOptions" :key="o.id" :value="o.id">{{ o.label }}</option>
         </select>
         <span v-if="errors.parentPlaceId" id="place-parent-error" class="text-xs font-semibold text-destructive">⚠ {{ errors.parentPlaceId }}</span>
       </div>
 
       <template v-if="step2">
-        <p class="text-xs text-muted-foreground">Link its map or floor plan afterwards, in the editor's Place setup.</p>
+        <p class="text-xs text-muted-foreground">Then, in its Area setup, choose whether it is a building, floor, room or outdoor place, and add its floor plan or map.</p>
       <div class="flex flex-col gap-1.5">
         <label for="place-title" class="field-label">2 · {{ titleLabel }}</label>
         <input

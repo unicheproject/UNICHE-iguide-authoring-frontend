@@ -6,46 +6,43 @@ interface MapRow {
   id: string;
   version: number;
   placeId: string | null;
-  hasWorkingCopy: boolean;
 }
 
 /*
- * The Place editor links an ACTIVE map through the map's pending changes and applies them at once (D-050, backend
- * D-044); a map with pending changes of someone else's is refused, naming it, and stays as it was.
+ * A Spatial Area of kind Place edits its map on its own page (D-113 to D-115): the map attached to it shows inline,
+ * a placement made there is saved with the page's one Save, and "Remove map" detaches it, after which the area offers
+ * to find its area on the map again.
  */
-test("an ACTIVE map is linked and unlinked from the Place editor", async ({ page }) => {
-  const project = await newProject("maplink");
+test("an outdoor Spatial Area edits its map inline and saves it with the page", async ({ page }) => {
+  const project = await newProject("areamap");
   const base = `/projects/${project.id}`;
-  const place = await api<{ id: string }>("POST", `${base}/places`, { title: "Kymi", type: "SITE" });
-  const draft = await api<MapRow>("POST", `${base}/maps`, {
+  const area = await api<{ id: string }>("POST", `${base}/places`, { title: "Kymi", type: "AREA", environment: "OUTDOOR" });
+  const poi = await api<{ id: string }>("POST", `${base}/pois`, { title: "Harbour", slug: "e2e-area-harbour", placeId: area.id, code: null });
+  const created = await api<MapRow>("POST", `${base}/maps`, {
     internalName: "Kymi coast",
+    placeId: area.id,
     initialLatitude: 38.63,
     initialLongitude: 24.1,
     initialZoom: 13,
   });
-  await api("POST", `${base}/maps/${draft.id}/status`, { targetStatus: "ACTIVE", version: draft.version });
-  const map = () => api<MapRow>("GET", `${base}/maps/${draft.id}`);
+  const map = () => api<MapRow & { placements?: unknown[] }>("GET", `${base}/maps/${created.id}`);
 
-  await page.goto(`${base}/places/${place.id}`);
-  const field = page.locator("#f-link");
-  await field.selectOption(draft.id);
-  await expect(page.getByText(/^Linked$/)).toBeVisible();
-  await expect.poll(async () => (await map()).placeId).toBe(place.id);
-  expect((await map()).hasWorkingCopy).toBe(false);
-  await expectNoAxeViolations(page, "Place editor with an ACTIVE linked map");
+  await page.goto(`${base}/places/${area.id}`);
+  await expect(page.getByText("3 · Map")).toBeVisible();
+  const ownList = page.getByRole("heading", { name: /In Kymi, not on the map/ });
+  await expect(ownList).toBeVisible();
+  await expectNoAxeViolations(page, "Spatial Area with its map inline");
 
-  // A placement written on the ACTIVE map waits in its pending changes; unlinking would make it live, so it is refused.
-  await api("POST", `${base}/maps/${draft.id}/resources`, { resourceType: "PLACE", resourceId: place.id, latitude: 38.63, longitude: 24.1 }, 201);
-  expect((await api<unknown[]>("GET", `${base}/maps/${draft.id}/resources`)).length).toBe(0);
-  await page.reload();
-  await field.selectOption("");
-  await expect(page.getByText(/“Kymi coast” has pending changes/)).toBeVisible();
-  expect((await map()).placeId).toBe(place.id);
+  // Placing the area's own point and saving the page writes the map's placement.
+  await page.getByRole("button", { name: "Place" }).first().click();
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Unsaved changes")).toBeHidden();
+  await expect.poll(async () => (await api<{ resourceId: string }[]>("GET", `${base}/maps/${created.id}/resources`)).map((p) => p.resourceId)).toContain(poi.id);
 
-  // Once the pending changes are discarded, the map unlinks.
-  await api("DELETE", `${base}/maps/${draft.id}/working-copy`, undefined, 204);
-  await page.reload();
-  await field.selectOption("");
-  await expect(page.getByText(/^Unlinked$/)).toBeVisible();
+  // Removing the map detaches it; the area then offers to find its area again.
+  await page.getByRole("button", { name: "Remove map" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect.poll(async () => (await map()).placeId).toBeNull();
+  await expect(page.getByRole("button", { name: "Find the area on the map" })).toBeVisible();
 });

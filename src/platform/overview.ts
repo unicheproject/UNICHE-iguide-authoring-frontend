@@ -2,7 +2,7 @@ import { apiRequest } from "./api";
 
 /** The content kinds the Visitor app overview counts, by their collection path and workspace section. */
 export const CONTENT_KINDS = [
-  { path: "places", section: "places", label: "Places" },
+  { path: "places", section: "places", label: "Spatial areas" },
   { path: "pois", section: "pois", label: "Points of Interest" },
   { path: "routes", section: "routes", label: "Routes" },
   { path: "guides", section: "guides", label: "Guides" },

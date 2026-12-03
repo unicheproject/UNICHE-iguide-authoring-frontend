@@ -28,7 +28,7 @@ import { useCurrentProject } from "@/workspace/currentProject";
 import type { ResourceReference } from "@/platform/references";
 import { referenceLink } from "@/workspace/referenceLinks";
 import { findSection } from "@/workspace/sections";
-import { STATUS_FILTER_OPTIONS, choiceFilter, useListFilters } from "@/workspace/listFilters";
+import { STATUS_FILTER_OPTIONS, choiceFilter, useListFilters, matchesStatus, notArchived, type StatusFilter } from "@/workspace/listFilters";
 import ListFilterMenu from "@/components/ListFilterMenu.vue";
 import FilterChoiceGroup from "@/components/FilterChoiceGroup.vue";
 import SearchLanguageSelect from "@/components/SearchLanguageSelect.vue";
@@ -36,6 +36,8 @@ import FeaturedFilterChip from "@/components/FeaturedFilterChip.vue";
 import { useProjectLanguages } from "@/workspace/useProjectLanguages";
 import CreatePlaceDialog from "./CreatePlaceDialog.vue";
 import { flattenPlaceTree, parentOptions, placeTypeLabel } from "./placeTree";
+import { listFloorPlans } from "@/platform/floorPlans";
+import { listMaps } from "@/platform/maps";
 
 const section = findSection("places")!;
 const project = useCurrentProject();
@@ -72,14 +74,31 @@ async function load() {
 watch(projectId, load, { immediate: true });
 onBeforeUnmount(() => controller?.abort());
 
-type StatusFilter = "ALL" | ResourceStatus | "PENDING";
-const statusFilter = ref<StatusFilter>("ALL");
+// Maps and floor plans live in their area (D-113, D-114); the ones attached to none are still reachable from here.
+const unattached = ref<{ maps: number; plans: number }>({ maps: 0, plans: 0 });
+watch(
+  projectId,
+  async (id) => {
+    try {
+      const [maps, plans] = await Promise.all([listMaps(id), listFloorPlans(id)]);
+      unattached.value = {
+        maps: maps.filter((m) => !m.placeId && m.status !== "ARCHIVED").length,
+        plans: plans.filter((f) => !f.placeId && f.status !== "ARCHIVED").length,
+      };
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+    }
+  },
+  { immediate: true },
+);
+
+const statusFilter = ref<StatusFilter>("CURRENT");
 const query = ref("");
 const filters = useListFilters();
 const { featuredOnly, searchLanguage } = filters;
 /** The filters in force, shown as chips beside the Filters button. */
 const activeFilters = computed(() => [
-  ...choiceFilter("status", "Status", statusFilter, STATUS_FILTER_OPTIONS, "ALL"),
+  ...choiceFilter("status", "Status", statusFilter, STATUS_FILTER_OPTIONS, "CURRENT"),
   ...filters.active(languages.value),
 ]);
 
@@ -90,7 +109,7 @@ function normalize(text: string): string {
 const rows = computed(() => {
   const q = normalize(query.value.trim());
   return flattenPlaceTree(places.value).filter(({ place }) => {
-    if (statusFilter.value === "PENDING" ? !place.hasWorkingCopy : statusFilter.value !== "ALL" && place.status !== statusFilter.value) return false;
+    if (!matchesStatus(statusFilter.value, place.status, place.hasWorkingCopy)) return false;
     if (featuredOnly.value && !place.featured) return false;
     if (!q) return true;
     const haystack = [place.slug, ...filters.texts(place.translations, "title")];
@@ -176,7 +195,7 @@ function openEditor(place: Place) {
 
 function onCreated(place: Place) {
   creating.value = false;
-  showToast("Place created", "It is a draft. Add its texts, then activate it.");
+  showToast("Area created", "It is a draft. Choose what it is in Area setup, add its texts, then activate it.");
   openEditor(place);
 }
 
@@ -202,7 +221,8 @@ const reorder = useReorder<Place>({
   siblingKey: (place) => (place.parentPlaceId && places.value.some((p) => p.id === place.parentPlaceId) ? place.parentPlaceId : null),
   save: (ids) => saveOrder(projectId.value, "places", ids),
   title: (place) => title(place),
-  canReorder: computed(() => !query.value.trim() && !featuredOnly.value && statusFilter.value === "ALL"),
+  canReorder: computed(() => !query.value.trim() && !featuredOnly.value && (statusFilter.value === "CURRENT" || statusFilter.value === "ALL")),
+  shown: (item) => statusFilter.value !== "CURRENT" || notArchived(item),
   reload: load,
 });
 </script>
@@ -211,9 +231,19 @@ const reorder = useReorder<Place>({
   <main class="relative min-w-0 flex-1 overflow-y-auto px-4 pb-16 pt-6 md:px-7">
     <PageHead :title="section.title" :subtitle="section.subtitle">
       <template #actions>
-        <Button variant="brand" :disabled="!defaultLanguageInfo" @click="creating = true">New place</Button>
+        <Button variant="brand" :disabled="!defaultLanguageInfo" @click="creating = true">New area</Button>
       </template>
     </PageHead>
+
+    <p v-if="unattached.maps || unattached.plans" class="mb-4 rounded-lg border border-dashed bg-card px-4 py-2.5 text-xs text-gray-700">
+      Not attached to any area:
+      <RouterLink v-if="unattached.maps" :to="{ name: 'maps', params: { projectId } }" class="font-bold text-primary">
+        {{ unattached.maps }} {{ unattached.maps === 1 ? "map" : "maps" }}</RouterLink
+      ><template v-if="unattached.maps && unattached.plans"> and </template>
+      <RouterLink v-if="unattached.plans" :to="{ name: 'floor-plans', params: { projectId } }" class="font-bold text-primary">
+        {{ unattached.plans }} {{ unattached.plans === 1 ? "floor plan" : "floor plans" }}</RouterLink
+      >. Open one to attach it to an area under "Linked Place".
+    </p>
 
     <div
       v-if="noLanguages"
@@ -251,7 +281,7 @@ const reorder = useReorder<Place>({
           v-model="query"
           type="search"
           placeholder="Search titles"
-          class="min-w-[min(100%,12.5rem)] flex-1 rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none"
+          class="w-full flex-none rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none sm:w-[18rem]"
         />
         <ListFilterMenu :active="activeFilters">
           <FilterChoiceGroup v-model="statusFilter" legend="Status" :options="STATUS_FILTER_OPTIONS" />
@@ -259,7 +289,7 @@ const reorder = useReorder<Place>({
           <SearchLanguageSelect v-model="searchLanguage" :languages="languages" />
         </ListFilterMenu>
         <span class="ml-auto text-xs text-muted-foreground">
-          {{ reorder.enabled || reorder.saving ? "Sorted by order · drag or use the arrows to reorder" : "Clear the search and filters to reorder" }}
+          {{ reorder.enabled || reorder.saving ? "Sorted by order · drag to reorder" : "Clear the search and filters to reorder" }}
         </span>
         <p class="sr-only" aria-live="polite">{{ reorder.announcement }}</p>
       </div>
@@ -306,7 +336,7 @@ const reorder = useReorder<Place>({
                   </span>
                 </div>
                 <div class="mt-0.5 break-words text-xs text-gray-500" :style="{ paddingLeft: `${depth * 1.125}rem` }">
-                  <span class="font-mono">{{ place.slug }}</span> · {{ formatDate(place.updatedAt) }}
+                  {{ formatDate(place.updatedAt) }}
                 </div>
                 <div v-if="triggersByTarget" :style="{ paddingLeft: `${depth * 1.125}rem` }">
                   <TriggerChips :triggers="triggersByTarget.get(place.id) ?? []" />
@@ -360,7 +390,7 @@ const reorder = useReorder<Place>({
           }}
         </p>
         <Button v-if="!places.length" variant="brand" :disabled="!defaultLanguageInfo" @click="creating = true">
-          New place
+          New area
         </Button>
       </div>
 
