@@ -1,11 +1,12 @@
 import type { CanvasMarker } from "@/components/map/GeoMapCanvas.vue";
+import { filterCategories, visitorMapItems } from "@/components/map/visitorMapItems";
 import { eventTitle } from "@/platform/events";
 import type { CmsEvent } from "@/platform/events";
 import { guideTitle, type Guide } from "@/platform/guides";
 import type { GeoMap } from "@/platform/maps";
 import { placeTitle, type Place } from "@/platform/places";
 import { poiTitle, type Poi } from "@/platform/pois";
-import { routeDifficultyLabel, routeModeLabel, routeTitle, routeTypeLabel, type Route } from "@/platform/routes";
+import { routeTitle, type Route } from "@/platform/routes";
 import { placeTypeLabel } from "@/views/workspace/places/placeTree";
 import type { PreviewData } from "./previewData";
 import {
@@ -13,6 +14,8 @@ import {
   heroBlock,
   mediaBlocks,
   previewLanguages,
+  routeBlock,
+  routeFacts,
   textBlocks,
   textIn,
   type PreviewBlock,
@@ -20,6 +23,7 @@ import {
   type PreviewModel,
   type PreviewTarget,
   type PreviewText,
+  type RouteStopSource,
 } from "./preview";
 
 /*
@@ -108,7 +112,7 @@ const linkItem = (ctx: PreviewContext, target: PreviewTarget, subtitle?: string)
   target,
 });
 
-function mapBlock(ctx: PreviewContext, map: GeoMap): PreviewBlock {
+export function mapBlock(ctx: PreviewContext, map: GeoMap): PreviewBlock {
   const markers: CanvasMarker[] = map.placements.map((p, i) => ({
     key: `${p.resourceType}:${p.resourceId}`,
     lat: p.latitude,
@@ -120,7 +124,33 @@ function mapBlock(ctx: PreviewContext, map: GeoMap): PreviewBlock {
     map.minLatitude !== null && map.minLongitude !== null && map.maxLatitude !== null && map.maxLongitude !== null
       ? ([[map.minLatitude, map.minLongitude], [map.maxLatitude, map.maxLongitude]] as [[number, number], [number, number]])
       : null;
-  return { type: "map", view: { lat: map.initialLatitude, lng: map.initialLongitude, zoom: map.initialZoom }, bounds, markers };
+  const items = visitorMapItems(
+    map.placements.map((p) => ({ resourceType: p.resourceType, resourceId: p.resourceId, lat: p.latitude, lng: p.longitude })),
+    map,
+    {
+      pois: ctx.data.pois,
+      routes: ctx.data.routes,
+      categories: ctx.data.categories,
+      defaultLanguage: ctx.defaultLanguage,
+      title: (type, id) => titleOf(ctx, { type, id }),
+    },
+  );
+  return {
+    type: "map",
+    view: { lat: map.initialLatitude, lng: map.initialLongitude, zoom: map.initialZoom },
+    bounds,
+    markers,
+    mapId: map.id,
+    name: placeTitleFor(ctx, map),
+    items,
+    filterEnabled: map.visitorFilter,
+    categories: filterCategories(map, ctx.data.categories, ctx.defaultLanguage),
+  };
+}
+
+/** The map's heading: the title of the Place it belongs to, as visitors know it, or else the map's name. */
+function placeTitleFor(ctx: PreviewContext, map: GeoMap): string {
+  return map.placeId ? titleOf(ctx, { type: "PLACE", id: map.placeId }) : map.internalName;
 }
 
 function placeModel(ctx: PreviewContext, place: Place): PreviewModel {
@@ -176,34 +206,27 @@ function poiModel(ctx: PreviewContext, poi: Poi): PreviewModel {
 
 function routeModel(ctx: PreviewContext, route: Route): PreviewModel {
   const { language, fallbackName, codes } = langs(ctx);
-  const facts = [
-    { label: "", value: routeTypeLabel(route.type) },
-    ...(route.estimatedDurationMinutes ? [{ label: "Duration", value: `${route.estimatedDurationMinutes} min` }] : []),
-    ...(route.distanceMeters ? [{ label: "Distance", value: `${(route.distanceMeters / 1000).toFixed(1)} km` }] : []),
-    ...(route.difficulty ? [{ label: "Difficulty", value: routeDifficultyLabel(route.difficulty) }] : []),
-    ...(route.mode ? [{ label: "", value: routeModeLabel(route.mode) }] : []),
-    ...(route.loop ? [{ label: "", value: "Loop" }] : []),
-  ];
-  const stops = [...route.stops].sort((a, b) => a.position - b.position).map((stop): PreviewListItem => {
+  const stops = [...route.stops].sort((a, b) => a.position - b.position).map((stop): RouteStopSource => {
     const override = ctx.language ? stop.translations[ctx.language]?.titleOverride?.trim() : "";
-    const description = ctx.language ? stop.translations[ctx.language]?.description?.trim() : "";
-    const visible = ctx.data.pois.some((p) => p.id === stop.poiId);
+    const poi = ctx.data.pois.find((p) => p.id === stop.poiId);
     return {
       title: override || titleOf(ctx, { type: "POI", id: stop.poiId }),
-      subtitle: description || undefined,
-      target: visible ? { type: "POI", id: stop.poiId } : undefined,
-      muted: !visible,
+      note: ctx.language ? stop.translations[ctx.language]?.description ?? undefined : undefined,
+      poi,
+      navigable: !!poi,
     };
   });
+  // The route screen of D-101: chips, summary, then the map and stops, then the longer texts.
   const blocks: PreviewBlock[] = [
     ...heroBlock(route.media, ctx.data.assets, codes),
-    { type: "facts", items: facts },
+    routeFacts({ type: route.type, distanceMeters: route.distanceMeters, durationMinutes: route.estimatedDurationMinutes,
+      difficulty: route.difficulty, mode: route.mode, loop: route.loop, stops: stops.length }, ctx.language),
+    ...textBlocks(route.translations, [{ key: "summary", label: "Summary" }], codes),
+    routeBlock(stops, ctx.data.assets, codes, route.loop, route.type === "INDOOR"),
     ...textBlocks(route.translations, [
-      { key: "summary", label: "Summary" },
       { key: "description", label: "Description" },
       { key: "instructions", label: "Instructions", heading: "Before you start" },
     ], codes),
-    { type: "list", heading: "Stops", items: stops },
     ...mediaBlocks(route.media, ctx.data.assets, codes),
   ];
   return { kindLabel: "Route", language, fallbackName, title: textIn(route.translations, "title", codes), blocks };

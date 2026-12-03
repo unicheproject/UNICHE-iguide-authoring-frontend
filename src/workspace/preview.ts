@@ -1,7 +1,9 @@
 import type { Bounds, CanvasMarker } from "@/components/map/GeoMapCanvas.vue";
+import type { VisitorMapCategory, VisitorMapItem } from "@/components/map/VisitorMap.vue";
 import type { Asset, AssetUsage, MediaBinding } from "@/platform/assets";
 import type { GuideBlock } from "@/platform/guides";
 import type { ProjectLanguage } from "@/platform/languages";
+import { previewStrings } from "@/components/preview/strings";
 
 /*
  * The model of the editors' "Preview" panel (`12` §3, Resource editors). A stand-in until the web runtime
@@ -50,10 +52,28 @@ export interface PreviewListItem {
   target?: PreviewTarget;
 }
 
+/** One stop of a Route as the route screen draws it: on the map, and as a card in stop order (D-095). */
+export interface PreviewRouteStop {
+  number: number;
+  title: string;
+  /** The Route's own words for this stop (its stop description), in the previewed language only. */
+  note?: string;
+  /** The point of interest's summary, else its description, with the default-language fallback marked missing. */
+  text: PreviewText;
+  image: PreviewImage | null;
+  lat: number | null;
+  lng: number | null;
+  target?: PreviewTarget;
+  muted?: boolean;
+}
+
+export type FactIcon = "outdoor" | "indoor" | "distance" | "stops" | "duration" | "difficulty" | "mode" | "loop";
+
 export type PreviewBlock =
   | { type: "hero"; image: PreviewImage }
   | { type: "text"; heading?: string; value: PreviewText; label: string }
-  | { type: "facts"; items: { label: string; value: string }[] }
+  /** `icon` draws the fact as an icon chip, as the route screen does (D-101). */
+  | { type: "facts"; items: { label: string; value: string; icon?: FactIcon }[] }
   | { type: "list"; heading: string; items: PreviewListItem[] }
   /** `missing`: the previewed language has none of it, so the default language shows. */
   | { type: "story"; nodes: StoryNode[]; missing?: boolean }
@@ -62,7 +82,24 @@ export type PreviewBlock =
   | { type: "gallery"; images: PreviewImage[] }
   | { type: "audio" | "video"; heading: string; url: string }
   | { type: "link"; label: string; url: string }
-  | { type: "map"; view: { lat: number; lng: number; zoom: number }; bounds: Bounds | null; markers: CanvasMarker[] };
+  /** A Route's stops: a map with numbered pins joined in order, then one card per stop, stepped through (D-095). */
+  | { type: "route"; stops: PreviewRouteStop[]; loop: boolean; indoor: boolean }
+  /**
+   * A map as the visitor map draws it (D-086). `items` lists what it shows; without them the markers stand in, as on
+   * the Place editor, which has no points of interest or routes loaded.
+   */
+  | {
+      type: "map";
+      view: { lat: number; lng: number; zoom: number };
+      bounds: Bounds | null;
+      markers: CanvasMarker[];
+      /** The saved map, so the preview can list its points of interest and routes from saved content. */
+      mapId?: string;
+      name?: string;
+      items?: VisitorMapItem[];
+      filterEnabled?: boolean;
+      categories?: VisitorMapCategory[];
+    };
 
 export interface PreviewModel {
   kindLabel: string;
@@ -187,4 +224,76 @@ export function textBlocks<K extends string>(
     const value = textIn(translations, key, langs);
     return value ? [{ type: "text" as const, heading, value, label }] : [];
   });
+}
+
+/** What a route stop needs from its point of interest; the editors' live form and the saved content both have it. */
+export interface RouteStopSource {
+  title: string;
+  note?: string;
+  poi:
+    | {
+        id: string;
+        latitude: number | null;
+        longitude: number | null;
+        translations: Record<string, { summary?: string | null; description?: string | null }>;
+        media: MediaBinding[];
+      }
+    | undefined;
+  /** Whether the stop's point of interest opens in the preview (it is visible to visitors). */
+  navigable: boolean;
+}
+
+/** The route block of D-095: each stop with its point of interest's image, text, and coordinates. */
+export function routeBlock(stops: RouteStopSource[], assets: Asset[], langs: PreviewLanguages, loop: boolean, indoor: boolean): PreviewBlock {
+  return {
+    type: "route",
+    loop,
+    indoor,
+    stops: stops.map((s, i) => {
+      const poi = s.poi;
+      const hero = poi ? mediaFor(poi.media, assets, "HERO_IMAGE", langs)[0] ?? mediaFor(poi.media, assets, "GALLERY_IMAGE", langs)[0] : undefined;
+      const translations = poi?.translations ?? {};
+      return {
+        number: i + 1,
+        title: s.title,
+        note: s.note?.trim() || undefined,
+        text: textIn(translations, "summary", langs) ?? textIn(translations, "description", langs),
+        image: hero ? imageOf(hero, langs.active) : null,
+        lat: poi?.latitude ?? null,
+        lng: poi?.longitude ?? null,
+        target: poi && s.navigable ? { type: "POI" as const, id: poi.id } : undefined,
+        muted: !poi || !s.navigable,
+      };
+    }),
+  };
+}
+
+/** What the route screen's chips show (D-101). */
+export interface RouteFactsInput {
+  type: "INDOOR" | "OUTDOOR";
+  distanceMeters: number | null;
+  durationMinutes: number | null;
+  difficulty: "EASY" | "MODERATE" | "DEMANDING" | null;
+  mode: "WALKING" | "HIKING" | "BIKING" | "CAR" | "SAILING" | null;
+  loop: boolean;
+  stops: number;
+}
+
+/** The route screen's chips in the previewed language: type, distance, stops, then duration, difficulty, mode. */
+export function routeFacts(r: RouteFactsInput, languageCode: string | null): PreviewBlock {
+  const t = previewStrings(languageCode);
+  const km = r.distanceMeters
+    ? new Intl.NumberFormat(languageCode === "el" ? "el" : "en", { maximumFractionDigits: 1 }).format(r.distanceMeters / 1000)
+    : null;
+  const items: { label: string; value: string; icon: FactIcon }[] = [
+    { label: "", value: t.routeType[r.type], icon: r.type === "INDOOR" ? "indoor" : "outdoor" },
+    ...(km && r.type !== "INDOOR" ? [{ label: "", value: `${km} ${t.km}`, icon: "distance" as const }] : []),
+    ...(r.stops ? [{ label: "", value: t.stopsCount(r.stops), icon: "stops" as const }] : []),
+    ...(r.durationMinutes ? [{ label: "", value: t.duration(r.durationMinutes), icon: "duration" as const }] : []),
+    // Indoors there is no difficulty, travel mode, or distance (D-109).
+    ...(r.difficulty && r.type !== "INDOOR" ? [{ label: "", value: t.difficulty[r.difficulty], icon: "difficulty" as const }] : []),
+    ...(r.mode && r.type !== "INDOOR" ? [{ label: "", value: t.mode[r.mode], icon: "mode" as const }] : []),
+    ...(r.loop ? [{ label: "", value: t.loop, icon: "loop" as const }] : []),
+  ];
+  return { type: "facts", items };
 }

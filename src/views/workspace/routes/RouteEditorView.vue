@@ -53,7 +53,7 @@ import {
 } from "@/workspace/formFields";
 import type { ResourceReference } from "@/platform/references";
 import { referenceLink } from "@/workspace/referenceLinks";
-import { heroBlock, mediaBlocks, previewLanguages, textBlocks, textIn, type PreviewBlock, type PreviewModel } from "@/workspace/preview";
+import { heroBlock, mediaBlocks, previewLanguages, routeBlock, routeFacts, textBlocks, textIn, type PreviewBlock, type PreviewModel } from "@/workspace/preview";
 import { ROUTE_TEXT_FIELDS } from "@/platform/routes";
 import { filledFields, translationStatus } from "@/workspace/translationStatus";
 import { useProjectLanguages } from "@/workspace/useProjectLanguages";
@@ -121,7 +121,8 @@ const form = reactive({
   categoryId: "",
   loop: false,
   estimatedDurationMinutes: "",
-  distanceMeters: "",
+  /** In kilometres as typed, a dot or a comma for decimals; saved as whole metres (D-096). */
+  distanceKm: "",
   internalName: "",
   featured: false,
   translations: {} as Record<string, Texts<RouteTextKey>>,
@@ -141,17 +142,31 @@ function toStopForm(stop: RouteStop): StopForm {
   };
 }
 
+/** Kilometres as typed: digits, then optionally a dot or comma and up to three decimals. */
+const KM_PATTERN = /^\d{1,4}([.,]\d{1,3})?$/;
+/** Typed kilometres to the whole metres the API keeps; null when empty or not a number. */
+function kmToMeters(text: string): number | null {
+  const t = text.trim().replace(",", ".");
+  if (!t || !/^\d+(\.\d+)?$/.test(t)) return null;
+  return Math.round(Number(t) * 1000);
+}
+/** Saved metres as kilometres for the field, without trailing zeros (21100 → "21.1", 2400 → "2.4"). */
+function metersToKm(meters: number | null): string {
+  return meters === null ? "" : String(Number((meters / 1000).toFixed(3)));
+}
+
 /** The editable state from the form, for a DRAFT save and a working copy alike. */
 function input(): Omit<UpdateRouteInput, "version"> {
   return {
     slug: form.slug,
     type: form.type,
-    difficulty: form.difficulty,
-    mode: form.mode,
+    // Indoors there is no travel mode, difficulty or distance to keep (D-109).
+    difficulty: form.type === "INDOOR" ? null : form.difficulty,
+    mode: form.type === "INDOOR" ? null : form.mode,
     categoryId: form.categoryId || null,
     loop: form.loop,
     estimatedDurationMinutes: optionalNumber(form.estimatedDurationMinutes),
-    distanceMeters: optionalNumber(form.distanceMeters),
+    distanceMeters: form.type === "INDOOR" ? null : kmToMeters(form.distanceKm),
     internalName: optionalText(form.internalName),
     featured: form.featured,
     translations: textsForApi(ROUTE_TEXT_KEYS, languageCodes(), form.translations),
@@ -220,7 +235,7 @@ const editor = useResourceEditor<Route>({
     form.categoryId = route.categoryId ?? "";
     form.loop = route.loop;
     form.estimatedDurationMinutes = numberText(route.estimatedDurationMinutes);
-    form.distanceMeters = numberText(route.distanceMeters);
+    form.distanceKm = metersToKm(route.distanceMeters);
     form.internalName = route.internalName ?? "";
     form.featured = route.featured;
     form.translations = Object.fromEntries(Object.entries(route.translations).map(([code, t]) => [code, textsFrom(ROUTE_TEXT_KEYS, t)]));
@@ -238,8 +253,10 @@ const editor = useResourceEditor<Route>({
     if (!SLUG_PATTERN.test(form.slug)) found.slug = "Use lowercase Latin letters, digits, and single hyphens.";
     const minutes = form.estimatedDurationMinutes.trim();
     if (minutes && !isWholeNumber(minutes, 1, 10080)) found.estimatedDurationMinutes = "A whole number of minutes between 1 and 10080.";
-    const distance = form.distanceMeters.trim();
-    if (distance && !isWholeNumber(distance, 1, 1_000_000)) found.distanceMeters = "A whole number of metres between 1 and 1000000.";
+    const distance = form.type === "INDOOR" ? "" : form.distanceKm.trim();
+    const meters = kmToMeters(distance) ?? 0;
+    if (distance && !KM_PATTERN.test(distance)) found.distanceMeters = "Kilometres, such as 2.4 or 2,4, with at most three decimals.";
+    else if (distance && (meters < 1 || meters > 1_000_000)) found.distanceMeters = "Between 0.001 and 1000 km.";
     return found;
   },
   describePath(path) {
@@ -255,8 +272,9 @@ const editor = useResourceEditor<Route>({
 const toReference = (r: ResourceReference) => referenceLink(projectId.value, r, { resourceType: "ROUTE", resourceId: props.routeId });
 
 const heading = computed(() => (editor.resource ? routeTitle(editor.resource, defaultLanguage.value) : "Route"));
-const subtitle = computed(() => (editor.resource ? `${routeTypeLabel(editor.resource.type)} route · ${editor.resource.slug}` : ""));
+const subtitle = computed(() => (editor.resource ? `${routeTypeLabel(editor.resource.type)} route` : ""));
 const activeLanguageInfo = computed(() => editor.activeLanguageInfo);
+
 
 // Stops -----------------------------------------------------------------------------------------------
 
@@ -273,27 +291,26 @@ function stopTitle(stop: StopForm): string {
 const preview = computed<PreviewModel | null>(() => {
   if (!editor.resource) return null;
   const { language, fallbackName, codes } = previewLanguages(languages.value, editor.activeLanguage, defaultLanguage.value);
-  const facts = [
-    { label: "", value: routeTypeLabel(form.type) },
-    ...(form.estimatedDurationMinutes.trim() ? [{ label: "Duration", value: `${form.estimatedDurationMinutes.trim()} min` }] : []),
-    ...(form.distanceMeters.trim() ? [{ label: "Distance", value: `${(Number(form.distanceMeters) / 1000).toFixed(1)} km` }] : []),
-    ...(form.difficulty ? [{ label: "Difficulty", value: routeDifficultyLabel(form.difficulty) }] : []),
-    ...(form.mode ? [{ label: "", value: routeModeLabel(form.mode) }] : []),
-    ...(form.loop ? [{ label: "", value: "Loop" }] : []),
-  ];
   const stopText = (stop: StopForm) => {
     const own = editor.activeLanguage ? stop.translations[editor.activeLanguage]?.description?.trim() : "";
     return own || undefined;
   };
   const blocks: PreviewBlock[] = [
     ...heroBlock(form.media, assets.value, codes),
-    { type: "facts", items: facts },
+    routeFacts({ type: form.type, distanceMeters: kmToMeters(form.distanceKm), durationMinutes: Number(form.estimatedDurationMinutes.trim()) || null,
+      difficulty: form.difficulty, mode: form.mode, loop: form.loop, stops: form.stops.length }, editor.activeLanguage),
+    ...textBlocks(form.translations, [{ key: "summary", label: "Summary" }], codes),
+    routeBlock(
+      form.stops.map((stop) => ({ title: stopTitle(stop), note: stopText(stop), poi: poiById.value.get(stop.poiId), navigable: poiById.value.has(stop.poiId) })),
+      assets.value,
+      codes,
+      form.loop,
+      form.type === "INDOOR",
+    ),
     ...textBlocks(form.translations, [
-      { key: "summary", label: "Summary" },
       { key: "description", label: "Description" },
       { key: "instructions", label: "Instructions", heading: "Before you start" },
     ], codes),
-    { type: "list", heading: "Stops", items: form.stops.map((stop) => ({ title: stopTitle(stop), subtitle: stopText(stop), target: { type: "POI" as const, id: stop.poiId } })) },
     ...mediaBlocks(form.media, assets.value, codes),
   ];
   return { kindLabel: "Route", language, fallbackName, title: textIn(form.translations, "title", codes), blocks };
@@ -510,31 +527,12 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
       title-required-hint="Required in the default language before the route can be activated."
     />
 
-    <MediaSlots
-      :project-id="projectId"
-      :slots="MEDIA_SLOTS"
-      :media="form.media"
-      :assets="assets"
-      :languages="languages"
-      :default-language="defaultLanguage"
-      :readonly="!editor.editable"
-      :field-error="editor.fieldError"
-      @uploaded="assets.unshift($event)"
-    />
-
-    <TriggersCard
-      :triggers="form.triggers"
-      :readonly="!editor.editable"
-      :field-error="editor.fieldError"
-      :position="firstStopPosition"
-      position-label="Use the first stop's position"
-    />
-
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
         <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Route metadata</h2>
       </div>
       <div class="flex flex-col gap-4 px-5 py-4">
+        <!-- D-109: mode, difficulty and distance only for outdoor routes. -->
         <div class="flex flex-col gap-2" role="group" aria-labelledby="route-type-label">
           <span id="route-type-label" class="small-label">Setting</span>
           <div class="flex flex-wrap gap-1.5">
@@ -553,7 +551,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
           </div>
           <span class="text-xs text-muted-foreground">{{ ROUTE_TYPE_HINTS[form.type] }}.</span>
         </div>
-        <div class="flex flex-col gap-2" role="group" aria-labelledby="route-mode-label">
+        <div v-if="form.type !== 'INDOOR'" class="flex flex-col gap-2" role="group" aria-labelledby="route-mode-label">
           <span id="route-mode-label" class="small-label">Mode</span>
           <div class="flex flex-wrap gap-1.5">
             <button
@@ -570,7 +568,7 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
             </button>
           </div>
         </div>
-        <div class="flex flex-col gap-2" role="group" aria-labelledby="route-difficulty-label">
+        <div v-if="form.type !== 'INDOOR'" class="flex flex-col gap-2" role="group" aria-labelledby="route-difficulty-label">
           <span id="route-difficulty-label" class="small-label">Difficulty</span>
           <div class="flex flex-wrap gap-1.5">
             <button
@@ -601,14 +599,14 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
               :class="{ invalid: editor.fieldError('estimatedDurationMinutes') }"
             />
           </div>
-          <div class="flex flex-[0_0_9.375rem] flex-col gap-1.5">
-            <label for="rt-distance" class="small-label">Distance (m)</label>
+          <div v-if="form.type !== 'INDOOR'" class="flex flex-[0_0_9.375rem] flex-col gap-1.5">
+            <label for="rt-distance" class="small-label">Distance (km)</label>
             <input
               id="rt-distance"
-              v-model="form.distanceMeters"
+              v-model="form.distanceKm"
               :readonly="!editor.editable"
-              inputmode="numeric"
-              placeholder="e.g. 2400"
+              inputmode="decimal"
+              placeholder="e.g. 2.4"
               class="field-input"
               :aria-invalid="editor.fieldError('distanceMeters') ? 'true' : undefined"
               :class="{ invalid: editor.fieldError('distanceMeters') }"
@@ -810,6 +808,26 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
       </div>
     </section>
 
+    <MediaSlots
+      :project-id="projectId"
+      :slots="MEDIA_SLOTS"
+      :media="form.media"
+      :assets="assets"
+      :languages="languages"
+      :default-language="defaultLanguage"
+      :readonly="!editor.editable"
+      :field-error="editor.fieldError"
+      @uploaded="assets.unshift($event)"
+    />
+
+    <TriggersCard
+      :triggers="form.triggers"
+      :readonly="!editor.editable"
+      :field-error="editor.fieldError"
+      :position="firstStopPosition"
+      position-label="Use the first stop's position"
+    />
+
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
         <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
@@ -829,10 +847,6 @@ const translationRows = computed(() => translationStatus(languages.value, ROUTE_
           />
           <span v-if="editor.fieldError('slug')" id="err-RouteEditorView-4" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("slug") }}</span>
           <span v-else class="text-xs text-muted-foreground">Used in URLs and QR targets. Changing it breaks printed QR codes.</span>
-        </div>
-        <div class="flex flex-col gap-1.5">
-          <label for="f-internal" class="small-label">Internal name</label>
-          <input id="f-internal" v-model="form.internalName" :readonly="!editor.editable" class="field-input" />
         </div>
         <label class="flex items-center gap-2.5 text-sm font-semibold">
           <input v-model="form.featured" type="checkbox" :disabled="!editor.editable" class="h-4 w-4 accent-primary" />

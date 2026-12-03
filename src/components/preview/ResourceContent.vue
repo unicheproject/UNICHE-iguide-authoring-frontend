@@ -5,9 +5,12 @@
  * language are outlined in red. List items with a
  * target emit `open`, so the preview app can navigate.
  */
-import { computed } from "vue";
-import GeoMapCanvas from "@/components/map/GeoMapCanvas.vue";
-import type { PreviewModel, PreviewTarget, PreviewText } from "@/workspace/preview";
+import { computed, ref, watch, type Component } from "vue";
+import { ArrowRight, Building2, Clock, Footprints, Gauge, MapPin, Mountain, Repeat, Spline } from "lucide-vue-next";
+import type { CanvasMarker } from "@/components/map/GeoMapCanvas.vue";
+import VisitorMap, { type VisitorMapItem } from "@/components/map/VisitorMap.vue";
+import type { FactIcon, PreviewModel, PreviewTarget, PreviewText } from "@/workspace/preview";
+import RouteStops from "./RouteStops.vue";
 import { previewStrings } from "./strings";
 
 const props = defineProps<{ model: PreviewModel; wide: boolean; navigable?: boolean }>();
@@ -19,15 +22,77 @@ const t = computed(() => previewStrings(props.model.language?.languageCode));
 const missingNote = (value: PreviewText) =>
   value?.missing ? `Missing in ${languageName.value}${props.model.fallbackName ? `; shows ${props.model.fallbackName}` : ""}` : "";
 const hero = computed(() => props.model.blocks.find((b) => b.type === "hero"));
+
+// The route screen (D-101): the hero runs edge to edge on a phone with the page as a sheet over its foot, "Start the
+// route" stays at the bottom, and the walk through the stops replaces the page while it lasts.
+const route = computed(() => props.model.blocks.find((b) => b.type === "route"));
+const heroBleed = computed(() => !!route.value && !!hero.value && !props.wide);
+const walking = ref<number | null>(null);
+watch(() => [props.model.kindLabel, props.model.title?.text], () => (walking.value = null));
+const FACT_ICONS: Record<FactIcon, Component> = {
+  outdoor: Mountain,
+  indoor: Building2,
+  distance: Spline,
+  stops: MapPin,
+  duration: Clock,
+  difficulty: Gauge,
+  mode: Footprints,
+  loop: Repeat,
+};
+const padding = computed(() =>
+  props.wide ? "mx-auto w-full max-w-[48em] px-[calc(2em*var(--t-space))] py-[calc(1.6em*var(--t-space))]" : "p-[calc(1.1em*var(--t-space))]",
+);
+
+/** Where only the pins are known (the Place editor), each pin becomes a list item of its kind. */
+function itemsFromMarkers(markers: CanvasMarker[]): VisitorMapItem[] {
+  return markers.map((m) => {
+    const place = m.key.startsWith("PLACE:");
+    return {
+      key: m.key,
+      kind: place ? "place" : "poi",
+      title: m.title,
+      subtitle: place ? "Place" : "Point of interest",
+      typeLabel: place ? "Place" : "Point of interest",
+      lat: m.lat,
+      lng: m.lng,
+    };
+  });
+}
+
+/** "View details" opens the item's page in the preview, as a reference does (D-082). */
+function openItem(item: VisitorMapItem) {
+  const [type, id] = item.key.split(":");
+  if (props.navigable && (type === "POI" || type === "PLACE" || type === "ROUTE")) emit("open", { type, id });
+}
 </script>
 
 <template>
+  <div v-if="route && route.type === 'route' && walking !== null" :class="padding" class="flex min-h-full flex-col">
+    <RouteStops
+      v-model:walking="walking"
+      :stops="route.stops"
+      :loop="route.loop"
+      :indoor="route.indoor"
+      :wide="wide"
+      :navigable="!!navigable"
+      :language-code="model.language?.languageCode ?? null"
+      :missing-note="missingNote({ text: '', missing: true })"
+      @open="emit('open', $event)"
+    />
+  </div>
+  <template v-else>
+  <img
+    v-if="heroBleed && hero && hero.type === 'hero'"
+    :src="hero.image.url"
+    alt=""
+    class="block h-[13em] w-full object-cover"
+  />
   <div
-    :class="wide ? 'mx-auto w-full max-w-[48em] px-[calc(2em*var(--t-space))] py-[calc(1.6em*var(--t-space))]' : 'p-[calc(1.1em*var(--t-space))]'"
+    :class="[padding, heroBleed ? 'relative -mt-[1.4em] rounded-t-[1.4em] bg-[var(--t-bg)]' : '']"
     class="flex flex-col gap-[calc(1em*var(--t-space))]"
   >
     <img
-      v-if="hero && hero.type === 'hero'"
+      v-if="!heroBleed && hero && hero.type === 'hero'"
       :src="hero.image.url"
       alt=""
       class="w-full rounded-[var(--t-radius)] object-cover"
@@ -54,7 +119,12 @@ const hero = computed(() => props.model.blocks.find((b) => b.type === "hero"));
       </div>
 
       <dl v-else-if="block.type === 'facts' && block.items.length" class="flex flex-wrap gap-[0.5em]">
-        <div v-for="f in block.items" :key="f.label + f.value" class="rounded-full bg-[var(--t-tint)] px-[0.8em] py-[0.25em] text-[0.8em]">
+        <div
+          v-for="f in block.items"
+          :key="f.label + f.value"
+          class="inline-flex items-center gap-[0.35em] rounded-full bg-[var(--t-tint)] px-[0.8em] py-[0.3em] text-[0.8em]"
+        >
+          <component :is="FACT_ICONS[f.icon]" v-if="f.icon" class="h-[1em] w-[1em] text-[var(--t-accent)]" aria-hidden="true" />
           <dt v-if="f.label" class="inline font-semibold text-[var(--t-accent)]">{{ f.label }}&nbsp;</dt>
           <dd class="inline">{{ f.value }}</dd>
         </div>
@@ -127,11 +197,50 @@ const hero = computed(() => props.model.blocks.find((b) => b.type === "hero"));
         </span>
       </div>
 
-      <div v-else-if="block.type === 'map'" class="pointer-events-none overflow-hidden rounded-[var(--t-radius)]">
-        <GeoMapCanvas :view="block.view" :bounds="block.bounds" :markers="block.markers" limit-to-bounds fit-to-bounds :height="wide ? '22em' : '14em'" label="Map" />
-      </div>
+      <RouteStops
+        v-else-if="block.type === 'route' && block.stops.length"
+        v-model:walking="walking"
+        :stops="block.stops"
+        :loop="block.loop"
+        :indoor="block.indoor"
+        :wide="wide"
+        :navigable="!!navigable"
+        :language-code="model.language?.languageCode ?? null"
+        :missing-note="missingNote({ text: '', missing: true })"
+        @open="emit('open', $event)"
+      />
+
+      <VisitorMap
+        v-else-if="block.type === 'map'"
+        :name="block.name ?? model.title?.text ?? 'Map'"
+        :items="block.items ?? itemsFromMarkers(block.markers)"
+        :view="block.view"
+        :bounds="block.bounds"
+        :filter-enabled="block.filterEnabled ?? false"
+        :categories="block.categories ?? []"
+        fit-to-bounds
+        :stacked="!wide"
+        :map-height="wide ? '26em' : '24em'"
+        colour="var(--t-primary)"
+        :details="!!navigable"
+        @details="openItem"
+      />
     </template>
+
+    <div
+      v-if="route && route.type === 'route' && route.stops.length"
+      class="sticky bottom-0 z-[2] -mb-[0.4em] bg-[linear-gradient(to_top,var(--t-bg)_70%,transparent)] pb-[0.4em] pt-[1em]"
+    >
+      <button
+        type="button"
+        class="flex w-full items-center justify-center gap-[0.5em] rounded-[calc(var(--t-radius)*0.8)] bg-[var(--t-primary)] px-[1em] py-[0.85em] font-bold text-[var(--t-on-primary)] shadow-[0_4px_14px_rgba(0,0,0,0.15)]"
+        @click="walking = 0"
+      >
+        {{ t.startRoute }}<ArrowRight class="h-[1.05em] w-[1.05em]" aria-hidden="true" />
+      </button>
+    </div>
   </div>
+  </template>
 </template>
 
 <style scoped>

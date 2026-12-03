@@ -26,6 +26,7 @@ watch(title, () => {
 
 const titleLabel = computed(() => `Title · ${props.defaultLanguage.displayName}`);
 
+
 async function submit() {
   errors.value = {};
   formError.value = null;
