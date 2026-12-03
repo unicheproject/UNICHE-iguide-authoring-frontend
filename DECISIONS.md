@@ -1558,3 +1558,547 @@ the backend's DECISIONS.md.
   closed; only the folded groups are kept in `localStorage`.
 - Why: owner request (2026-11-24).
 
+
+## D-086 (2026-11-26) — Every map takes the owner's visitor-map design
+
+- Type: implementation (owner request with a design image; the owner chose the new look on every map and the full
+  layout in the Map editor and Preview in app)
+- Decision:
+  - base map: OpenFreeMap "Positron", recoloured as it loads (MapLibre `transformStyle`): pale land, sage parks and
+    woods, light blue water, white roads, grey labels; village, hamlet and road names hidden so the pins' own names
+    lead. Still a prototyping source (`09` §22, D-064);
+  - on every map (Map editor, New map dialog, Place editor, Route editor, Point of interest picker): pins with a white
+    ring and centre dot and the name underneath (a Place hollow, a Route stop numbered), a selected pin larger with a
+    halo, hidden-from-visitors pins grey with a dashed rim and "⊘" as before; routes as dotted orange lines; Leaflet's
+    zoom replaced by white rounded controls (zoom in and out, recentre, full screen); a legend pill of the kinds
+    shown; credits on one short line;
+  - Map editor and Preview in app (`components/map/VisitorMap.vue`): "Visitor map" eyebrow, the name and "n of m
+    places shown"; a "Find a place" list with search beside the map, under it when the map's own width is under 44 em
+    (container query, so the phone preview and a narrow column stack alike); All / Points of interest / Routes tabs
+    with counts and an "All categories" choice over the map while "Visitors can filter" is on (`13` §2's type and
+    Category); picking a row or a pin opens a card with type, name, Category or route facts, "View details" and
+    "Directions". In the editor, View details opens the Resource's editor; in the preview, its page (as D-082);
+    Directions links to OpenStreetMap directions in a new tab (Q-010). Places always show, whatever the filter;
+  - the editor keeps its authoring row above the map (zoom, mode hint, Edit bounds); dragging pins and editing bounds
+    are unchanged; a selection that pans the map does not change the initial view;
+  - the preview map lists from saved content (points of interest, Categories, routes); the Place editor's preview
+    completes its live map from it. The preview loads Categories for this.
+- Why: owner request (2026-11-26).
+
+## D-087 (2026-11-26) — A bounded map always fills its frame
+
+- Type: implementation (owner request: "the map fills the entire frame and does not let you zoom beyond the
+  boundaries set for the area")
+- Decision: in the visitor view (Map editor, Place editor map, Preview in app) the closest a map zooms out is the zoom
+  at which its bounds cover the whole canvas (Leaflet `getBoundsZoom(bounds, true)`), not the zoom at which they fit
+  inside it; panning stays within the bounds. The frame therefore never shows blank space around the area; where the
+  canvas and the area differ in shape, the area's far edges are reached by panning. "Recentre" and the preview's fit
+  open at that zoom. The zoom proposed for an initial view (Done after Edit bounds, the Place editor's map area, a new
+  map) is the same filling zoom. Editing the bounds still frees the map. Agrees with `12` §3 Maps and `13` §2 (only
+  the area inside the bounds is shown).
+- Why: owner request (2026-11-26).
+
+## D-088 (2026-11-26) — Map buttons, filters, and search as white pills
+
+- Type: implementation (owner request with a second design image: keep the map as it is, restyle its controls)
+- Decision: on the visitor map and every map's controls:
+  - search field: a white pill with a soft shadow and the search icon inside;
+  - type filters: separate white pills with a soft shadow, the chosen one near-black (`#111827`) with white text; the
+    counts leave the pills (the "n of m places shown" line keeps the total); the Category choice is the same pill;
+  - map buttons: separate round white buttons with a soft shadow (zoom in, zoom out, full screen), and recentre as
+    the one filled purple button, with a navigation arrow;
+  - popup actions and the Map editor's "Edit bounds" are pills too; "Done" is near-black while bounds are edited.
+  Pins, labels, routes, the list, and the layout of D-086 and D-087 are unchanged.
+- Why: owner request (2026-11-26).
+
+## D-089 (2026-11-26) — The visitor map's search sits on the map
+
+- Type: implementation (owner request, after the design image of D-088)
+- Decision: the search pill moves from the "Find a place" list onto the map, top left, before the filter pills, and
+  reads "Search <map name>". It narrows the pins, routes, and list together with the filter, and the "n of m places
+  shown" count follows both. It shows on every map with the visitor layout, even an empty one, and hides while bounds
+  are edited. Where the map is narrow it takes its own row above the pills.
+- Why: owner request (2026-11-26).
+
+## D-090 (2026-11-26) — The map's search also finds locations in the area
+
+- Type: implementation (owner report that the search "is not working" on a map with nothing placed; the owner chose
+  to have it find map locations too)
+- Decision: typing still narrows what is placed (D-089). Enter also looks the words up on OpenStreetMap Nominatim
+  (the geocoder "New map" already uses, `09` §22), limited to the map's bounds (`viewbox`, `bounded=1`), or to the
+  area on screen when the map has none. The results open under the search pill ("Press Enter to find …", then the
+  locations, "No location called … in this area", or a not-reachable note); picking one centres the map on it at
+  zoom 15 or closer, with a dark pin and its name, and clears the search. The bounds still hold. The lookup runs only
+  on Enter and at most once a second, as Nominatim's usage policy asks (no search-as-you-type). Names come in the
+  local language, as Nominatim returns them. Clicking the search, filters, results or popup does not count as the
+  author moving the map, so the initial view does not change.
+- Why: owner request (2026-11-26).
+
+## D-091 (2026-11-27) — "Find a place" lists the locations found
+
+- Type: implementation (owner report that "Find a place does nothing" on a map with nothing placed)
+- Decision: the "Find a place" panel beside (or under) the visitor map now holds the location lookup of D-090. While
+  the search has text, it lists the placed items that match and, under "Locations in this area", the Nominatim
+  results (or "Press Enter in the search to look up …", loading, not-reachable, no-result notes); picking a row moves
+  the map there as before. The note under the search pill only says how many were found and points to the panel. The
+  location picked stays at the top of the panel ("Location shown on the map"), re-centres the map when clicked, and
+  has a remove button. With nothing placed and no search, the panel says so and offers "Search this area", which
+  puts the cursor in the map's search. Supersedes the result list under the search pill in D-090.
+- Why: owner request (2026-11-27); the panel is named "Find a place" and was the only empty, inert part of the map.
+
+## D-092 (2026-11-27) — Zoomed out, a limited map shows its whole area
+
+- Type: implementation (owner report: "I have to be able to see the whole island when I am not zoomed")
+- Decision: supersedes the minimum zoom of D-087. A map limited to its bounds can be zoomed out until the whole area
+  fits the canvas (`getBoundsZoom(bounds, false)`), no further; panning still stops at the bounds. Where the canvas
+  and the area differ in shape, the strip beyond the area shows the real map under a light white veil instead of a
+  flat fill. The zoom offered for a new or re-cropped map's initial view is that same whole-area zoom (New map,
+  Edit bounds in the Map editor, Edit map area in the Place editor). The Place editor's linked map opens fitted to
+  the area; the Map editor still opens at the map's saved initial view, which the author sets by panning and zooming.
+- Why: owner request (2026-11-27); on a tall or narrow area such as an island, filling the frame cropped most of it.
+
+## D-093 (2026-11-27) — A dialog's buttons are always in view
+
+- Type: implementation (owner request: "when I open a dialog, I should be able to see the whole content, and not
+  scroll to press save")
+- Decision: every modal dialog (`AppDialog`) takes the window's height less a 1–1.5rem margin instead of 82% of it,
+  and keeps its title and its action buttons fixed; when the window is still too short, only the content between
+  them scrolls, so Save, Create or Cancel never needs scrolling to. The New map dialog's map is
+  `clamp(12rem, 100dvh − 27rem, 21.25rem)` tall, so the whole dialog fits a laptop window without scrolling. The
+  Preview in app pop-up card (D-059) is unchanged.
+- Why: owner request (2026-11-27).
+
+## D-094 (2026-12-01) — The Dashboard takes the owner's card design
+
+- Type: implementation (owner request with a design image; replaces the layout, not the content, of D-070)
+- Decision:
+  - status banner: an icon tile (tick, or alert when blocked), the heading and one sentence. Not blocked, the heading
+    is "Your visitor app is live" when the application status is `LIVE`, else "Ready for visitors"; the sentence
+    counts the warnings in bold. An amber "Review N warnings" pill opens the full readiness list under the banner
+    (blocking items first, then warnings). Blocked, the first three blocking items show as before with "Fix first
+    issue". The heading carries "(ready)" or "(blocking)" for screen readers, so the state does not rest on colour;
+  - "Suggested next steps", "n of m done", beside the Languages and Project details cards (stacked under 1024 px).
+    The steps are stable and ticked when done: "Finish the <language> texts" per language, default first, with
+    its bar and Continue (Translations); "Add your first route", naming which of Routes, Guides, Events are empty;
+    "Review the N warnings", whose Review opens and focuses the banner's list. A Project without content keeps the
+    getting-started guide of D-070 in this place;
+  - Languages: one bar per language, "Open translations" top right. Project details: label and value rows, the
+    summary above them, "Content revision" as the last row;
+  - "Your content": one tile per kind with its icon, count, label and "View all"; kinds with content first. An
+    empty kind is a grey "Not started" tile with "+ Add the first one", leading to its list. Tile icons are the
+    Dashboard's own; the menu stays text only (D-085);
+  - pending changes and the loading, error and Try again behaviour of D-070 are unchanged.
+- Why: owner request (2026-12-01).
+
+## D-095 (2026-12-01) — A Route's stops in the preview: map, then the stops one after the other
+
+- Type: implementation (owner request, with the route screen of the earlier iGuide app,
+  `iguide-3fb8e.web.app/routes/results/138`, as the model)
+- Decision: in Preview in app and in the Route editor's preview, the "Stops" list of a Route becomes a route block
+  (`components/preview/RouteStops.vue`):
+  - a map of the stops as numbered pins joined in order (back to the first for a loop), framed on the stops, on the
+    preview's base map (D-086); an indoor Route has no map;
+  - a "Stop n of N" bar, kept in view while scrolling, with the current stop's name and Previous / Next;
+  - every stop as a card, in order and joined by a dotted thread: the point of interest's hero image (else its first
+    gallery image), the stop's title, the Route's own note for the stop, and the point of interest's summary (else
+    its description), cut to four lines with Read more; "View details" opens the point of interest's page (D-082),
+    "Directions" links to OpenStreetMap directions (Q-010);
+  - a pin, a card, a stop number, or Previous / Next makes that stop current: its pin is enlarged, its number filled,
+    its card outlined and scrolled into view;
+  - the visitor-facing words are in Greek or English with the previewed language (`strings.ts`).
+  Not taken from the earlier app: the recorded track (Routes keep no geometry, backend `03` §9), days of a multi-day
+  route, geofenced arrival, favourites, and sharing.
+- Why: owner request (2026-12-01).
+
+## D-096 (2026-12-01) — A Route's distance is typed in kilometres
+
+- Type: implementation (owner request)
+- Decision: the Route editor's distance field reads "Distance (km)" and takes kilometres with a dot or a comma and up
+  to three decimals (2.4, 2,4, 21.1). It saves whole metres (`distanceMeters`, unchanged in the API), rounded, and
+  shows the saved metres back as kilometres without trailing zeros. Values from 0.001 to 1000 km.
+- Why: owner request (2026-12-01).
+
+## D-097 (2026-12-01) — The Dashboard's warnings open in a dialog
+
+- Type: implementation (owner request; changes how D-094's list opens)
+- Decision: "Review N warnings" on the status banner, and Review in the Suggested next steps, open the readiness list
+  in a dialog (`AppDialog`: focus inside, Escape and Close return focus) instead of unfolding it under the banner.
+  Titled "Warnings (N)", or "Readiness issues (N)" while something blocks, when the blocking items come first under
+  their own heading, all of them. Each row: the kind chip, where, what is wrong, and Fix, which opens the Resource
+  and closes the dialog.
+- Why: owner request (2026-12-01).
+
+## D-098 (2026-12-01) — Lists reorder by the drag handle alone; no "+ Sub" on Categories
+
+- Type: implementation (owner request: "remove sub button and the arrows, drag and drop is enough")
+- Decision:
+  - the content lists (Places, Points of Interest, Routes, Guides, Events, Categories, Floor plans) lose their ▲ ▼
+    buttons. The ⠿ handle stays the only control: dragged with the pointer, and focusable (Tab), moving its row with
+    the Up and Down arrow keys. That keeps the keyboard alternative of AGENTS.md section 4 rule 7 and `14` §4
+    without visible buttons; each move is still announced, and focus returns to the handle after the save. The
+    handle is a `span role="button"`, because Firefox starts no drag from a button. The Route editor's stops and the
+    Navigation editor keep their own controls;
+  - the Categories list loses "+ Sub"; a subcategory is made from "New category" by choosing Subcategory and its
+    parent, as before.
+- Why: owner request (2026-12-01).
+
+## D-099 (2026-12-01) — Lists leave archived items out by default, show no slugs, and keep a fixed search width
+
+- Type: implementation (owner request: archived items out of the default view, no slug under titles "everywhere",
+  a search bar that keeps its size when filters are added)
+- Decision:
+  - status filter: a new default, "All but archived" (`CURRENT`), on Places, Points of Interest, Routes, Guides,
+    Events, Categories, and Media; "All, with archived" shows them again, and DRAFT, ACTIVE, ARCHIVED, Pending
+    changes remain. The default counts as no filter (no chip). Maps and Floor plans, which have no filters, hide
+    archived rows behind "Show archived (n)" under the list. Reordering stays available in the default view: archived
+    rows keep their place in the saved order, moves step over them, and positions are counted among the rows shown
+    (`useReorder` `shown`). Categories keep the tree in the default view; the subcategories of an archived parent show
+    at the top level;
+  - slugs leave the line under each title in every list (Category codes too, which read as slugs), and the editor
+    headers of Places, Points of Interest, Routes, Guides, and Events. A point of interest's exhibit code stays, since
+    visitors type it. The slug is still searched;
+  - the lists' search field is 18 rem wide (full width on a phone) and no longer grows or shrinks with the filter
+    chips beside it;
+  - the reorder hints read "drag to reorder" (D-098).
+- Why: owner request (2026-12-01).
+
+## D-100 (2026-12-01) — Leaner editor head and Status panel; "What needs attention" in a dialog
+
+- Type: implementation (owner request: less information on each page)
+- Decision, in `EditorShell` and so in every Resource editor:
+  - the head's subtitle no longer ends in "· version N"; the version stays in Status and visibility;
+  - Status and visibility loses its Status row (the head's chip shows it), its Slug row, and the sentence "Active:
+    visible to visitors while the application is live."; the draft hint, the pending-changes sentence and the
+    archived sentence stay, since they say what to do;
+  - What needs attention shows the count ("3 items, 1 blocking") and a "Review …" button, amber for warnings only,
+    crimson when something blocks, which opens the items in a dialog as on the Dashboard (D-097): blocking first,
+    each with Fix, which closes the dialog and focuses the field. "Nothing: visitors see a complete …" stays as is.
+- Why: owner request (2026-12-01).
+
+## D-101 (2026-12-02) — The preview's route screen after the owner's design: overview, then the walk
+
+- Type: implementation (owner request with a design image of the route screen; supersedes the layout of D-095)
+- Decision, in Preview in app and the Route editor's preview:
+  - overview, in this order: the hero image edge to edge on a phone, the page as a sheet with rounded top over its
+    foot; the title; chips with icons in the previewed language (Outdoor / Υπαίθρια, distance as "10,7 χλμ",
+    "6 στάσεις", then duration, difficulty, mode, loop when set); the summary; a map card of the stops (numbered pins
+    joined in order) with "Open map" / "Άνοιγμα χάρτη" to enlarge it; "Stops", one row per stop with a thumbnail
+    (the point of interest's image, else a tint) carrying the stop number, the title, and the Route's note for the
+    stop or "Starting point" / "Finish" on the first and last; then the description and "Before you start"; media.
+    "Start the route" / "Ξεκινήστε τη διαδρομή" stays pinned to the bottom of the screen;
+  - the walk, from Start, a stop row, or a pin: one stop at a time replacing the page, with Close, "Stop n of N" and
+    a progress bar, the map with the stop's pin enlarged, the stop's image, title, note and full text, "View details"
+    and "Directions", and Previous / Next (Finish on the last stop, back to the overview) pinned to the bottom. This
+    is the "one after the other" of D-095; the long card list of D-095 is gone;
+  - the route chips' words come from `strings.ts` (Greek or English), no longer from the editor's English labels.
+- Why: owner request (2026-12-02).
+
+## D-102 (2026-12-02) — A point of interest can be made on the floor plan itself
+
+- Type: implementation (owner request: creating points inside a building took a detour through the Points of
+  Interest list; the Karatheodori museum tour, numbered stories on a floor image, as the model)
+- Decision: the floor plan editor's toolbar has "+ Add point". It turns the cursor into a crosshair (Esc or Cancel
+  leaves); a click on the plan opens "New point on the plan", asking the title in the default language and an
+  optional exhibit code. "Create and place" creates the point of interest as a draft in the plan's linked Place
+  (none when the plan has no Place) and places it at the spot clicked; a dashed marker shows the spot while the
+  dialog is open. From the keyboard the button opens the dialog at once and the point lands in the middle of the
+  plan, to be moved with the arrow keys as before. The plan itself still saves with Save, as for any placement. The
+  Placed list gains "Edit", which opens a point's editor for its texts and media.
+- Not yet: the floor plan in the visitor preview (the Place page and indoor Routes), proposed to the owner as the next
+  step.
+- Why: owner request (2026-12-02).
+
+## D-103 (2026-12-02) — Place setup says how to get a floor plan instead of a map
+
+- Type: implementation (owner report: "there is no option of the floor map" on an outdoor Place)
+- Decision: under Place setup's link step, an outdoor Place reads "Need a floor plan instead? Set the Type to
+  Building, Floor or Room and save" (", after unlinking this map" while one is linked), and an indoor Place the
+  converse; "Type" moves focus to the Type field. The rule itself is unchanged: the type decides the setting
+  (D-057), an outdoor Place links a geographic map, an indoor one a floor plan (`03` §5).
+- Why: owner report (2026-12-02).
+
+## D-104 (2026-12-02) — An indoor point of interest is placed on its Place's floor plans
+
+- Type: spec-interpretation (owner request; QUESTIONS.md Q-011 proposes the text for `12` §3)
+- Decision: in the Point of Interest editor's Placement card, when the point's Place, or a Place it sits in, is
+  indoor, the latitude and longitude fields and the geographic map give way to "Position in <Place>":
+  - the floor plans of the nearest indoor Place up the chain that has any, as floor buttons in `sortOrder` (a dot
+    marks the floors the point is on); the chosen plan with the point as a filled pin and the others as hollow dots;
+  - a click puts the point there and saves at once on the floor plan (`setPlanSpot`): a DRAFT plan through its
+    position rows, an ACTIVE plan in its working copy, so visitors see it once the plan's pending changes are
+    applied, which the note says; "Remove from this floor" takes it off; "Open floor plan" opens the plan editor;
+  - from the keyboard, "Place in the middle", then the arrow keys move the focused pin (Shift for five percent),
+    saved 0.7 s after the last key;
+  - without any floor plan, it says the Place has none and to link or create one in the Place's setup.
+  The position is not part of the point's own Save: it belongs to the floor plan (`03` §8). A point that has saved
+  coordinates keeps them; they are not shown while it is indoors. Outdoor points keep the map. Mixed Projects work
+  per Place, by its setting.
+- Why: owner request (2026-12-02).
+
+## D-105 (2026-12-02) — Place setup chooses between a geographic map and a floor plan
+
+- Type: spec-interpretation (owner report: "here I should be able to choose the floor plan"; `12` §3 has Place setup
+  show the `INDOOR` / `OUTDOOR` choice, which D-057 had folded into the type)
+- Decision: Place setup's step 2 is "Map or floor plan", two cards: "Geographic map · Outdoor" and "Floor plan ·
+  Indoor". Choosing the other card gives the Place a type of that setting, Building indoors and Site outdoors unless
+  its type already fits, and saves the Place, so the floor plan (or map) list under it is offered at once. While a
+  map or floor plan is linked the other card is disabled, with the note to set the link to none first. The type field
+  stays and still decides the setting (D-057). This replaces the hint of D-103.
+- Why: owner report (2026-12-02).
+
+## D-106 (2026-12-02) — The CMS offers only the spatial kind the Project works with
+
+- Type: spec-interpretation (owner request: "if I choose the outdoor trail I work only with maps, the museum only with
+  floor plans, the multi-region network with both; do not show me what has nothing to do with it"; QUESTIONS.md
+  Q-011, GAPS.md G-038)
+- Decision: `useSpatialModes` reads the Project's capabilities (`MAPS`, `FLOOR_PLANS`, by Template and App settings
+  → Features; both while unknown or both off) and every screen shows only what applies:
+  - the menu names the section "Maps & Floor Plans", "Floor plans", or "Maps"; the tab strip shows only the kinds
+    offered (none for one kind), and the other kind's page redirects to the offered one;
+  - Dashboard: no Maps or Floor plans tile for the kind not offered;
+  - Place: a new top-level Place starts indoor (Building) when only floor plans are offered; Place setup shows only
+    the offered card ("2 · Floor plan" alone for a museum); the type list offers only the offered setting's types
+    (the current type always stays listed);
+  - Point of Interest: maps only never shows floor plans; floor plans only never shows the geographic map or the
+    coordinates, and a point outside any indoor Place reads "choose the building, floor or room … then place it on
+    its floor plan here";
+  - Route: the create dialog and the editor offer only the offered setting, chosen already when it is the only one
+    (an existing Route keeps its own);
+  - "How visitors reach it": a trigger type the Template does not offer is not shown (a museum Template has no
+    location triggers); one turned off in Features stays greyed with the reason, since it can be turned on.
+  A Project offering both (multi-region network) works per Place, by its setting.
+- Why: owner request (2026-12-02).
+
+## D-107 (2026-12-02) — One spatial kind: Place setup shows no choice
+
+- Type: implementation (owner report: in a floor plan Project the "Map or floor plan" cards are useless)
+- Decision: when the Project offers one spatial kind (D-106) and the Place already has it, Place setup shows no cards
+  for step 2, only "2 · Floor plan" (or "2 · Map") with its list. A Place whose saved setting is the other kind still
+  sees both cards, so it can be switched. Level (top-level or sub-place) stays.
+- Why: owner report (2026-12-02).
+
+## D-108 (2026-12-02) — The kind of Project, not Features, decides maps or floor plans
+
+- Type: spec-interpretation (owner: "that won't be the user's responsibility; the app displays the relevant
+  information based on the type of project selected"; amends D-106; GAPS.md G-038, QUESTIONS.md Q-011)
+- Decision: `spatialModes` takes the Project's Template key: `museum…` works with floor plans only, `outdoor…` with
+  geographic maps only, any other (`multi-region-network`) with what its Template declares, both today. A capability
+  the Template does not declare is never offered. App settings → Features, which governs what visitors get, no
+  longer changes the authoring tools. Everything D-106 and D-107 hide follows: in a museum Project, Place setup shows
+  only "2 · Floor plan", no Maps tab or tile, indoor types and Routes only, no geographic map on points of interest.
+- Why: owner instruction (2026-12-02).
+
+## D-109 (2026-12-02) — An indoor Route has no setting choice, mode, difficulty, or distance
+
+- Type: implementation (owner report: Setting, Mode and Difficulty are useless for a floor plan Route)
+- Decision: in the Route editor, Setting shows only when the Project offers both settings (D-108), or the Route's own
+  differs; Mode, Difficulty and Distance (km) show only for an outdoor Route. An indoor Route saves with no travel
+  mode, difficulty or distance, and the hidden distance is not validated. The visitor chips of an indoor Route show
+  no distance, difficulty or mode (D-101). Duration, Category and "ends where it started" stay.
+- Why: owner report (2026-12-02).
+
+## D-110 (2026-12-02) — The welcome page after the owner's design
+
+- Type: implementation (owner request with a design image and notes; `12` §3 Project picker)
+- Decision:
+  - head: "Welcome, <name>", "Pick a project to keep working on, or start a new one.", a search ("Search N
+    projects", on name, slug, organisation and Template) and "+ New project";
+  - "Continue where you left off": the most recently updated Project that is set up (else the most recent), with its
+    cover, name, organisation · Template · Updated date, and "Open project" (or "Resume setup"); hidden while
+    searching or filtering;
+  - tabs with counts: All, Live, Ready, In setup, each shown only with Projects in it; "Sorted by last updated";
+  - per organisation, its name and "n projects", then equal-height cards sorted by last update: a 16:9 cover with a
+    status pill (green dot Live, grey dot Ready, amber dot In setup), the name on one line, the slug, then
+    "Template · Updated date" in two lines, or "Setup not finished" and "Resume setup";
+  - covers: Projects have no cover of their own, so a card shows the first image of the Project's media library
+    (`GET .../assets?type=IMAGE`), read when the card comes into view; a Project in setup or without images shows a
+    soft tinted "Add a cover photo" box (the stripes of the first version were hard on the eyes);
+  - the header has no Project switcher on this page, which is the picker.
+  "Live" is not the design's word for every initialized Project: it is kept for a Project whose visitor app is live
+  (`applicationStatus` `LIVE`, as the Dashboard says, D-094); an initialized Project whose app is not live is
+  "Ready". On 2026-12-02 no Project is live, so the Live tab does not show.
+  Proportions (owner, same day): every cover, the "Continue" one included, is a 16:9 frame with the photo cropped to
+  fill it (the photo is laid absolutely in the frame, so a tall photo cannot stretch it), and every card has the same
+  fixed height whatever it holds; titles take up to two lines and every card keeps room for two.
+- Not done: a cover chosen by the author (no field in the backend; would be a spec and backend change).
+- Why: owner request (2026-12-02).
+
+## D-111 (2026-12-02) — One order for the editors' cards
+
+- Type: implementation (owner request: "first the title with the general information, then Place setup or Placement,
+  then Media, then How visitors reach it, and finally Details"; only the order changes)
+- Decision: the cards of the Resource editors follow that order:
+  - Place: texts, Place setup, Media, How visitors reach it, Details;
+  - Point of Interest: texts, Placement, Media, How visitors reach it, Details;
+  - Route: texts, Route metadata, Stops, Media, How visitors reach it, Details;
+  - Event: texts, Occurrences (general information), Where and booking, Media, How visitors reach it, Details.
+  Guides and Categories already followed it (they have no media or triggers); the map and floor plan editors are
+  not forms of this kind. Nothing in the cards changed.
+- Why: owner request (2026-12-02).
+
+## D-112 (2026-12-02) — "Preview in app" beside the main action; the screen fits the pop-up
+
+- Type: implementation (owner request; amends the placement of D-056 and the size of D-059)
+- Decision:
+  - "Preview in app" moves from the side column into the editor head, an outline button just before "Apply changes"
+    or "Save"; the pop-up still opens below it, right edges aligned, and Escape or Close return focus to it;
+  - the previewed screen is smaller and bounded: a phone at most 330px wide in a phone's proportions (9:18), Web
+    and Kiosk at most 36rem tall, all no taller than the window less 11rem; base sizes 13.5px (Mobile), 14px (Web),
+    16px (Kiosk). The screen scrolls inside the frame with the app header and bottom bar fixed, so the whole first
+    screen shows without scrolling the pop-up; a newly opened screen starts at its top.
+- Why: owner request (2026-12-02).
+
+## D-113 (2026-12-02) — Spatial Areas: one section, four kinds, every Project
+
+- Type: spec-interpretation (owner decision; QUESTIONS.md Q-012; supersedes D-106, D-107, D-108 and the setup cards of
+  D-105)
+- Decision:
+  - "Places" becomes **Spatial Areas** ("Buildings, floors, rooms and outdoor places, with their floor plans and
+    maps"); "Maps & Floor Plans" leaves the menu and the Dashboard tiles. Their lists stay reachable, for maps and
+    floor plans attached to no area, from a note on the Spatial Areas list; an attached one opened from any link
+    forwards to its area's page;
+  - an area is one of four kinds, chosen in its "Area setup" (step 1 "What is it?"): Building, Floor, Room (indoor,
+    floor plan) or Place (outdoor, map). A kind sets the type and the setting (`placeTree.ts` `kindOf`,
+    `typeForKind`: Place is saved as `AREA`; Region, Destination, Site, Area and Other read as Place). The Details
+    card has no Type select any more; the kind of the other setting is refused while a map or floor plan is
+    attached ("first remove its floor plan");
+  - step 2 "Level": top-level or inside another area, the choices following the kind: a Floor in a Building, a Room
+    in a Floor or Building, a Building or Place in a Place. Floors are areas inside a building, each with its plan;
+  - the template rule of D-106 to D-108 is dropped: every Project offers all four kinds, Routes Indoor and Outdoor,
+    and points of interest a map or a floor plan by their area (D-104 stays);
+  - wording: "New area", "Area created", "Inside another area".
+- Why: owner decision (2026-12-02).
+
+## D-114 (2026-12-02) — An area's floor plan or map is edited on its page
+
+- Type: implementation (owner decision)
+- Decision: Area setup's step 3 is the area's floor plan (indoor kinds) or map (Place):
+  - floor plan: "Upload the floor plan" (asset picker with upload) creates the plan, named after the area and
+    attached to it; then `components/spatial/AreaFloorPlanEditor.vue` (from the floor plan editor) shows the image
+    with its points, "+ Add point" (new points of interest are created in this area), Replace image, the points on
+    the plan with their coordinates, and what can still be placed, this area's points and sub-areas first and the
+    rest folded. Plans attached before (more than one) are named under it;
+  - map: "Find the area on the map" opens the map search of "New map", prefilled and attached to the area; then
+    `components/spatial/AreaMapEditor.vue` (from the map editor) shows the visitor map with Edit bounds and
+    draggable pins, what is on the map and what can be placed, and "Map settings" (visibility, visitor filter,
+    initial view, bounds) folded under it. The page's own map-area crop (D-092 era) is replaced by it;
+  - "Remove floor plan" / "Remove map" detach it (confirmed); it stays in the Project, listed as not attached.
+- Why: owner decision (2026-12-02).
+
+## D-115 (2026-12-02) — One Save for an area and its floor plan or map
+
+- Type: implementation (owner decision)
+- Decision: the floor plan or map editor runs as the page's companion (`useResourceEditor` `companion`, its draft
+  stored under its own key, no leave guard of its own; the area's guard covers both through `alsoDirty`).
+  `EditorShell` takes it as `companion`: "Unsaved changes" covers both; Save saves the area, then the plan or map;
+  Apply changes asks once, then applies the area's pending changes and the plan's or map's (or saves a DRAFT one);
+  Activate activates the area, then a DRAFT plan or map (a plan without image reports why). The conflict dialogs moved
+  to `EditorDialogs.vue` and show for both editors.
+- Not done: deactivating or archiving an area with an attached plan or map is refused by the backend (GAPS.md G-039).
+- Why: owner decision (2026-12-02).
+
+## D-116 (2026-12-02) — Create a Project: styles by the kind of place they suit
+
+- Type: implementation (owner request, with the "Template Range" design board, which describes each of the nine style
+  presets by the place it serves)
+- Decision: step 2's Style shows the Template's presets grouped by kind of place: Museums and collections (Gallery
+  House, Plate & Negative, Foundry Works), Outdoor sites and trails (Quarry Trail, Caldera Geopark, Street Notes,
+  Little Digs), Several sites in one app (Aegean Network), Festivals and events (Six Nights). The group that fits the
+  chosen Template comes first with "Fits <Template>" (museum… → museums, outdoor… → outdoor, multi-region… →
+  several sites). Each card shows the preset's colours and heading font, its name, "Selected" or "Suggested", one
+  line on what it is best for, and its fonts, corners and spacing; under the cards, why it suits that place. The
+  wording lives in `workspace/styleGuide.ts`; a preset it does not know is listed under "Other styles" with its own
+  description.
+- Why: owner request (2026-12-02).
+
+## D-117 (2026-12-02) — The chosen style stays in view, with what it is
+
+- Type: implementation (owner request: more information on the chosen style's card, and seeing a choice at once
+  instead of scrolling back up)
+- Decision: in Create a Project step 2, the chosen style is a card beside the list, pinned while the list scrolls
+  (from 768 px; on a phone it follows the list): "Your style", its name and group, what it is best for and why, the
+  Home Page in it (header with the Project name, a heading and line of text in its fonts, two cards, the accent
+  button), then its heading and text fonts shown in themselves, its four colours named (Main, Accent, Background,
+  Text), its corners and spacing, and the surfaces chosen. It is a polite live region, so a new choice is announced.
+  The line under the list that repeated the choice is gone.
+- Why: owner request (2026-12-02).
+
+## D-118 (2026-12-03) — Animated sign-in screen
+
+- Type: implementation (owner request: the "Visitor Map Redesign" design board, "Sign in · H, trail and statue")
+- Decision: the sign-in screen is a full page with its own brand bar (the iGuide CMS logo; the CMS header is hidden
+  while signed out), a headline, one line on what iGuide publishes, and one gradient "Sign in"
+  button "with your UNICHE account" that opens UNICHE sign-in as before. Beside it an animated phone plays a 23-second
+  loop (an outdoor route drawing its stops, a statue in a gallery scanned to show its hotspot, a walk across a floor
+  plan) under a floating pin, with a kiosk and a signpost. The texts are in English only (the owner removed the design's EN / ΕΛ
+  switch, 2026-12-03). The drawing is decorative (aria-hidden), left out below 768 px, and stands still for
+  reduced motion. The logo and statue images come from the design (`src/assets/sign-in/`).
+- Fit (2026-12-03, owner's laptop screenshot and mobile sketch): the page fills exactly the window height; the
+  drawing is a 600 × 600 stage scaled to its column, and headline, text and button scale with the window height, so
+  nothing is cut off on short laptop screens or at browser zoom. On a phone (under 768 px) the phone and pin come first
+  (no signpost or kiosk), then the title and text, and the full-width button sits at the bottom of the screen with
+  the account line centred under it. Checked at 1920×1000, 1536×730, 1366×768, 1280×600, 820×1180, 390×844 and 360×640:
+  no horizontal or vertical overflow. The header and content are capped at 80rem and centred, so on large screens the
+  space between the button and the drawing keeps the proportions of the owner's 770 px reference instead of growing
+  with the screen; headline and lead also scale with the window width. Also checked at 2560×1300, 1904×940, 770×490.
+- Why: owner request (2026-12-03).
+
+## D-119 (2026-12-03) — Welcome page without "Continue where you left off"; a cover placeholder that stands out
+
+- Type: implementation (owner request)
+- Decision: the welcome page drops the "Continue where you left off" card (part of D-110); it opens on the search,
+  the tabs and the Project cards. A Project without a cover photo shows a mid-lavender gradient (#e2d9f3 to #cfc2ea)
+  with dark purple "Add a cover photo", clearly darker than the grey page (#f3f4f6) and the white card, instead of the
+  near-white gradient that blended into both.
+- Why: owner request (2026-12-03).
+
+## D-120 (2026-12-03) — No "Internal name" field in the editors
+
+- Type: implementation (owner request)
+- Decision: the Place (area), POI, Route, Guide and Event editors no longer show "Internal name" in Details. The
+  field is optional in the backend; an existing value is still loaded and sent back unchanged on save, so nothing is
+  lost. A floor plan created from an area still takes the area's title as its internal name.
+- Why: owner request (2026-12-03): less to fill in.
+
+## D-121 (2026-12-03) — Previews fit the window on every screen
+
+- Type: implementation (owner request: "Preview in app" ran past the bottom of a laptop window; fit every screen)
+- Decision: the "Preview in app" pop-up is exactly as tall as the room it has below its button (lifted towards the
+  window's top when less than 600px are left there), and lays out as a column: its header and a one-line note keep
+  their size and the device fills the rest. A phone keeps its 9:18 proportions at most 660px tall; Web and Kiosk fill
+  the width, at most 36rem tall; the screen's content scrolls inside the device. The note under the screen is one
+  line (what it shows and the language) with "About this preview" opening the rest. The scaled devices of Visitor app →
+  Preview and Navigation are no taller than the window less about 10rem and are centred when that makes them narrower.
+  Supersedes the `100dvh − 11rem` cap of D-112.
+- Why: owner request (2026-12-03).
+- Checked on a stand-alone page mounting the real pop-up and preview at 1912×841, 1536×730, 1366×768, 1280×600,
+  820×1180 and 390×844, Mobile, Web and Kiosk: the pop-up, device and note end inside the window every time. The
+  Visitor app → Preview and Navigation frames are not yet seen signed in.
+
+## D-122 (2026-12-03) — One CMS size from tablets up: 13.5 px at 100 % zoom
+
+- Type: implementation (owner request: "I want the screen to look like this everywhere when the zoom is set to 100%
+  (except on mobile)", with a screenshot of the Place editor at 90 % zoom on a 1905 px window)
+- Decision: the root font size, which every rem in the CMS follows (D-079), is 84.375 % (13.5 px with the browser's
+  default) from 768 px wide up, and stays 100 % on phones. It replaces D-079's steps by width (87.5 % from 1024 px,
+  93.75 % from 1536 px, 100 % from 1920 px), so a laptop and a large monitor show the CMS at the same size, the size of
+  the owner's reference. Still a percentage, so a raised browser default font size enlarges it. Pixel-sized parts
+  (device previews, the sign-in drawing, map markers) are unchanged.
+- Why: owner request (2026-12-03).
+
+## D-123 (2026-12-03) — "Preview in app" shows the whole screen of each device
+
+- Type: implementation (owner request: Web and Kiosk looked cut off; better a little cropped than cut off; a larger
+  pop-up on a large screen; no scrolling to see what the app looks like)
+- Decision: every surface in the pop-up is the whole screen of a device, laid out at a compact screen size (phone
+  360 × 720, browser 1024 × 700, portrait kiosk 600 × 1066) and scaled down, never up, to fit the room in the pop-up,
+  width and height. Where the room is short, the screen may be up to 15 % shorter than its proportions instead of
+  smaller still: header and bottom bar stay whole, only content under the first screen is left out (it still scrolls
+  inside). The pop-up has one size whatever the surface (owner, 2026-12-03: it must not change size): 960 px wide,
+  narrower on a smaller window, and the window's whole height, over its button; only the device inside changes size,
+  so a web page is drawn smaller than it is to fit whole. Refines D-121 for the card.
+- Why: owner request (2026-12-03).
+- Checked on the stand-alone page (real pop-up and preview) at 1912×841, 1536×730, 1366×768, 1280×600, 820×1180 and
+  390×844 for Mobile, Web and Kiosk: the pop-up has the same place and size for all three, and the whole device and the
+  note are inside the window every time; on 1912×841 Web is drawn 931 × 637 px.
+

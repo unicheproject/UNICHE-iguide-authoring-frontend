@@ -8,6 +8,33 @@ prototype inventory).
 
 ## Open
 
+### G-040 — Style presets carry no "best for" text
+
+- Found 2026-12-02 (D-116): the backend's style presets (`style-presets/*.json`) have a name and a one-line
+  description only; the CMS keeps what each one suits, and why, in `workspace/styleGuide.ts`, in English.
+- Wanted: the presets carry a translated `bestFor` and `why` (and a group), so the CMS shows them in the author's
+  language and new presets need no CMS change.
+
+### G-039 — An area with an attached map or floor plan cannot be deactivated or archived
+
+- Found 2026-12-02 (D-115): the backend counts a non-archived map or floor plan whose `placeId` is the Place as a
+  reference (`RESOURCE_IN_USE`, backend D-019), so an area's own plan or map blocks its deactivation and archival.
+- Wanted: the backend treats the area's own map or floor plan as part of it (deactivating or archiving them with it),
+  or stops counting the link as use.
+- Workaround: "Remove floor plan" / "Remove map" first.
+
+### G-038 — The museum Template declares geographic maps
+
+- Found 2026-12-02: backend `templates/museum-multi-surface.v1.json` declares both `MAPS` and `FLOOR_PLANS`, so a
+  museum Project gets geographic maps as well, and the CMS, which follows the capabilities (D-106), offers them.
+  The owner wants a museum to work with floor plans only, an outdoor trail with maps only (as
+  `outdoor-trail.v1.json` already is), and a multi-region network with both.
+- Spec: `04` §5 (a changed Template is a new version), §6; QUESTIONS.md Q-011.
+- Consequence: the CMS no longer depends on it, since it takes the kind of Project from the Template key (D-108);
+  but the manifest still offers `MAPS` to a museum's visitor app until the Template changes.
+- Closed by: a backend slice adding `museum-multi-surface` v2 without `MAPS` (backend repository).
+- Note 2026-12-02: no longer affects the CMS, which offers every kind of area in every Project (D-113).
+
 ### G-001 — Hand-written API types and resource clients
 
 - Found: every module in `src/platform/` except `auth.ts` and `config.ts` declares its own request and

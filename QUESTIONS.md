@@ -101,6 +101,19 @@ None. Backend dependencies are tracked in PLAN.md and the backend's PLAN.md.
   slug is made from its default-language title and is not asked".
 - Consequence until resolved: the CMS departs from `12` as D-073, D-075, and D-076 record.
 
+### Q-010 — "Directions" and "View details" on the visitor map
+
+- Kind: spec-change-request
+- Source: owner's visitor-map design, 2026-11-26; DECISIONS.md D-086. `13` §2 describes the map's bounds, visibility,
+  and filter bar, but not a list beside the map nor what picking a pin offers.
+- Proposed text for `13` §2, after the filter bar: "beside the map (under it on a narrow screen) a searchable list
+  names what the map shows; picking an item there or its pin opens a card with its type, name, and Category, a
+  'View details' action that opens its page, and a 'Directions' action that hands its coordinates to the device's
+  maps application".
+- Open: which directions service the runtime hands off to (the CMS preview links to OpenStreetMap directions, a
+  prototyping choice like the tiles of `09` §22).
+- Consequence until resolved: the CMS editor and preview show the design as D-086 records.
+
 ### Open decisions of `09` that shape CMS steps
 
 | `09` | Shapes |
@@ -115,3 +128,33 @@ None. Backend dependencies are tracked in PLAN.md and the backend's PLAN.md.
 | §16 AI gateway | MuseMind action in the translation workspace |
 | §17 Portal integration | deep-link entry, platform theming |
 | §28 surfaces of the first pilot | C1 surfaces, QR generation in C3 |
+
+### Q-011 — Indoor content in the Point of Interest and Route editors, and indoor-only Projects
+
+- Kind: spec-change-request
+- Source: owner, 2026-12-02 ("once I choose to create a museum, all the information must relate to it"); DECISIONS.md
+  D-104. `03` §5 gives a Place `INDOOR` or `OUTDOOR`, `03` §8 places Resources on Floor Plans with
+  `FloorPlanPosition`, and `04` §6 makes `MAPS` and `FLOOR_PLANS` separate capabilities; but `12` §3 describes the
+  Point of Interest editor only with "a map on which a click sets `latitude` and `longitude`" and the Route editor
+  only with "a map above the stops".
+- Proposed text for `12` §3:
+  - Point of Interest: "when its Place, or a Place it sits in, is `INDOOR`, the Placement card shows that Place's
+    Floor Plans, one per floor in `sortOrder`, instead of the map; a click places the Point of Interest on the chosen
+    floor (`FloorPlanPosition`), and no `latitude` or `longitude` is asked";
+  - Route: "an `INDOOR` Route draws its stops on the Floor Plans of their Place, one floor at a time with the floor
+    switcher, joined in stop order; an `OUTDOOR` Route keeps the map";
+  - Project: "a Project whose capabilities include `FLOOR_PLANS` but not `MAPS` offers no geographic map anywhere
+    and only `INDOOR` Place types; one with both offers both, each Place choosing by its `environment`".
+- Consequence until resolved: the CMS does the Point of Interest part as D-104 records; the Route and Project parts
+  follow as slices.
+
+### Q-012 — Spatial Areas: Places with their maps and floor plans
+
+- Kind: spec-change-request
+- Source: owner decision, 2026-12-02; DECISIONS.md D-113 to D-115. Supersedes the "Project" part of Q-011.
+- Proposed text for `12` §3: the information architecture has **Spatial Areas** in place of "Places" and "Maps &
+  Floor Plans"; an area is a Building, Floor, Room (`INDOOR`, with a Floor Plan) or Place (`OUTDOOR`, with a
+  Geographic Map), chosen in its setup; floors are areas inside a building; the area's editor edits its floor plan
+  or map in place, and one Save covers both; the Maps and Floor Plans editors remain only for ones attached to no
+  area. `03` §5: the types offered to authors are these four (the others stay valid, shown as Place).
+- Consequence until resolved: the CMS works as D-113 to D-115 record.

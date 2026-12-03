@@ -165,6 +165,67 @@ box against the live Keycloak and Catalogue through the backend. Backend counter
 - 2026-11-19: the workspace menu fits the window without scrolling; rows tighten on short windows (owner request, DECISIONS.md D-083).
 - 2026-11-24: the workspace menu folds by group and shrinks to an icon rail, both remembered per browser (owner request, DECISIONS.md D-084).
 - 2026-11-24: no icons in the workspace menu and no icon rail; groups still fold (owner request, DECISIONS.md D-085).
+- 2026-11-26: the owner's visitor-map design on every map (soft base map, named pins, dotted routes, rounded controls,
+  legend), with the "Find a place" list, type tabs, and popup in the Map editor and Preview in app (owner request,
+  DECISIONS.md D-086, QUESTIONS.md Q-010).
+- 2026-11-26: a bounded map always fills its frame; visitors cannot zoom out past the zoom at which the bounds cover
+  the canvas, nor pan outside them (owner request, DECISIONS.md D-087).
+- 2026-11-26: the map's search, filters, and buttons as white pills and round buttons, recentre in purple (owner
+  request, DECISIONS.md D-088).
+- 2026-11-26: the visitor map's search on the map itself, narrowing pins, routes, and list (owner request,
+  DECISIONS.md D-089).
+- 2026-11-26: Enter in the map's search finds locations inside the map's area (Nominatim) and moves the map there
+  (owner request, DECISIONS.md D-090).
+- 2026-11-27: the visitor map's "Find a place" panel lists the locations found by the search and the one shown on
+  the map, and offers "Search this area" on an empty map (owner request, DECISIONS.md D-091).
+- 2026-11-27: zoomed out, a map limited to its bounds shows its whole area; the Place editor's map opens fitted to
+  it (owner request, DECISIONS.md D-092).
+- 2026-12-02: Create a Project shows styles by the kind of place they suit, the chosen one pinned beside the list with
+  its details (owner request, DECISIONS.md D-116, D-117).
+- 2026-12-03: an animated sign-in screen after the owner's design, in English or Greek (owner request,
+  DECISIONS.md D-118).
+- 2026-12-03: the welcome page drops "Continue where you left off"; the cover placeholder is a darker lavender
+  (owner request, DECISIONS.md D-119).
+- 2026-12-03: the editors no longer show "Internal name" (owner request, DECISIONS.md D-120).
+- 2026-12-03: "Preview in app" and the scaled app previews fit the window on every screen (owner request,
+  DECISIONS.md D-121).
+- 2026-12-03: one CMS size from tablets up, 13.5 px at 100 % zoom (owner request, DECISIONS.md D-122).
+- 2026-12-03: "Preview in app" shows the whole screen of each device, larger on large windows (owner request,
+  DECISIONS.md D-123).
+- 2026-12-02: Spatial Areas: Places, maps and floor plans in one section; Building / Floor / Room / Place; floor plan or
+  map edited on the area's page with one Save (owner decision, DECISIONS.md D-113 to D-115, QUESTIONS.md Q-012).
+- 2026-12-02: "Preview in app" beside Apply changes / Save, and a smaller screen that fits the pop-up (owner request,
+  DECISIONS.md D-112).
+- 2026-12-02: editors' cards in one order: texts, placement, media, triggers, details (owner request, DECISIONS.md D-111).
+- 2026-12-02: the welcome page redesigned: continue card, search, status tabs, cover cards (owner request, DECISIONS.md
+  D-110).
+- 2026-12-02: indoor Routes without setting choice, mode, difficulty, or distance (owner report, DECISIONS.md D-109).
+- 2026-12-02: the Template's kind of Project decides maps, floor plans, or both, with no setting for the author (owner
+  instruction, DECISIONS.md D-108).
+- 2026-12-02: Place setup without the map or floor plan cards when one kind is offered (owner report, DECISIONS.md D-107).
+- 2026-12-02: the CMS offers only maps, only floor plans, or both, as the Project's Template and Features say (owner
+  request, DECISIONS.md D-106; GAPS.md G-038 for the museum Template).
+- 2026-12-02: Place setup chooses "Geographic map" or "Floor plan" directly (owner report, DECISIONS.md D-105).
+- 2026-12-02: an indoor point of interest is placed on its Place's floor plans from its own editor (owner request,
+  DECISIONS.md D-104, QUESTIONS.md Q-011); indoor Routes and indoor-only Projects to follow.
+- 2026-12-02: Place setup points to the Type field for a floor plan (owner report, DECISIONS.md D-103).
+- 2026-12-02: "+ Add point" on the floor plan creates a point of interest where the author clicks (owner request,
+  DECISIONS.md D-102).
+- 2026-12-02: the preview's route screen after the owner's design, with Start the route and a stop-by-stop walk (owner
+  request, DECISIONS.md D-101).
+- 2026-12-01: editors without the version in the head, a shorter Status panel, and What needs attention in a dialog
+  (owner request, DECISIONS.md D-100).
+- 2026-12-01: lists hide archived items by default, show no slugs, and keep a fixed search width (owner request,
+  DECISIONS.md D-099).
+- 2026-12-01: list rows reorder by the drag handle (arrow keys when focused); no "+ Sub" on Categories (owner request,
+  DECISIONS.md D-098).
+- 2026-12-01: the Dashboard's warnings in a dialog (owner request, DECISIONS.md D-097).
+- 2026-12-01: a Route's stops in the preview as a map and stop cards one after the other, with Previous / Next
+  (owner request, DECISIONS.md D-095); the Route distance in kilometres (D-096).
+- 2026-12-01: the Dashboard as status banner, Suggested next steps, Languages and Project details cards, and content
+  tiles (owner request, DECISIONS.md D-094).
+- 2026-11-27: dialogs keep their title and buttons in view and scroll only their content; the New map dialog fits a
+  laptop window (owner request, DECISIONS.md D-093).
 
 ## Next
 
