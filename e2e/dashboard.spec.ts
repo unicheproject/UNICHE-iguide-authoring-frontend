@@ -4,8 +4,8 @@ import { expectNoAxeViolations } from "./support/a11y.ts";
 
 /*
  * The Dashboard of `12` §3 (DECISIONS.md D-070): a Project without content shows the five-step guide with the first
- * open step highlighted; once content exists it shows the status card, the content counts linking to their lists, and
- * one translation bar per language. Each state passes axe, and the layout holds at 320 px without sideways scrolling.
+ * open step highlighted; once content exists it shows the status banner, the Suggested next steps, one translation bar
+ * per language, and the content tiles linking to their lists (D-094). Each state passes axe, and the layout holds at 320 px without sideways scrolling.
  */
 test("Dashboard: getting started, then status and content once a Place exists", async ({ page }) => {
   const project = await newProject("dashboard");
@@ -29,13 +29,17 @@ test("Dashboard: getting started, then status and content once a Place exists", 
 
   await page.reload();
   await expect(guide).toBeHidden();
-  await expect(page.getByRole("region", { name: /Ready for visitors|blocking issues? to fix/ })).toBeVisible();
-  const content = page.getByRole("region", { name: "Content" });
-  await expect(content.getByRole("link", { name: /^1\s*Places$/ })).toBeVisible();
-  await expect(content.getByRole("progressbar")).toHaveCount(2);
+  await expect(page.getByRole("region", { name: /Ready for visitors|visitor app is live|blocking issues? to fix/ })).toBeVisible();
+  const steps = page.getByRole("region", { name: "Suggested next steps" });
+  await expect(steps.getByRole("listitem")).toHaveCount(4);
+  await expect(steps).toContainText("Add your first route");
+  await expect(page.getByRole("region", { name: "Languages" }).getByRole("progressbar")).toHaveCount(2);
+  const content = page.getByRole("region", { name: "Your content" });
+  await expect(content.getByRole("link", { name: "1 Places, view all" })).toBeVisible();
+  await expect(content.getByRole("link", { name: "Routes, not started, add the first one" })).toBeVisible();
   await expectNoAxeViolations(page, "Dashboard with content");
 
-  await content.getByRole("link", { name: /^1\s*Places$/ }).click();
+  await content.getByRole("link", { name: "1 Places, view all" }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${project.id}/places$`));
 
   await page.setViewportSize({ width: 320, height: 640 });

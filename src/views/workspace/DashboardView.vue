@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * The Dashboard answers "what do I do now" (`12` §3 Dashboard, DECISIONS.md D-022, D-070): the status card or, for a
- * Project without content, the getting-started guide; then the changes waiting to be applied; then content counts and
- * translation progress; then the Project's details and summary. Deletion lives in Project → Settings (D-072). Every
- * panel loads on its own, so one failing read never blanks the page.
+ * The Dashboard answers "what do I do now" (`12` §3 Dashboard, DECISIONS.md D-022, D-070, D-094): the status banner;
+ * the changes waiting to be applied; the Suggested next steps (or, for a Project without content, the getting-started
+ * guide) beside the Languages and Project details cards; then "Your content" as tiles. Deletion lives in Project →
+ * Settings (D-072). Every panel loads on its own, so one failing read never blanks the page.
  */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
@@ -22,6 +22,9 @@ import { loadItems, type TranslationItem } from "@/workspace/translationCatalog"
 import { useProjectLanguages } from "@/workspace/useProjectLanguages";
 import ContentSummary from "./dashboard/ContentSummary.vue";
 import GettingStarted from "./dashboard/GettingStarted.vue";
+import LanguagesCard from "./dashboard/LanguagesCard.vue";
+import { languageProgress } from "./dashboard/languageProgress";
+import NextSteps from "./dashboard/NextSteps.vue";
 import PendingChanges from "./dashboard/PendingChanges.vue";
 import StatusCard from "./dashboard/StatusCard.vue";
 
@@ -105,12 +108,16 @@ const subtitle = computed(() => {
   return `${n} ${n === 1 ? "blocking issue stands" : "blocking issues stand"} between this content and visitors.`;
 });
 
+const progress = computed(() => languageProgress(languages.value, items.data.value ?? []));
+const statusCard = ref<InstanceType<typeof StatusCard> | null>(null);
+
 const details = computed(() => [
   { label: "Organisation", value: organisationName.value },
-  { label: "Slug", value: project.value.slug, mono: true },
+  { label: "Slug", value: project.value.slug },
   ...(project.value.template ? [{ label: "Template", value: `${project.value.template.name} v${project.value.template.version}` }] : []),
   { label: "Created", value: formatDate(project.value.createdAt) },
   { label: "Last updated", value: formatDate(project.value.updatedAt) },
+  ...(revision.data.value !== null ? [{ label: "Content revision", value: String(revision.data.value) }] : []),
 ]);
 </script>
 
@@ -124,7 +131,7 @@ const details = computed(() => [
       </template>
     </PageHead>
 
-    <div class="flex flex-col gap-4">
+    <div class="flex max-w-[72rem] flex-col gap-4">
       <section
         v-if="!project.initialized"
         class="rounded-xl border border-l-[3px] border-l-[#855400] bg-card px-6 py-5"
@@ -140,47 +147,67 @@ const details = computed(() => [
       </section>
 
       <template v-else>
-        <GettingStarted
-          v-if="empty"
-          :project-id="projectId"
-          :places="countOf('places')"
-          :pois="countOf('pois')"
-          :menu-items="menuItems.data.value ?? 0"
-        />
         <StatusCard
-          v-else
+          v-if="!empty"
+          ref="statusCard"
           :project-id="projectId"
           :readiness="readiness.data.value"
           :error="readiness.error.value"
-          :revision="revision.data.value"
+          :application-status="project.applicationStatus"
           @retry="readiness.load()"
         />
 
         <PendingChanges v-if="pending.length" :project-id="projectId" :items="pending" @changed="refreshAfterChange" />
-
-        <ContentSummary
-          v-if="!empty"
-          :project-id="projectId"
-          :counts="counts.data.value"
-          :counts-error="counts.error.value"
-          :languages="languages"
-          :items="items.data.value"
-          :items-error="items.error.value"
-          @retry="counts.load()"
-        />
       </template>
 
-      <section class="rounded-xl border bg-card px-6 py-4" aria-labelledby="details-heading">
-        <h2 id="details-heading" class="sr-only">Project details</h2>
-        <p v-if="project.summary" class="mb-3 max-w-[80ch] border-b pb-3 text-sm text-gray-700">{{ project.summary }}</p>
-        <dl class="flex flex-wrap gap-x-10 gap-y-3">
-          <div v-for="d in details" :key="d.label" class="min-w-0">
-            <dt class="text-2xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">{{ d.label }}</dt>
-            <dd class="mt-0.5 break-words text-sm font-semibold" :class="d.mono ? 'font-mono text-xs' : ''">{{ d.value }}</dd>
-          </div>
-        </dl>
-      </section>
+      <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <div v-if="project.initialized" class="min-w-0">
+          <GettingStarted
+            v-if="empty"
+            :project-id="projectId"
+            :places="countOf('places')"
+            :pois="countOf('pois')"
+            :menu-items="menuItems.data.value ?? 0"
+          />
+          <NextSteps
+            v-else
+            :project-id="projectId"
+            :progress="progress"
+            :count-of="countOf"
+            :readiness="readiness.data.value"
+            @review="statusCard?.openIssues()"
+          />
+        </div>
 
+        <div class="flex min-w-0 flex-col gap-4" :class="project.initialized ? '' : 'lg:col-span-2'">
+          <LanguagesCard
+            v-if="project.initialized && !empty"
+            :project-id="projectId"
+            :progress="progress"
+            :error="items.error.value"
+            :loading="languagesLoading || (!items.data.value && !items.error.value)"
+          />
+
+          <section class="rounded-xl border bg-card px-5 py-4" aria-labelledby="details-heading">
+            <h2 id="details-heading" class="text-base font-bold">Project details</h2>
+            <p v-if="project.summary" class="mt-2 border-b pb-3 text-xs text-gray-700">{{ project.summary }}</p>
+            <dl class="mt-2 flex flex-col gap-1.5 text-xs">
+              <div v-for="d in details" :key="d.label" class="flex items-baseline justify-between gap-4">
+                <dt class="shrink-0 text-gray-700">{{ d.label }}</dt>
+                <dd class="min-w-0 break-words text-right font-semibold">{{ d.value }}</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+      </div>
+
+      <ContentSummary
+        v-if="project.initialized"
+        :project-id="projectId"
+        :counts="counts.data.value"
+        :counts-error="counts.error.value"
+        @retry="counts.load()"
+      />
     </div>
   </main>
 </template>
