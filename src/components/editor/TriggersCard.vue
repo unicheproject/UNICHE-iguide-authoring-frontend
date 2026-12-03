@@ -107,8 +107,9 @@ function unavailable(type: TriggerType): string | null {
   if (!enabled || TRIGGER_SURFACES[type].some((s) => enabled.has(s))) return null;
   return `${TRIGGER_LABELS[type]}: needs the ${listOf(TRIGGER_SURFACES[type])} surface, which is not enabled.`;
 }
+// A type the Template does not offer is not shown at all (D-106); one turned off in Features is greyed with the reason.
 const unavailableReasons = computed(() =>
-  ADDABLE.flatMap((type) => {
+  ADDABLE.filter((type) => switchedOff(type) !== "template").flatMap((type) => {
     const text = unavailable(type);
     const off = switchedOff(type);
     return text ? [{ text, link: off === "features" ? "features" : off ? null : "surfaces" }] : [];
@@ -322,7 +323,7 @@ const invalid = (i: number, field: string) => ({ invalid: !!err(i, field) });
     <div v-if="!readonly" class="flex flex-wrap items-center gap-2.5 px-5 py-3.5">
       <span class="mr-1 text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Add</span>
       <button
-        v-for="type in ADDABLE"
+        v-for="type in ADDABLE.filter((t) => switchedOff(t) !== 'template')"
         :key="type"
         type="button"
         class="add-chip"

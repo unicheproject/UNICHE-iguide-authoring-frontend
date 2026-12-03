@@ -15,6 +15,9 @@ import PageHead from "@/components/PageHead.vue";
 import StatusChangeDialog from "@/components/StatusChangeDialog.vue";
 import { Button } from "@/components/ui/button";
 import ResourcePreview from "@/components/editor/ResourcePreview.vue";
+import EditorDialogs from "@/components/editor/EditorDialogs.vue";
+import { askConfirm } from "@/stores/confirm";
+import { showToast } from "@/stores/toast";
 import { formatDate } from "@/lib/format";
 import { session } from "@/platform/auth";
 import { connection } from "@/stores/connection";
@@ -46,6 +49,12 @@ const props = defineProps<{
   preview?: PreviewModel | null;
   /** Per enabled language, how many of the kind's translated fields hold text; shown under Status. */
   translations?: LanguageStatus[];
+  /**
+   * An editor saved with this one (D-115): a Spatial Area's map or floor plan. Save and Apply changes act on both,
+   * "Unsaved changes" covers both, and activating the page's Resource also activates a DRAFT companion.
+   */
+  companion?: ResourceEditor<any> | null;
+  companionTitle?: string;
 }>();
 
 const languageProgress = (s: LanguageStatus) =>
@@ -54,6 +63,58 @@ const dotClass = (s: LanguageStatus) =>
   s.filled === 0 ? "border-2 border-gray-300 bg-white" : s.filled === s.total ? "bg-primary" : "bg-[#b26be3]";
 
 const previewOpen = ref(false);
+/**
+ * The preview pop-up has one size whatever the surface (D-123): 960px wide, narrower on a smaller window, and the
+ * window's whole height. The device drawn inside is scaled to fit it, so a web page is drawn smaller than it is.
+ */
+const PREVIEW_WIDTH = 960;
+
+// The page and its companion as one (D-115) ---------------------------------------------------------------------
+const anyDirty = computed(() => props.editor.dirty || !!props.companion?.dirty);
+const busy = computed(() => props.editor.saving || props.editor.applying || !!props.companion?.saving || !!props.companion?.applying);
+/** The companion has something to apply: its own pending changes, or unsaved edits of an ACTIVE one. */
+const companionPending = computed(() => !!props.companion?.usesWorkingCopy && (!!props.companion.workingCopy || props.companion.dirty));
+
+/** Save: the page's Resource, then its companion; a refused first save stops there, with its message shown. */
+async function saveAll() {
+  if (props.editor.dirty) {
+    await props.editor.save();
+    if (props.editor.dirty) return;
+  }
+  if (props.companion?.dirty) await props.companion.save();
+}
+
+/** Apply changes: one confirmation, then each editor's pending changes; a DRAFT companion is saved instead. */
+async function applyAll() {
+  const confirmed = await askConfirm({
+    title: `Apply the changes to ${props.title}?`,
+    body: "Visitors see the changes on their next refresh of the app.",
+    confirmLabel: "Apply changes",
+    cancelLabel: "Keep editing",
+  });
+  if (!confirmed) return;
+  if (props.editor.workingCopy || props.editor.dirty) {
+    await props.editor.applyChanges(props.title, { confirmed: true });
+    if (props.editor.workingCopy || props.editor.dirty) return;
+  }
+  const c = props.companion;
+  if (!c) return;
+  if (companionPending.value) await c.applyChanges(props.companionTitle ?? props.title, { confirmed: true });
+  else if (c.dirty) await c.save();
+}
+
+/** Status buttons: activating also activates a DRAFT companion; nothing changes status with unsaved work. */
+async function requestStatus(target: "ACTIVE" | "DRAFT" | "ARCHIVED") {
+  if (props.companion?.dirty && !props.editor.dirty) {
+    showToast("Save first", "Save or undo your changes before changing the status.", "warning");
+    return;
+  }
+  if (target !== "ACTIVE") return props.editor.requestTransition(target);
+  if (props.editor.dirty) return props.editor.requestTransition(target);
+  await props.editor.transition("ACTIVE");
+  const c = props.companion;
+  if (props.editor.resource?.status === "ACTIVE" && c?.resource?.status === "DRAFT") await c.transition("ACTIVE");
+}
 
 const editor = computed(() => props.editor);
 const kind = computed(() => props.editor.kind);
@@ -72,9 +133,10 @@ const statusText = computed(() => {
     case "DRAFT":
       return `Draft: only authors see it. ${props.activationHint}`;
     case "ACTIVE":
+      // The plain ACTIVE case says nothing the status chip does not (D-100).
       return editor.value.workingCopy
         ? "Active: visitors see the live version. Your pending changes reach them only when you apply them."
-        : "Active: visible to visitors while the application is live.";
+        : "";
     default:
       return "Archived: hidden from visitors and from the default lists.";
   }
@@ -107,21 +169,11 @@ const copyAuthor = computed(() => {
   return copy.updatedBySubject === session.user?.subject ? "you" : "another author";
 });
 
-/** A conflicting value as one short line: text as is, lists by their size, anything else as JSON. */
-function conflictValue(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "(empty)";
-  if (Array.isArray(value)) return value.length === 1 ? "1 item" : `${value.length} items`;
-  const text = typeof value === "string" ? value : JSON.stringify(value);
-  return text.length > 120 ? `${text.slice(0, 117)}…` : text;
-}
 
 const noLink = () => null;
 
-/** "Point of interest · slug · version 14": the editor's subtitle, then the row's version. */
-const meta = computed(() => {
-  const resource = editor.value.resource;
-  return resource ? `${props.subtitle} · version ${resource.version}` : props.subtitle;
-});
+/** The editor's subtitle, such as "Point of interest"; the version shows in Status and visibility only (D-100). */
+const meta = computed(() => props.subtitle);
 
 /** The pending-changes chip of the head, while a working copy exists. */
 const pendingChip = computed(() => {
@@ -129,11 +181,21 @@ const pendingChip = computed(() => {
   return copy ? `Pending changes · edited by ${copyAuthor.value}, ${formatDate(copy.updatedAt)}` : undefined;
 });
 
-const statusLabel: Record<string, string> = { DRAFT: "Draft", ACTIVE: "Active", ARCHIVED: "Archived" };
-const slug = computed(() => {
-  const value = (editor.value.resource as { slug?: unknown } | null)?.slug;
-  return typeof value === "string" && value ? value : null;
+// What needs attention (D-100): a count and a button; the items open in a dialog, as on the Dashboard (D-097).
+const attentionOpen = ref(false);
+const blockingCount = computed(() => props.editor.readiness.filter((i) => i.blocking).length);
+const warningCount = computed(() => props.editor.readiness.length - blockingCount.value);
+const attentionLabel = computed(() => {
+  const parts = [];
+  if (blockingCount.value) parts.push(`${blockingCount.value} blocking`);
+  if (warningCount.value) parts.push(`${warningCount.value} ${warningCount.value === 1 ? "warning" : "warnings"}`);
+  return `Review ${parts.join(" and ")}`;
 });
+/** Closes the dialog and takes the author to the field the item is about. */
+function fixIssue(path: string, languageCode: string | null) {
+  attentionOpen.value = false;
+  props.editor.focusField(path, languageCode);
+}
 
 // Used in -----------------------------------------------------------------------------------------------------
 // The where-used list (`GET .../references`) the archive check already reads, shown as the prototype's last card.
@@ -184,16 +246,26 @@ const readinessAnnouncement = computed(() => {
         class="!mb-0"
       >
         <template #actions>
-          <span v-if="editor.dirty" class="text-xs font-semibold text-[#855400]">Unsaved changes</span>
+          <span v-if="anyDirty" class="text-xs font-semibold text-[#855400]">Unsaved changes</span>
+          <!-- Next to the main action (D-112), so the pop-up opens near the top with room for the first screen. -->
+          <Button
+            v-if="preview"
+            variant="outline"
+            aria-haspopup="dialog"
+            :aria-expanded="previewOpen"
+            @click="previewOpen = true"
+          >
+            <span aria-hidden="true">⧉</span> Preview in app
+          </Button>
           <Button
             v-if="editor.usesWorkingCopy"
-            :disabled="(!editor.workingCopy && !editor.dirty) || editor.saving || editor.applying || connection.offline"
-            @click="editor.applyChanges(title)"
+            :disabled="(!editor.workingCopy && !anyDirty && !companionPending) || busy || connection.offline"
+            @click="companion ? applyAll() : editor.applyChanges(title)"
           >
-            {{ editor.applying ? "Applying…" : "Apply changes" }}
+            {{ editor.applying || companion?.applying ? "Applying…" : "Apply changes" }}
           </Button>
-          <Button v-else :disabled="!editor.editable || !editor.dirty || editor.saving || connection.offline" @click="editor.save()">
-            {{ editor.saving ? "Saving…" : "Save" }}
+          <Button v-else :disabled="!anyDirty || (editor.dirty && !editor.editable) || busy || connection.offline" @click="saveAll()">
+            {{ editor.saving || companion?.saving ? "Saving…" : "Save" }}
           </Button>
         </template>
       </PageHead>
@@ -321,7 +393,7 @@ const readinessAnnouncement = computed(() => {
           type="button"
           class="whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-[#855400]"
           :disabled="editor.transitioning || connection.offline"
-          @click="editor.requestTransition('DRAFT')"
+          @click="requestStatus('DRAFT')"
         >
           {{ editor.resource.status === "ACTIVE" ? "Deactivate" : "Restore" }}
         </button>
@@ -356,31 +428,14 @@ const readinessAnnouncement = computed(() => {
         </div>
 
         <!-- The side column starts level with the form's first card: below the language tab row (39px) and its
-             gap (18px). With a preview, its button takes that row, as in the prototype. -->
-        <aside class="flex min-w-0 flex-col gap-4" :class="{ 'lg:mt-14': tabbed && !preview }">
-          <div v-if="preview" class="flex flex-col gap-4" :class="{ 'lg:min-h-[2.5625rem]': tabbed }">
-            <button
-              type="button"
-              class="self-start rounded-full border bg-card px-4 py-2 text-xs font-bold uppercase tracking-[0.06em] text-primary shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-accent/40"
-              aria-haspopup="dialog"
-              :aria-expanded="previewOpen"
-              @click="previewOpen = true"
-            >
-              <span aria-hidden="true">⧉</span> Preview in app
-            </button>
-          </div>
+             gap (18px). "Preview in app" sits in the head, next to the main action (D-112). -->
+        <aside class="flex min-w-0 flex-col gap-4" :class="{ 'lg:mt-14': tabbed }">
           <section class="overflow-hidden rounded-lg border bg-card" aria-labelledby="status-heading">
             <div class="px-4 pb-1 pt-4">
               <h2 id="status-heading" class="text-xs font-extrabold uppercase tracking-[0.1em] text-gray-700">Status and visibility</h2>
             </div>
             <div class="flex flex-col gap-3 px-4 pb-4 pt-2 text-sm">
               <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-sm">
-                <dt class="text-muted-foreground">Status</dt>
-                <dd class="text-right font-semibold uppercase tracking-[0.03em]">{{ statusLabel[editor.resource.status] ?? editor.resource.status }}</dd>
-                <template v-if="slug">
-                  <dt class="text-muted-foreground">Slug</dt>
-                  <dd class="break-all text-right font-semibold">{{ slug }}</dd>
-                </template>
                 <dt class="text-muted-foreground">Version</dt>
                 <dd class="text-right font-semibold">{{ editor.resource.version }}</dd>
                 <dt class="text-muted-foreground">Last updated</dt>
@@ -388,14 +443,14 @@ const readinessAnnouncement = computed(() => {
                 <dt class="text-muted-foreground">Created</dt>
                 <dd class="text-right">{{ formatDate(editor.resource.createdAt) }}</dd>
               </dl>
-              <p class="text-xs text-gray-700">{{ statusText }}</p>
+              <p v-if="statusText" class="text-xs text-gray-700">{{ statusText }}</p>
               <div class="flex flex-col gap-2">
                 <button
                   v-if="editor.resource.status === 'DRAFT'"
                   type="button"
                   class="w-full rounded-full bg-primary px-4 py-2.5 text-xs font-bold uppercase tracking-[0.08em] text-white hover:opacity-90 disabled:opacity-50"
                   :disabled="editor.transitioning || connection.offline"
-                  @click="editor.requestTransition('ACTIVE')"
+                  @click="requestStatus('ACTIVE')"
                 >
                   Activate
                 </button>
@@ -404,7 +459,7 @@ const readinessAnnouncement = computed(() => {
                   type="button"
                   class="w-full rounded-full bg-primary px-4 py-2.5 text-xs font-bold uppercase tracking-[0.08em] text-white hover:opacity-90 disabled:opacity-50"
                   :disabled="editor.transitioning || connection.offline"
-                  @click="editor.requestTransition('DRAFT')"
+                  @click="requestStatus('DRAFT')"
                 >
                   {{ editor.resource.status === "ACTIVE" ? "Deactivate" : "Restore" }}
                 </button>
@@ -413,7 +468,7 @@ const readinessAnnouncement = computed(() => {
                   type="button"
                   class="w-full rounded-full border border-destructive px-4 py-2.5 text-xs font-bold uppercase tracking-[0.08em] text-destructive hover:bg-[rgba(192,24,94,0.05)] disabled:opacity-50"
                   :disabled="editor.transitioning || connection.offline"
-                  @click="editor.requestTransition('ARCHIVED')"
+                  @click="requestStatus('ARCHIVED')"
                 >
                   Archive
                 </button>
@@ -423,26 +478,55 @@ const readinessAnnouncement = computed(() => {
                 <!-- Recomputed after every save; the change is read out (`14` §4, DECISIONS.md D-042). -->
                 <p class="sr-only" aria-live="polite">{{ readinessAnnouncement }}</p>
                 <p v-if="!editor.readiness.length" class="text-xs text-muted-foreground">Nothing: visitors see a complete {{ kind }}.</p>
-                <ul v-else class="flex flex-col gap-1.5" aria-labelledby="attention-heading">
-                  <li v-for="(issue, i) in editor.readiness" :key="`${issue.code}-${issue.path}-${issue.languageCode}-${i}`">
-                    <button
-                      type="button"
-                      class="flex w-full items-start gap-2 rounded text-left text-xs hover:bg-accent/40"
-                      @click="editor.focusField(issue.path, issue.languageCode)"
+                <div v-else class="flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-xs text-gray-700">
+                    {{ editor.readiness.length }} {{ editor.readiness.length === 1 ? "item" : "items" }}{{ blockingCount ? `, ${blockingCount} blocking` : "" }}
+                  </p>
+                  <button
+                    type="button"
+                    class="inline-flex shrink-0 items-center rounded-lg px-3 py-1.5 text-xs font-bold transition-colors"
+                    :class="blockingCount ? 'bg-[rgba(192,24,94,0.1)] text-destructive hover:bg-[rgba(192,24,94,0.16)]' : 'bg-amber-100 text-amber-900 hover:bg-amber-200'"
+                    aria-haspopup="dialog"
+                    @click="attentionOpen = true"
+                  >
+                    {{ attentionLabel }}
+                  </button>
+                </div>
+                <AppDialog v-if="attentionOpen" title="What needs attention" width="36rem" @close="attentionOpen = false">
+                  <p class="mb-3 text-sm text-gray-700">
+                    {{ blockingCount
+                      ? "Blocking items keep visitors from seeing it as it should. Warnings do not, but fixing them improves it."
+                      : "None of these block visitors, but fixing them improves it." }}
+                  </p>
+                  <ul class="divide-y border-y">
+                    <li
+                      v-for="(issue, i) in [...editor.readiness].sort((a, b) => Number(b.blocking) - Number(a.blocking))"
+                      :key="`${issue.code}-${issue.path}-${issue.languageCode}-${i}`"
+                      class="flex items-start gap-3 py-2.5 text-sm"
                     >
                       <span
-                        class="mt-px whitespace-nowrap rounded-full px-1.5 py-px text-2xs font-extrabold uppercase tracking-[0.06em]"
+                        class="mt-0.5 whitespace-nowrap rounded-full px-1.5 py-px text-2xs font-extrabold uppercase tracking-[0.06em]"
                         :class="issue.blocking ? 'bg-[rgba(192,24,94,0.1)] text-destructive' : 'bg-[rgba(154,98,0,0.1)] text-[#855400]'"
                       >
                         {{ issue.blocking ? "Blocks" : "Warning" }}
                       </span>
-                      <span>
+                      <span class="min-w-0 flex-1">
                         {{ describeIssue(issue) }}
                         <span v-if="issue.languageCode" class="text-muted-foreground">({{ languageName(issue.languageCode) }})</span>
                       </span>
-                    </button>
-                  </li>
-                </ul>
+                      <button
+                        type="button"
+                        class="mt-0.5 shrink-0 text-xs font-bold uppercase tracking-[0.06em] text-primary hover:underline"
+                        @click="fixIssue(issue.path, issue.languageCode)"
+                      >
+                        Fix<span class="sr-only"> {{ describeIssue(issue) }}</span>
+                      </button>
+                    </li>
+                  </ul>
+                  <template #actions>
+                    <Button variant="outline" @click="attentionOpen = false">Close</Button>
+                  </template>
+                </AppDialog>
               </div>
             </div>
           </section>
@@ -513,100 +597,22 @@ const readinessAnnouncement = computed(() => {
 
     <!-- "Preview in app" as the prototype's pop-up card below its button, Close in the card's header (D-056, D-059);
          Escape or a click outside closes it, and focus returns to the button. -->
-    <AppDialog v-if="previewOpen && preview" :title="`Preview in app: ${title}`" popover @close="previewOpen = false">
-      <ResourcePreview :model="preview" :dirty="editor.dirty" @close="previewOpen = false" />
+    <AppDialog
+      v-if="previewOpen && preview"
+      :title="`Preview in app: ${title}`"
+      popover
+      :popover-width="PREVIEW_WIDTH"
+      popover-tall
+      @close="previewOpen = false"
+    >
+      <ResourcePreview
+        :model="preview"
+        :dirty="editor.dirty"
+        @close="previewOpen = false"
+      />
     </AppDialog>
 
-    <AppDialog
-      v-if="editor.applyConflict"
-      :title="`${title} changed since your pending changes were started`"
-      width="40rem"
-      :busy="editor.saving || editor.applying"
-      @close="editor.applyConflict = null"
-    >
-      <p class="text-sm text-gray-700">
-        Someone else applied changes to this {{ kind }}. Choose, field by field, whether to keep yours or the current
-        value. Your choices are saved as pending changes on the current version; apply them again when ready.
-      </p>
-      <p v-if="!editor.applyConflict.fields.length" class="mt-3 text-sm text-gray-700">
-        No field differs: saving reopens your pending changes on the current version.
-      </p>
-      <fieldset v-for="field in editor.applyConflict.fields" :key="field.path" class="mt-3 rounded-md border px-3 py-2.5">
-        <legend class="px-1 text-xs font-bold">{{ editor.describePath(field.path) }}</legend>
-        <label class="flex items-start gap-2 py-1 text-sm">
-          <input v-model="field.choice" type="radio" value="mine" class="mt-0.5" />
-          <span><span class="font-semibold">Mine:</span> {{ conflictValue(field.mine) }}</span>
-        </label>
-        <label class="flex items-start gap-2 py-1 text-sm">
-          <input v-model="field.choice" type="radio" value="current" class="mt-0.5" />
-          <span><span class="font-semibold">Current:</span> {{ conflictValue(field.current) }}</span>
-        </label>
-      </fieldset>
-      <template #actions>
-        <button type="button" class="dialog-secondary" :disabled="editor.saving || editor.applying" @click="editor.discardChanges(title)">
-          Discard my changes
-        </button>
-        <button type="button" class="dialog-primary bg-primary" :disabled="editor.saving || editor.applying" @click="editor.resolveApplyConflict()">
-          Save my choices
-        </button>
-      </template>
-    </AppDialog>
-
-    <AppDialog
-      v-if="editor.conflict"
-      :title="`Someone else changed this ${kind}`"
-      :width="editor.saveConflict ? '40rem' : '35rem'"
-      :busy="editor.saving"
-      @close="editor.closeConflict()"
-    >
-      <template v-if="editor.saveConflict">
-        <p class="text-sm text-gray-700">
-          It was saved by someone else while you were editing (it is now version {{ editor.saveConflict.current.version }}).
-          Choose, field by field, whether to keep yours or the current value, then save on top of their version.
-        </p>
-        <p v-if="!editor.saveConflict.fields.length" class="mt-3 text-sm text-gray-700">
-          No field you can edit differs: saving puts your values on top of their version.
-        </p>
-        <fieldset v-for="field in editor.saveConflict.fields" :key="field.path" class="mt-3 rounded-md border px-3 py-2.5">
-          <legend class="px-1 text-xs font-bold">{{ editor.describePath(field.path) }}</legend>
-          <label class="flex items-start gap-2 py-1 text-sm">
-            <input v-model="field.choice" type="radio" value="mine" class="mt-0.5" />
-            <span><span class="font-semibold">Mine:</span> {{ conflictValue(field.mine) }}</span>
-          </label>
-          <label class="flex items-start gap-2 py-1 text-sm">
-            <input v-model="field.choice" type="radio" value="current" class="mt-0.5" />
-            <span><span class="font-semibold">Current:</span> {{ conflictValue(field.current) }}</span>
-          </label>
-        </fieldset>
-      </template>
-      <p v-else class="text-sm text-gray-700">
-        It was saved by someone else while you were editing
-        {{ editor.conflict.currentVersion !== null ? `(it is now version ${editor.conflict.currentVersion})` : "" }}. Reload to
-        see their version and lose your changes, or keep your changes and save them over theirs.
-      </p>
-      <template #actions>
-        <button type="button" class="dialog-secondary" :disabled="editor.saving" @click="editor.reloadDiscardingChanges()">
-          Reload their version
-        </button>
-        <button
-          v-if="editor.saveConflict"
-          type="button"
-          class="dialog-primary bg-primary"
-          :disabled="editor.saving"
-          @click="editor.resolveSaveConflict()"
-        >
-          {{ editor.saveConflict.fields.length ? "Save my choices" : "Save on top" }}
-        </button>
-        <button
-          v-else-if="editor.conflict.currentVersion !== null"
-          type="button"
-          class="dialog-primary bg-primary"
-          :disabled="editor.saving"
-          @click="editor.overwrite()"
-        >
-          Keep my changes
-        </button>
-      </template>
-    </AppDialog>
+    <EditorDialogs :editor="editor" :title="title" />
+    <EditorDialogs v-if="companion" :editor="companion" :title="companionTitle ?? companion.kind" />
   </main>
 </template>

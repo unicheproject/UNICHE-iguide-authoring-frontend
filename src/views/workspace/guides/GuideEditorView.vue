@@ -231,7 +231,7 @@ function ensureElementLanguages(element: ElementForm) {
 
 const toReference = (r: ResourceReference) => referenceLink(projectId.value, r, { resourceType: "GUIDE", resourceId: props.guideId });
 const heading = computed(() => (editor.resource ? guideTitle(editor.resource, defaultLanguage.value) : "Guide"));
-const subtitle = computed(() => (editor.resource ? `Guide · ${editor.resource.slug}` : ""));
+const subtitle = computed(() => (editor.resource ? "Guide" : ""));
 // The Guide as visitors would read it, from the live form, elements in the order written (`12` §3, DECISIONS.md D-014).
 // The primary image and gallery are still drawn when the Guide has them, since visitors see them.
 const preview = computed<PreviewModel | null>(() => {
@@ -806,10 +806,6 @@ function add(kind: ElementKind) {
         <span v-if="editor.fieldError('estimatedReadingMinutes')" id="err-GuideEditorView-2" class="text-xs font-semibold text-destructive">
           ⚠ {{ editor.fieldError("estimatedReadingMinutes") }}
         </span>
-        <div class="flex flex-col gap-1.5">
-          <label for="f-internal" class="small-label">Internal name</label>
-          <input id="f-internal" v-model="form.internalName" :readonly="!editor.editable" class="field-input" />
-        </div>
         <label class="flex items-center gap-2.5 text-sm font-semibold">
           <input v-model="form.featured" type="checkbox" :disabled="!editor.editable" class="h-4 w-4 accent-primary" />
           Featured: highlighted in the visitor app's lists

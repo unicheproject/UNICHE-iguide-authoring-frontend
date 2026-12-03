@@ -253,7 +253,7 @@ const editor = useResourceEditor<CmsEvent>({
 const toReference = (r: ResourceReference) => referenceLink(projectId.value, r, { resourceType: "EVENT", resourceId: props.eventId });
 
 const heading = computed(() => (editor.resource ? eventTitle(editor.resource, defaultLanguage.value) : "Event"));
-const subtitle = computed(() => (editor.resource ? `Event · ${editor.resource.slug}` : ""));
+const subtitle = computed(() => (editor.resource ? "Event" : ""));
 
 // Where ------------------------------------------------------------------------------------------------
 
@@ -480,26 +480,6 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
       </div>
     </section>
 
-    <MediaSlots
-      :project-id="projectId"
-      :slots="MEDIA_SLOTS"
-      :media="form.media"
-      :assets="assets"
-      :languages="languages"
-      :default-language="defaultLanguage"
-      :readonly="!editor.editable"
-      :field-error="editor.fieldError"
-      @uploaded="assets.unshift($event)"
-    />
-
-    <TriggersCard
-      :triggers="form.triggers"
-      :readonly="!editor.editable"
-      :field-error="editor.fieldError"
-      :position="eventPosition"
-      :position-label="form.poiId ? 'Use the point of interest\'s position' : 'Use the place\'s position'"
-    />
-
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
         <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Where and booking</h2>
@@ -553,6 +533,26 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
       </div>
     </section>
 
+    <MediaSlots
+      :project-id="projectId"
+      :slots="MEDIA_SLOTS"
+      :media="form.media"
+      :assets="assets"
+      :languages="languages"
+      :default-language="defaultLanguage"
+      :readonly="!editor.editable"
+      :field-error="editor.fieldError"
+      @uploaded="assets.unshift($event)"
+    />
+
+    <TriggersCard
+      :triggers="form.triggers"
+      :readonly="!editor.editable"
+      :field-error="editor.fieldError"
+      :position="eventPosition"
+      :position-label="form.poiId ? 'Use the point of interest\'s position' : 'Use the place\'s position'"
+    />
+
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
         <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Details</h2>
@@ -572,10 +572,6 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
           />
           <span v-if="editor.fieldError('slug')" id="err-EventEditorView-5" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("slug") }}</span>
           <span v-else class="text-xs text-muted-foreground">Used in URLs and QR targets. Changing it breaks printed QR codes.</span>
-        </div>
-        <div class="flex flex-col gap-1.5">
-          <label for="f-internal" class="small-label">Internal name</label>
-          <input id="f-internal" v-model="form.internalName" :readonly="!editor.editable" class="field-input" />
         </div>
         <label class="flex items-center gap-2.5 text-sm font-semibold">
           <input v-model="form.featured" type="checkbox" :disabled="!editor.editable" class="h-4 w-4 accent-primary" />
