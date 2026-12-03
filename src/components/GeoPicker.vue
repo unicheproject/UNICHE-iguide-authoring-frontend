@@ -9,6 +9,7 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { addBasemap } from "@/components/map/basemap";
+import { addMapControls, pinIcon as visitorPin } from "@/components/map/mapStyle";
 import { parseDecimal } from "@/workspace/formFields";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
@@ -120,12 +121,8 @@ function drawDots() {
   }
 }
 
-const pinIcon = L.divIcon({
-  className: "",
-  iconSize: [18, 18],
-  iconAnchor: [9, 9],
-  html: '<span style="display:block;width:18px;height:18px;border-radius:50%;background:#4c1d8b;border:3px solid #fff;box-shadow:0 2px 7px rgba(0,0,0,0.3)"></span>',
-});
+// The visitor-map pin (D-086), shown selected: it is the one being placed.
+const pinIcon = visitorPin({ selected: true });
 
 function drawPin() {
   if (!map) return;
@@ -153,8 +150,10 @@ function drawPin() {
 
 onMounted(() => {
   if (!host.value) return;
-  map = L.map(host.value, { keyboard: false, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120 });
+  map = L.map(host.value, { keyboard: false, zoomControl: false, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120 });
+  map.attributionControl?.setPrefix(false);
   addBasemap(map);
+  addMapControls(map, { recentre: () => frame(), fullscreenTarget: () => host.value });
   areaLayer = L.layerGroup().addTo(map);
   dotsLayer = L.layerGroup().addTo(map);
   map.on("click", (e: L.LeafletMouseEvent) => {
@@ -217,7 +216,7 @@ const note = computed(() => {
     <span class="text-2xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">{{ label }}</span>
     <div
       ref="host"
-      class="picker relative z-0 h-[16.25rem] overflow-hidden rounded-lg border-[1.5px] bg-muted"
+      class="picker relative z-0 h-[16.25rem] overflow-hidden rounded-xl border-[1.5px] bg-[#eef0ea]"
       :class="interactive ? 'cursor-crosshair' : 'cursor-default'"
       :tabindex="interactive ? 0 : -1"
       role="group"

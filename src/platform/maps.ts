@@ -228,12 +228,19 @@ export interface AreaResult {
 
 /**
  * Searches an area by name on OpenStreetMap Nominatim, as the mockup's "New map" does. The service allows
- * about one request a second and asks for attribution; it is called only when the author presses Search.
+ * about one request a second and asks for attribution; it is called only when the author presses Search (or Enter
+ * in a map's search, D-090). `within` (south-west and north-east corners) limits the results to that area.
  */
-export async function searchArea(query: string, language: string | null): Promise<AreaResult[]> {
+export async function searchArea(
+  query: string,
+  language: string | null,
+  within?: [[number, number], [number, number]] | null,
+): Promise<AreaResult[]> {
+  const area = within ? `&viewbox=${within[0][1]},${within[1][0]},${within[1][1]},${within[0][0]}&bounded=1` : "";
   const url =
     "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&addressdetails=0" +
     (language ? `&accept-language=${encodeURIComponent(language)}` : "") +
+    area +
     `&q=${encodeURIComponent(query)}`;
   const response = await fetch(url, { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error(`Nominatim answered ${response.status}`);

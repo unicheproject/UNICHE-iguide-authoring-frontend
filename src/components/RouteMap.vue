@@ -41,7 +41,7 @@ const placed = computed(() =>
 const unplaced = computed(() => props.stops.filter((s) => s.lat === null || s.lng === null));
 
 const markers = computed<CanvasMarker[]>(() =>
-  placed.value.map((s) => ({ key: String(s.number), lat: s.lat, lng: s.lng, label: String(s.number), title: `${s.number}. ${s.title}` })),
+  placed.value.map((s) => ({ key: String(s.number), lat: s.lat, lng: s.lng, label: String(s.number), title: `${s.number}. ${s.title}`, kind: "stop" as const })),
 );
 
 const lines = computed<LatLng[][]>(() => {

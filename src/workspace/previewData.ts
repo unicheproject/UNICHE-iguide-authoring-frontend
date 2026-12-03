@@ -1,3 +1,4 @@
+import { listCategories, type Category } from "@/platform/categories";
 import { listAssets, type Asset } from "@/platform/assets";
 import { listEvents, type CmsEvent } from "@/platform/events";
 import { listGuides, type Guide } from "@/platform/guides";
@@ -27,10 +28,12 @@ export interface PreviewData {
   maps: GeoMap[];
   languages: ProjectLanguage[];
   triggers: Trigger[];
+  /** For a map's visitor filter and its list's subtitles (D-086). */
+  categories: Category[];
 }
 
 export async function loadPreviewData(projectId: string, signal?: AbortSignal): Promise<PreviewData> {
-  const [places, pois, routes, guides, events, assets, maps, languages, triggers] = await Promise.all([
+  const [places, pois, routes, guides, events, assets, maps, languages, triggers, categories] = await Promise.all([
     listPlaces(projectId, signal),
     listPois(projectId, signal),
     listRoutes(projectId, signal),
@@ -40,8 +43,9 @@ export async function loadPreviewData(projectId: string, signal?: AbortSignal): 
     listMaps(projectId, signal),
     fetchProjectLanguages(projectId, signal),
     listProjectTriggers(projectId, signal),
+    listCategories(projectId, signal),
   ]);
-  return { places, pois, routes, guides, events, assets, maps, languages: languages.languages, triggers };
+  return { places, pois, routes, guides, events, assets, maps, languages: languages.languages, triggers, categories };
 }
 
 const shown = (mode: PreviewMode) => (status: ResourceStatus) => (mode === "LIVE" ? status === "ACTIVE" : status !== "ARCHIVED");

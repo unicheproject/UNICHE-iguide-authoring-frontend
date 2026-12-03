@@ -1,14 +1,16 @@
 <script setup lang="ts">
 /**
- * A Leaflet map on OpenStreetMap tiles, as the CMS mockup draws maps (its `syncMaps`, `boundsEditor`, and
+ * A Leaflet map on the soft vector base map, as the CMS mockup draws maps (its `syncMaps`, `boundsEditor`, and
  * `maskOf`). In visitor view it shows the bounds as cropped: the outside is covered, and the map cannot be panned
  * past them or zoomed out further than they fill the canvas. While editing the bounds, a rectangle with corner
- * handles and a centre handle can be dragged, with the outside dimmed. Markers are numbered and can be
- * dragged; route lines are drawn under them.
+ * handles and a centre handle can be dragged, with the outside dimmed. Pins carry their name underneath (Route stops
+ * their number), can be dragged and clicked, and routes are dotted orange lines under them; zoom, recentre and
+ * fullscreen controls sit top right and a legend bottom left, as in the visitor-map design (D-086).
  */
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { addBasemap } from "@/components/map/basemap";
+import { addLegend, addMapControls, pinIcon, routeLine, type PinKind } from "@/components/map/mapStyle";
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 export type LatLng = [number, number];
@@ -19,11 +21,27 @@ export interface CanvasMarker {
   key: string;
   lat: number;
   lng: number;
+  /** The number inside a Route stop's pin. */
   label: string;
+  /** The name, shown under a point of interest's or place's pin and read out by assistive technology. */
   title: string;
+  /** A point of interest by default; a Place pin is hollow, a Route stop is numbered. */
+  kind?: PinKind;
+  /** Whether the name shows under the pin; off where only a generic name is known. Default on. */
+  showLabel?: boolean;
   draggable?: boolean;
   /** Muted markers are placed but hidden from visitors by the map's visibility. */
   muted?: boolean;
+  selected?: boolean;
+  /** Clicking the pin emits `markerClick` instead of nothing. */
+  clickable?: boolean;
+}
+
+/** A route line; a selected one is drawn bolder. */
+export interface CanvasRoute {
+  key: string;
+  points: LatLng[];
+  selected?: boolean;
 }
 
 const props = withDefaults(
@@ -42,18 +60,30 @@ const props = withDefaults(
     frame?: Bounds | null;
     markers?: CanvasMarker[];
     lines?: LatLng[][];
+    routes?: CanvasRoute[];
+    /** A location found by the map's search (D-090), marked with a dark pin and its name. */
+    found?: { lat: number; lng: number; label: string } | null;
+    /** Pin colour, such as the preview theme's primary. */
+    colour?: string;
+    /** What fullscreen enlarges: the map with its overlays; the canvas alone by default. */
+    fullscreenEl?: HTMLElement | null;
     height?: string;
     /** Fit the bounds whenever this changes, such as a newly picked search result. */
     fitKey?: string | number;
     /** Accessible name of the map region. */
     label: string;
   }>(),
-  { editBounds: false, limitToBounds: false, fitToBounds: false, frame: null, markers: () => [], lines: () => [], height: "28.75rem", fitKey: "" },
+  { editBounds: false, limitToBounds: false, fitToBounds: false, frame: null, markers: () => [], lines: () => [], routes: () => [], found: null, colour: undefined, fullscreenEl: null, height: "28.75rem", fitKey: "" },
 );
 const emit = defineEmits<{
   boundsChange: [bounds: Bounds];
   markerMove: [key: string, lat: number, lng: number];
   viewChange: [view: { lat: number; lng: number; zoom: number }];
+  markerClick: [key: string];
+  /** The map was clicked away from any pin. */
+  mapClick: [];
+  /** The map moved or zoomed, so overlays anchored to a point can follow it. */
+  move: [];
 }>();
 
 const host = ref<HTMLDivElement | null>(null);
@@ -61,12 +91,19 @@ let map: L.Map | null = null;
 let layer: L.LayerGroup | null = null;
 let dragging = false;
 let resizeObserver: ResizeObserver | null = null;
+let updateLegend: ReturnType<typeof addLegend> | null = null;
 
 
 onMounted(() => {
   if (!host.value) return;
-  map = L.map(host.value, { zoomControl: true, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120 });
+  map = L.map(host.value, { zoomControl: false, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120 });
+  // The credits without Leaflet's own link, so they take one short line even on a phone-sized map.
+  map.attributionControl?.setPrefix(false);
   addBasemap(map);
+  addMapControls(map, { recentre, fullscreenTarget: () => props.fullscreenEl ?? host.value });
+  updateLegend = addLegend(map);
+  map.on("move zoom", () => emit("move"));
+  map.on("click", () => emit("mapClick"));
   layer = L.layerGroup().addTo(map);
   map.setView([props.view.lat, props.view.lng], props.view.zoom);
   map.on("moveend", () => {
@@ -95,6 +132,14 @@ onBeforeUnmount(() => {
   map = null;
 });
 
+/** Back to where the map opens: its frame or bounds, or else its initial view. */
+function recentre() {
+  if (!map) return;
+  const area = props.frame ?? props.bounds;
+  if (area && !props.editBounds) map.fitBounds(L.latLngBounds(area), { padding: props.frame ? [28, 28] : [6, 6] });
+  else map.setView([props.view.lat, props.view.lng], props.view.zoom);
+}
+
 function fitIfAsked() {
   const area = props.frame ?? props.bounds;
   if (map && props.fitToBounds && area && !props.editBounds) {
@@ -110,8 +155,10 @@ function round(value: number, digits: number): number {
 const cropped = () => !!props.bounds && props.limitToBounds && !props.editBounds;
 
 /**
- * Visitor view keeps the map within the bounds, zoomed in at least as far as the whole area fills the canvas, so
- * nothing past the crop is reachable; editing frees it.
+ * Visitor view keeps the map within the bounds (D-087), and zoomed all the way out the whole area is in view (D-092):
+ * the furthest out is the zoom at which the area fits the canvas, so an island is seen whole. Where the canvas and the
+ * area differ in shape, the strip beyond the area is shown under a light veil and cannot be panned into. Editing the
+ * bounds frees the map.
  */
 function applyLimits() {
   if (!map) return;
@@ -120,7 +167,8 @@ function applyLimits() {
     map.setMinZoom(0);
     map.setMaxBounds(lb);
     map.options.maxBoundsViscosity = 1;
-    map.setMinZoom(Math.max(0, map.getBoundsZoom(lb)));
+    // The zoom at which the whole area fits the canvas.
+    map.setMinZoom(Math.max(0, map.getBoundsZoom(lb, false)));
   } else {
     map.setMaxBounds(null as unknown as L.LatLngBounds);
     map.setMinZoom(0);
@@ -238,17 +286,14 @@ function boundsEditor(target: L.LayerGroup, bounds: Bounds) {
 }
 
 function markerIcon(m: CanvasMarker) {
-  const bg = m.muted ? "#9ca3af" : "#4c1d8b";
-  // A hidden marker also gets a dashed rim and a "⊘" badge, so it does not rest on colour alone (`14` §4).
-  const rim = m.muted ? "2px dashed #4b5563" : "2px solid #fff";
-  const badge = m.muted
-    ? `<span style="position:absolute;top:-6px;right:-6px;width:14px;height:14px;border-radius:50%;background:#fff;color:#4b5563;font:800 10px/14px Montserrat,sans-serif;text-align:center">⊘</span>`
-    : "";
-  return L.divIcon({
-    className: "",
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
-    html: `<span style="position:relative;width:26px;height:26px;border-radius:50%;background:${bg};color:#fff;font:800 11px Montserrat,sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.25);border:${rim}">${m.label}${badge}</span>`,
+  const kind = m.kind ?? "poi";
+  return pinIcon({
+    kind,
+    number: m.label,
+    label: kind === "stop" || m.showLabel === false ? undefined : m.title,
+    selected: m.selected,
+    muted: m.muted,
+    colour: props.colour,
   });
 }
 
@@ -257,17 +302,38 @@ function redraw() {
   layer.clearLayers();
   if (props.bounds) {
     if (props.editBounds) boundsEditor(layer, props.bounds);
-    // Cropped, the outside is covered in the canvas colour where the area's shape differs from the canvas's.
-    else if (props.limitToBounds) maskOf(props.bounds, 1, "#f3f4f6").addTo(layer);
+    // Limited, what lies beyond the area stays visible for context under a light veil.
+    else if (props.limitToBounds) maskOf(props.bounds, 0.45, "#ffffff").addTo(layer);
     else maskOf(props.bounds, 0.12).addTo(layer);
   }
   for (const line of props.lines) {
-    if (line.length > 1) L.polyline(line, { color: "#b05fd6", weight: 4, opacity: 0.85, lineJoin: "round", interactive: false }).addTo(layer);
+    if (line.length > 1) L.polyline(line, routeLine()).addTo(layer);
+  }
+  // A selected route last, so it lies over the others.
+  for (const route of [...props.routes].sort((a, b) => Number(!!a.selected) - Number(!!b.selected))) {
+    if (route.points.length > 1) L.polyline(route.points, routeLine(route.selected)).addTo(layer);
   }
   for (const m of props.markers) {
     if (Number.isNaN(m.lat) || Number.isNaN(m.lng)) continue;
     const name = m.muted ? `${m.title} (hidden from visitors)` : m.title;
-    const marker = L.marker([m.lat, m.lng], { icon: markerIcon(m), draggable: !!m.draggable, title: name, alt: name });
+    const marker = L.marker([m.lat, m.lng], {
+      icon: markerIcon(m),
+      draggable: !!m.draggable,
+      title: name,
+      alt: name,
+      keyboard: !!m.clickable,
+      zIndexOffset: m.selected ? 500 : 0,
+    });
+    if (m.clickable) {
+      marker.on("click", (e) => {
+        L.DomEvent.stopPropagation(e);
+        emit("markerClick", m.key);
+      });
+      marker.on("keypress", (e) => {
+        const key = (e as L.LeafletKeyboardEvent).originalEvent.key;
+        if (key === "Enter" || key === " ") emit("markerClick", m.key);
+      });
+    }
     marker.on("dragstart", () => (dragging = true));
     marker.on("dragend", (e) => {
       dragging = false;
@@ -275,10 +341,28 @@ function redraw() {
       emit("markerMove", m.key, round(ll.lat, 6), round(ll.lng, 6));
     });
     marker.addTo(layer);
+    if (m.clickable) marker.getElement()?.setAttribute("role", "button");
   }
+  if (props.found) {
+    L.marker([props.found.lat, props.found.lng], {
+      icon: pinIcon({ label: props.found.label, selected: true, colour: "#111827" }),
+      title: `Found: ${props.found.label}`,
+      alt: `Found: ${props.found.label}`,
+      keyboard: false,
+      interactive: false,
+      zIndexOffset: 1000,
+    }).addTo(layer);
+  }
+  updateLegend?.({
+    poi: props.markers.some((m) => (m.kind ?? "poi") === "poi"),
+    stop: props.markers.some((m) => m.kind === "stop"),
+    place: props.markers.some((m) => m.kind === "place"),
+    route: props.lines.some((l) => l.length > 1) || props.routes.some((r) => r.points.length > 1),
+    colour: props.colour,
+  });
 }
 
-watch(() => [props.bounds, props.editBounds, props.markers, props.lines], redraw, { deep: true });
+watch(() => [props.bounds, props.editBounds, props.markers, props.lines, props.routes, props.found, props.colour], redraw, { deep: true });
 watch(() => [props.bounds, props.frame, props.editBounds, props.limitToBounds], () => {
   applyLimits();
   fitIfAsked();
@@ -318,9 +402,9 @@ watch(
 );
 
 defineExpose({
-  /** The zoom that fits the bounds in this canvas, for a new map's initial view. */
+  /** The zoom at which the whole of the bounds fits this canvas, the furthest out visitors can go (D-092). */
   zoomFor(bounds: Bounds): number {
-    return map ? Math.round(map.getBoundsZoom(L.latLngBounds(bounds)) * 100) / 100 : 14;
+    return map ? Math.round(map.getBoundsZoom(L.latLngBounds(bounds), false) * 100) / 100 : 14;
   },
   currentView(): { lat: number; lng: number; zoom: number } | null {
     if (!map) return null;
@@ -330,9 +414,36 @@ defineExpose({
   zoomBy(delta: number) {
     map?.setZoom(map.getZoom() + delta);
   },
+  /** Where a point sits in the canvas, in pixels from its top left, for an overlay such as a popup. */
+  pointOf(lat: number, lng: number): { x: number; y: number } | null {
+    if (!map) return null;
+    const p = map.latLngToContainerPoint([lat, lng]);
+    return { x: p.x, y: p.y };
+  },
+  /** The area on screen, south-west and north-east corners. */
+  viewBounds(): Bounds | null {
+    if (!map) return null;
+    const b = map.getBounds();
+    return [
+      [b.getSouth(), b.getWest()],
+      [b.getNorth(), b.getEast()],
+    ];
+  },
+  /** Centres a found location at street level, or closer if already there; the bounds still hold in the visitor view. */
+  showPoint(lat: number, lng: number) {
+    if (map) map.setView([lat, lng], Math.max(map.getZoom(), 15));
+  },
+  /** Brings a point into view without changing the zoom, leaving room above it for a popup. */
+  reveal(lat: number, lng: number) {
+    if (!map) return;
+    const size = map.getSize();
+    const p = map.latLngToContainerPoint([lat, lng]);
+    const margin = 40;
+    if (p.x < margin || p.x > size.x - margin || p.y < 170 || p.y > size.y - margin) map.panTo([lat, lng]);
+  },
 });
 </script>
 
 <template>
-  <div ref="host" class="relative z-0 w-full overflow-hidden rounded-lg border bg-muted" :style="{ height }" role="region" :aria-label="label"></div>
+  <div ref="host" class="relative z-0 w-full overflow-hidden rounded-xl border bg-[#eef0ea]" :style="{ height }" role="region" :aria-label="label"></div>
 </template>
