@@ -21,7 +21,7 @@ import { useCurrentProject } from "@/workspace/currentProject";
 import type { ResourceReference } from "@/platform/references";
 import { referenceLink } from "@/workspace/referenceLinks";
 import { findSection } from "@/workspace/sections";
-import { STATUS_FILTER_OPTIONS, choiceFilter, useListFilters } from "@/workspace/listFilters";
+import { STATUS_FILTER_OPTIONS, choiceFilter, useListFilters, matchesStatus, notArchived, type StatusFilter } from "@/workspace/listFilters";
 import ListFilterMenu from "@/components/ListFilterMenu.vue";
 import FilterChoiceGroup from "@/components/FilterChoiceGroup.vue";
 import SearchLanguageSelect from "@/components/SearchLanguageSelect.vue";
@@ -64,14 +64,13 @@ async function load() {
 watch(projectId, load, { immediate: true });
 onBeforeUnmount(() => controller?.abort());
 
-type StatusFilter = "ALL" | ResourceStatus | "PENDING";
-const statusFilter = ref<StatusFilter>("ALL");
+const statusFilter = ref<StatusFilter>("CURRENT");
 const query = ref("");
 const filters = useListFilters();
 const { featuredOnly, searchLanguage } = filters;
 /** The filters in force, shown as chips beside the Filters button. */
 const activeFilters = computed(() => [
-  ...choiceFilter("status", "Status", statusFilter, STATUS_FILTER_OPTIONS, "ALL"),
+  ...choiceFilter("status", "Status", statusFilter, STATUS_FILTER_OPTIONS, "CURRENT"),
   ...filters.active(languages.value),
 ]);
 
@@ -84,7 +83,7 @@ const rows = computed(() => {
   return [...guides.value]
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .filter((guide) => {
-      if (statusFilter.value === "PENDING" ? !guide.hasWorkingCopy : statusFilter.value !== "ALL" && guide.status !== statusFilter.value) return false;
+      if (!matchesStatus(statusFilter.value, guide.status, guide.hasWorkingCopy)) return false;
       if (featuredOnly.value && !guide.featured) return false;
       if (!q) return true;
       const haystack = [guide.slug, ...filters.texts(guide.translations, "title")];
@@ -188,7 +187,8 @@ const reorder = useReorder<Guide>({
   items: guides,
   save: (ids) => saveOrder(projectId.value, "guides", ids),
   title: (guide) => title(guide),
-  canReorder: computed(() => !query.value.trim() && !featuredOnly.value && statusFilter.value === "ALL"),
+  canReorder: computed(() => !query.value.trim() && !featuredOnly.value && (statusFilter.value === "CURRENT" || statusFilter.value === "ALL")),
+  shown: (item) => statusFilter.value !== "CURRENT" || notArchived(item),
   reload: load,
 });
 </script>
@@ -231,7 +231,7 @@ const reorder = useReorder<Guide>({
           v-model="query"
           type="search"
           placeholder="Search titles"
-          class="min-w-[min(100%,12.5rem)] flex-1 rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none"
+          class="w-full flex-none rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none sm:w-[18rem]"
         />
         <ListFilterMenu :active="activeFilters">
           <FilterChoiceGroup v-model="statusFilter" legend="Status" :options="STATUS_FILTER_OPTIONS" />
@@ -239,7 +239,7 @@ const reorder = useReorder<Guide>({
           <SearchLanguageSelect v-model="searchLanguage" :languages="languages" />
         </ListFilterMenu>
         <span class="ml-auto text-xs text-muted-foreground">
-          {{ reorder.enabled || reorder.saving ? "Sorted by order · drag or use the arrows to reorder" : "Clear the search and filters to reorder" }}
+          {{ reorder.enabled || reorder.saving ? "Sorted by order · drag to reorder" : "Clear the search and filters to reorder" }}
         </span>
         <p class="sr-only" aria-live="polite">{{ reorder.announcement }}</p>
       </div>
@@ -288,7 +288,7 @@ const reorder = useReorder<Guide>({
                   </span>
                 </div>
                 <div class="mt-0.5 break-words text-xs text-gray-500">
-                  <span class="font-mono">{{ guide.slug }}</span> · {{ facts(guide) }} · {{ formatDate(guide.updatedAt) }}
+                  {{ facts(guide) }} · {{ formatDate(guide.updatedAt) }}
                 </div>
                 <TriggerChips v-if="triggersByTarget" :triggers="triggersByTarget.get(guide.id) ?? []" />
               </td>

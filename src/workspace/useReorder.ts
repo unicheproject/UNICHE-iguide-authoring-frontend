@@ -3,8 +3,9 @@ import { ApiError } from "@/platform/api";
 import { showToast } from "@/stores/toast";
 
 /**
- * Manual reordering of a content list (iGuide spec 12 section 3, Content library; DECISIONS.md D-017): drag and
- * drop by a handle, with "Move up" and "Move down" buttons as the keyboard path (AGENTS.md section 4 rule 7).
+ * Manual reordering of a content list (iGuide spec 12 section 3, Content library; DECISIONS.md D-017, D-098): drag
+ * and drop by a handle, whose Up and Down arrow keys are the keyboard path (AGENTS.md section 4 rule 7). Rows the
+ * default view leaves out (archived ones, D-099) keep their place in the order; moves step over them.
  * A row moves only among its siblings, the rows sharing its `siblingKey` (the same parent in a tree, the same
  * Place for floor plans); the siblings then take back the positions they held in the full order, so no other
  * row moves. The new order is shown at once and saved with the complete id list; a failed save restores it.
@@ -25,6 +26,11 @@ export interface ReorderOptions<T extends Orderable> {
   title: (item: T) => string;
   /** False while a search or filter hides rows, since a move among visible rows would be ambiguous. */
   canReorder: Ref<boolean>;
+  /**
+   * The rows the list shows while reordering is possible, such as every row but the archived ones; all by default.
+   * A move steps over the others, and positions are counted among the shown rows.
+   */
+  shown?: (item: T) => boolean;
   /** Reloads the list after someone else added or removed a row meanwhile. */
   reload: () => unknown;
 }
@@ -41,12 +47,16 @@ export function useReorder<T extends Orderable>(options: ReorderOptions<T>) {
   const keyOf = (item: T) => options.siblingKey?.(item) ?? null;
   const ordered = () => [...options.items.value].sort((a, b) => a.sortOrder - b.sortOrder);
   const siblingsOf = (item: T) => ordered().filter((t) => keyOf(t) === keyOf(item));
+  const isShown = (item: T) => options.shown?.(item) ?? true;
+
+  /** The shown sibling one step from the row in that direction, if any. */
+  function neighbour(item: T, delta: number): T | null {
+    const shown = siblingsOf(item).filter((t) => t.id === item.id || isShown(t));
+    return shown[shown.findIndex((t) => t.id === item.id) + delta] ?? null;
+  }
 
   function canMove(item: T, delta: number): boolean {
-    if (!enabled.value) return false;
-    const siblings = siblingsOf(item);
-    const target = siblings.findIndex((t) => t.id === item.id) + delta;
-    return target >= 0 && target < siblings.length;
+    return enabled.value && neighbour(item, delta) !== null;
   }
 
   async function commit(item: T, siblings: T[]) {
@@ -61,8 +71,9 @@ export function useReorder<T extends Orderable>(options: ReorderOptions<T>) {
     saving.value = true;
     try {
       await options.save(result.map((t) => t.id));
-      const position = siblings.findIndex((t) => t.id === item.id) + 1;
-      announcement.value = `Moved ${options.title(item)} to position ${position} of ${siblings.length}.`;
+      const shown = siblings.filter((t) => t.id === item.id || isShown(t));
+      const position = shown.findIndex((t) => t.id === item.id) + 1;
+      announcement.value = `Moved ${options.title(item)} to position ${position} of ${shown.length}.`;
     } catch (e) {
       for (const t of options.items.value) t.sortOrder = previous.get(t.id) ?? t.sortOrder;
       if (!(e instanceof ApiError)) throw e;
@@ -82,14 +93,10 @@ export function useReorder<T extends Orderable>(options: ReorderOptions<T>) {
     }
   }
 
-  /** One step up (-1) or down (+1) among the row's siblings. */
+  /** One step up (-1) or down (+1) among the row's shown siblings: just past the shown row in that direction. */
   function moveBy(item: T, delta: number) {
-    if (!canMove(item, delta)) return;
-    const siblings = siblingsOf(item);
-    const from = siblings.findIndex((t) => t.id === item.id);
-    const [moved] = siblings.splice(from, 1);
-    siblings.splice(from + delta, 0, moved);
-    void commit(item, siblings);
+    const target = enabled.value ? neighbour(item, delta) : null;
+    if (target) moveTo(item, target, delta < 0 ? "before" : "after");
   }
 
   function moveTo(item: T, target: T, position: DropPosition) {

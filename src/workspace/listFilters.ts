@@ -13,11 +13,13 @@ export interface ActiveFilter {
   clear: () => void;
 }
 
-export type StatusFilter = "ALL" | ResourceStatus | "PENDING";
+/** `CURRENT`, the default (D-099): every row but the archived ones. `ALL` includes them. */
+export type StatusFilter = "CURRENT" | "ALL" | ResourceStatus | "PENDING";
 
 /** The status choices of the lists that have Working Copies. */
 export const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
-  { value: "ALL", label: "All" },
+  { value: "CURRENT", label: "All but archived" },
+  { value: "ALL", label: "All, with archived" },
   { value: "DRAFT", label: "DRAFT" },
   { value: "ACTIVE", label: "ACTIVE" },
   { value: "ARCHIVED", label: "ARCHIVED" },
@@ -77,3 +79,14 @@ export function useListFilters() {
 
   return { featuredOnly, searchLanguage, texts, active };
 }
+
+/** Whether a row passes the status filter; `hasWorkingCopy` serves "Pending changes" (D-099). */
+export function matchesStatus(filter: StatusFilter, status: ResourceStatus, hasWorkingCopy?: boolean): boolean {
+  if (filter === "CURRENT") return status !== "ARCHIVED";
+  if (filter === "ALL") return true;
+  if (filter === "PENDING") return !!hasWorkingCopy;
+  return status === filter;
+}
+
+/** Shown while reordering: the default view hides archived rows (D-099). */
+export const notArchived = (item: { status: ResourceStatus }) => item.status !== "ARCHIVED";

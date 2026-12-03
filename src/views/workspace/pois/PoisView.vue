@@ -23,7 +23,7 @@ import { useCurrentProject } from "@/workspace/currentProject";
 import { referenceLink } from "@/workspace/referenceLinks";
 import { findSection } from "@/workspace/sections";
 import { useCategoryFilter } from "@/workspace/useCategoryFilter";
-import { STATUS_FILTER_OPTIONS, categoryFilterChip, choiceFilter, useListFilters } from "@/workspace/listFilters";
+import { STATUS_FILTER_OPTIONS, categoryFilterChip, choiceFilter, useListFilters, matchesStatus, notArchived, type StatusFilter } from "@/workspace/listFilters";
 import ListFilterMenu from "@/components/ListFilterMenu.vue";
 import FilterChoiceGroup from "@/components/FilterChoiceGroup.vue";
 import SearchLanguageSelect from "@/components/SearchLanguageSelect.vue";
@@ -70,8 +70,7 @@ watch(projectId, load, { immediate: true });
 
 onBeforeUnmount(() => controller?.abort());
 
-type StatusFilter = "ALL" | ResourceStatus | "PENDING";
-const statusFilter = ref<StatusFilter>("ALL");
+const statusFilter = ref<StatusFilter>("CURRENT");
 const categoryFilter = useCategoryFilter(projectId, "POI", defaultLanguage);
 const categorySelected = categoryFilter.selected;
 const query = ref("");
@@ -79,7 +78,7 @@ const filters = useListFilters();
 const { featuredOnly, searchLanguage } = filters;
 /** The filters in force, shown as chips beside the Filters button. */
 const activeFilters = computed(() => [
-  ...choiceFilter("status", "Status", statusFilter, STATUS_FILTER_OPTIONS, "ALL"),
+  ...choiceFilter("status", "Status", statusFilter, STATUS_FILTER_OPTIONS, "CURRENT"),
   ...categoryFilterChip(categorySelected, categoryFilter.options.value),
   ...filters.active(languages.value),
 ]);
@@ -95,7 +94,7 @@ const rows = computed(() => {
   return [...pois.value]
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .filter((poi) => {
-      if (statusFilter.value === "PENDING" ? !poi.hasWorkingCopy : statusFilter.value !== "ALL" && poi.status !== statusFilter.value) return false;
+      if (!matchesStatus(statusFilter.value, poi.status, poi.hasWorkingCopy)) return false;
       if (!categoryFilter.matches(poi.categoryId)) return false;
       if (featuredOnly.value && !poi.featured) return false;
       if (!q) return true;
@@ -202,7 +201,8 @@ const reorder = useReorder<Poi>({
   items: pois,
   save: (ids) => saveOrder(projectId.value, "pois", ids),
   title: (poi) => title(poi),
-  canReorder: computed(() => !query.value.trim() && !featuredOnly.value && statusFilter.value === "ALL" && categorySelected.value === "ALL"),
+  canReorder: computed(() => !query.value.trim() && !featuredOnly.value && (statusFilter.value === "CURRENT" || statusFilter.value === "ALL") && categorySelected.value === "ALL"),
+  shown: (item) => statusFilter.value !== "CURRENT" || notArchived(item),
   reload: load,
 });
 </script>
@@ -252,7 +252,7 @@ const reorder = useReorder<Poi>({
           v-model="query"
           type="search"
           placeholder="Search titles and exhibit codes"
-          class="min-w-[min(100%,12.5rem)] flex-1 rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none"
+          class="w-full flex-none rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none sm:w-[18rem]"
         />
         <ListFilterMenu :active="activeFilters">
           <FilterChoiceGroup v-model="statusFilter" legend="Status" :options="STATUS_FILTER_OPTIONS" />
@@ -261,7 +261,7 @@ const reorder = useReorder<Poi>({
           <SearchLanguageSelect v-model="searchLanguage" :languages="languages" />
         </ListFilterMenu>
         <span class="ml-auto text-xs text-muted-foreground">
-          {{ reorder.enabled || reorder.saving ? "Sorted by order · drag or use the arrows to reorder" : "Clear the search and filters to reorder" }}
+          {{ reorder.enabled || reorder.saving ? "Sorted by order · drag to reorder" : "Clear the search and filters to reorder" }}
         </span>
         <p class="sr-only" aria-live="polite">{{ reorder.announcement }}</p>
       </div>
@@ -311,9 +311,8 @@ const reorder = useReorder<Poi>({
                   </span>
                 </div>
                 <div class="mt-0.5 break-words text-xs text-gray-500">
-                  <span class="font-mono">{{ poi.slug }}</span>
-                  <template v-if="poi.placeId"> · in {{ placeNames.get(poi.placeId) ?? "an unavailable place" }}</template>
-                  · {{ formatDate(poi.updatedAt) }}
+                  <template v-if="poi.placeId">In {{ placeNames.get(poi.placeId) ?? "an unavailable place" }} · </template>
+                  {{ formatDate(poi.updatedAt) }}
                 </div>
                 <TriggerChips
                   v-if="triggersByPoi"

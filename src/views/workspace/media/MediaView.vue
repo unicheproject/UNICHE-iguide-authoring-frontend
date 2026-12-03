@@ -95,7 +95,7 @@ watch(view, (value) => {
 
 const MAIN_TYPES: AssetType[] = ["IMAGE", "AUDIO", "VIDEO", "DOCUMENT", "THREE_D_MODEL"];
 const typeFilter = ref<"ALL" | AssetType>("ALL");
-const statusFilter = ref<"ALL" | ResourceStatus>("ALL");
+const statusFilter = ref<"CURRENT" | "ALL" | ResourceStatus>("CURRENT");
 const query = ref("");
 const typeChips = computed(() => [
   ...MAIN_TYPES,
@@ -105,8 +105,10 @@ const typeOptions = computed(() => [
   { value: "ALL" as const, label: "All" },
   ...typeChips.value.map((value) => ({ value, label: assetTypeLabel(value) })),
 ]);
-const statusOptions: { value: "ALL" | ResourceStatus; label: string }[] = [
-  { value: "ALL", label: "Any status" },
+// The default leaves archived media out (D-099).
+const statusOptions: { value: "CURRENT" | "ALL" | ResourceStatus; label: string }[] = [
+  { value: "CURRENT", label: "All but archived" },
+  { value: "ALL", label: "All, with archived" },
   { value: "DRAFT", label: "DRAFT" },
   { value: "ACTIVE", label: "ACTIVE" },
   { value: "ARCHIVED", label: "ARCHIVED" },
@@ -114,14 +116,14 @@ const statusOptions: { value: "ALL" | ResourceStatus; label: string }[] = [
 /** The filters in force, shown as chips beside the Filters button. */
 const activeFilters = computed(() => [
   ...choiceFilter("type", "Type", typeFilter, typeOptions.value, "ALL"),
-  ...choiceFilter("status", "Status", statusFilter, statusOptions, "ALL"),
+  ...choiceFilter("status", "Status", statusFilter, statusOptions, "CURRENT"),
 ]);
 
 const visible = computed(() =>
   assets.value.filter(
     (a) =>
       (typeFilter.value === "ALL" || a.type === typeFilter.value) &&
-      (statusFilter.value === "ALL" || a.status === statusFilter.value) &&
+      (statusFilter.value === "CURRENT" ? a.status !== "ARCHIVED" : statusFilter.value === "ALL" || a.status === statusFilter.value) &&
       assetMatches(a, query.value),
   ),
 );
@@ -173,7 +175,7 @@ watch(pageCount, (count) => {
         v-model="query"
         type="search"
         placeholder="Search by name, filename or title"
-        class="min-w-[min(100%,12.5rem)] flex-1 rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none"
+        class="w-full flex-none rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none sm:w-[18rem]"
       />
       <ListFilterMenu :active="activeFilters">
         <FilterChoiceGroup v-model="typeFilter" legend="Type" :options="typeOptions" />

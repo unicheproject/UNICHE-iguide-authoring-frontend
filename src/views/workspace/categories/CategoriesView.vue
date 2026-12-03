@@ -24,13 +24,12 @@ import {
   type Category,
   type CategoryScope,
 } from "@/platform/categories";
-import type { ResourceStatus } from "@/platform/places";
 import type { ResourceReference } from "@/platform/references";
 import { showToast } from "@/stores/toast";
 import { useCurrentProject } from "@/workspace/currentProject";
 import { referenceLink } from "@/workspace/referenceLinks";
 import { findSection } from "@/workspace/sections";
-import { STATUS_FILTER_OPTIONS, choiceFilter, useListFilters } from "@/workspace/listFilters";
+import { STATUS_FILTER_OPTIONS, choiceFilter, useListFilters, matchesStatus, notArchived, type StatusFilter } from "@/workspace/listFilters";
 import ListFilterMenu from "@/components/ListFilterMenu.vue";
 import FilterChoiceGroup from "@/components/FilterChoiceGroup.vue";
 import SearchLanguageSelect from "@/components/SearchLanguageSelect.vue";
@@ -67,7 +66,7 @@ async function load() {
 watch(projectId, load, { immediate: true });
 onBeforeUnmount(() => controller?.abort());
 
-const statusFilter = ref<"ALL" | ResourceStatus | "PENDING">("ALL");
+const statusFilter = ref<StatusFilter>("CURRENT");
 const scopeFilter = ref<"ALL" | CategoryScope>("ALL");
 const query = ref("");
 const filters = useListFilters();
@@ -77,22 +76,25 @@ const scopeOptions: { value: "ALL" | CategoryScope; label: string }[] = [
 ];
 /** The filters in force, shown as chips beside the Filters button. */
 const activeFilters = computed(() => [
-  ...choiceFilter("status", "Status", statusFilter, STATUS_FILTER_OPTIONS, "ALL"),
+  ...choiceFilter("status", "Status", statusFilter, STATUS_FILTER_OPTIONS, "CURRENT"),
   ...choiceFilter("scope", "Applies to", scopeFilter, scopeOptions, "ALL"),
   ...filters.active(languages.value, false),
 ]);
 const { searchLanguage } = filters;
 const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/** The two-level tree, or a flat list of matches while searching or filtering by status. */
+/** The two-level tree (without archived Categories by default, D-099), or a flat list of matches while searching or
+ * filtering by a single status. */
+/** Whether the rows show as the tree: the default view or every status, with no search. */
+const treeView = computed(() => statusFilter.value === "CURRENT" || statusFilter.value === "ALL");
 const rows = computed(() => {
   const q = normalize(query.value.trim());
   // As in the mockup: the Points of Interest tree, then the Routes tree.
   const scopes = scopeFilter.value === "ALL" ? CATEGORY_SCOPES : [scopeFilter.value];
-  const nodes = scopes.flatMap((scope) => categoryTree(categories.value, scope, true));
-  if (!q && statusFilter.value === "ALL") return nodes;
+  const nodes = scopes.flatMap((scope) => categoryTree(categories.value, scope, statusFilter.value !== "CURRENT"));
+  if (!q && treeView.value) return nodes;
   return nodes
-    .filter(({ category }) => statusFilter.value === "ALL" || (statusFilter.value === "PENDING" ? !!category.hasWorkingCopy : category.status === statusFilter.value))
+    .filter(({ category }) => matchesStatus(statusFilter.value, category.status, category.hasWorkingCopy))
     .filter(({ category }) => !q || [category.code, ...filters.texts(category.translations, "name")].some((t) => normalize(t).includes(q)))
     .map(({ category }) => ({ category, depth: 0 }));
 });
@@ -141,11 +143,13 @@ const countText = computed(() => {
 const reorder = useReorder<Category>({
   items: categories,
   // Siblings as the tree shows them: the same scope and parent; a subcategory whose parent is missing is top level.
+  // Under the default view an archived parent is not shown, so its subcategories show, and move, at the top level.
   siblingKey: (category) =>
-    `${category.scope}:${category.parentCategoryId && categories.value.some((c) => c.id === category.parentCategoryId) ? category.parentCategoryId : ""}`,
+    `${category.scope}:${category.parentCategoryId && categories.value.some((c) => c.id === category.parentCategoryId && (statusFilter.value !== "CURRENT" || notArchived(c))) ? category.parentCategoryId : ""}`,
   save: (ids) => saveOrder(projectId.value, "categories", ids),
   title: (category) => name(category),
-  canReorder: computed(() => !query.value.trim() && statusFilter.value === "ALL"),
+  canReorder: computed(() => !query.value.trim() && treeView.value),
+  shown: (category) => statusFilter.value !== "CURRENT" || notArchived(category),
   reload: load,
 });
 </script>
@@ -187,7 +191,7 @@ const reorder = useReorder<Category>({
           v-model="query"
           type="search"
           placeholder="Search names and codes"
-          class="min-w-[min(100%,12.5rem)] flex-1 rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none"
+          class="w-full flex-none rounded-lg border-[1.5px] px-3 py-2 text-sm focus:border-primary focus:outline-none sm:w-[18rem]"
         />
         <ListFilterMenu :active="activeFilters">
           <FilterChoiceGroup v-model="statusFilter" legend="Status" :options="STATUS_FILTER_OPTIONS" />
@@ -195,7 +199,7 @@ const reorder = useReorder<Category>({
           <SearchLanguageSelect v-model="searchLanguage" :languages="languages" />
         </ListFilterMenu>
         <span class="ml-auto text-xs text-muted-foreground">
-          {{ query || statusFilter !== "ALL" ? "Matches · clear the search and filters to reorder" : "Tree · drag or use the arrows to reorder" }}
+          {{ query || !treeView ? "Matches · clear the search and filters to reorder" : "Tree · drag to reorder" }}
         </span>
         <p class="sr-only" aria-live="polite">{{ reorder.announcement }}</p>
       </div>
@@ -243,9 +247,8 @@ const reorder = useReorder<Category>({
                   </span>
                 </div>
                 <div class="mt-0.5 break-words text-xs text-gray-500" :style="{ paddingLeft: `${(depth * 18 + (depth ? 46 : 32)) / 16}rem` }">
-                  <span class="font-mono">{{ category.code }}</span>
-                  <template v-if="!depth && parentName(category) && (query || statusFilter !== 'ALL')"> · in {{ parentName(category) }}</template>
-                  · {{ scopeLabel(category.scope) }} · {{ itemsText(category) }} ·
+                  <template v-if="!depth && parentName(category) && (query || !treeView)">In {{ parentName(category) }} · </template>
+                  {{ scopeLabel(category.scope) }} · {{ itemsText(category) }} ·
                   {{ formatDate(category.updatedAt) }}
                 </div>
               </td>
@@ -264,15 +267,6 @@ const reorder = useReorder<Category>({
               </td>
               <td class="td px-4">
                 <div class="flex flex-wrap items-center justify-end gap-2.5">
-                  <button
-                    v-if="category.status !== 'ARCHIVED' && !category.parentCategoryId"
-                    type="button"
-                    class="whitespace-nowrap text-2xs font-bold uppercase tracking-[0.06em] text-primary"
-                    :disabled="!defaultLanguageInfo"
-                    @click="newCategory(category.id)"
-                  >
-                    + Sub
-                  </button>
                   <button
                     type="button"
                     class="whitespace-nowrap rounded-full border bg-muted px-3 py-1.5 text-2xs font-bold uppercase tracking-[0.06em] text-gray-700 disabled:opacity-50"
