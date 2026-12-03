@@ -6,8 +6,10 @@ const openDialogs: symbol[] = [];
 /**
  * Modal dialog of the CMS mockup. Focus moves into it on open, stays inside while it is open (Tab wraps), and goes
  * back to the opener on close; Escape and the backdrop close it unless `busy` (`14` §4, DECISIONS.md D-042).
+ * The title and the action buttons always stay in view; when the window is too short for the whole dialog, only the
+ * content between them scrolls, so Save or Create never needs scrolling to (D-093).
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 const props = withDefaults(
   defineProps<{
@@ -19,11 +21,17 @@ const props = withDefaults(
      * row (the content draws its own header and Close), `title` names it for assistive technology, a clear backdrop.
      */
     popover?: boolean;
+    /** The widest a `popover` may be, in px (D-123); it is narrower on a smaller window. */
+    popoverWidth?: number;
+    /** A `popover` that uses the window's whole height, over its opener, for content that needs room (D-123). */
+    popoverTall?: boolean;
   }>(),
   {
     width: "32.5rem",
     busy: false,
     popover: false,
+    popoverWidth: 560,
+    popoverTall: false,
   },
 );
 const emit = defineEmits<{ close: [] }>();
@@ -63,34 +71,40 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 /**
- * Where a `popover` sits: below its opener, right edges aligned, at most 560px wide and 16px clear of the window's
- * edges; kept on screen when the opener is low or scrolled away, and following it when the page scrolls.
+ * Where a `popover` sits: below its opener, right edges aligned, at most `popoverWidth` wide and 16px clear of the window's
+ * edges, exactly as tall as the room it has there (its content lays itself out in that height); kept on screen when the opener is low or scrolled away, and following it when the page scrolls.
  */
 const place = ref({ top: 16, left: 16, width: 560, maxHeight: 600 });
 const GUTTER = 16;
 function placePopover() {
   const vw = document.documentElement.clientWidth;
   const vh = window.innerHeight;
-  const width = Math.min(560, vw - 2 * GUTTER);
+  const width = Math.min(props.popoverWidth, vw - 2 * GUTTER);
   const rect = opener?.getBoundingClientRect();
   const right = rect && rect.width ? rect.right : vw - GUTTER;
   const left = Math.min(Math.max(right - width, GUTTER), vw - GUTTER - width);
   const below = rect && rect.height ? rect.bottom + 8 : GUTTER;
-  // Below the opener while at least 320px are left there; otherwise lifted so the card keeps a useful height.
-  const top = below >= GUTTER && vh - GUTTER - below >= 320 ? below : Math.max(GUTTER, Math.min(below, vh - GUTTER - 520));
+  // Below the opener while at least 600px are left there; otherwise lifted (up to the window's top) so the card gets
+  // 600px, or the whole window height on a short screen. The card fills that height and its content fits inside it.
+  const top = props.popoverTall
+    ? GUTTER
+    : below >= GUTTER && vh - GUTTER - below >= 600
+      ? below
+      : Math.max(GUTTER, Math.min(below, vh - GUTTER - 600));
   place.value = { top, left, width, maxHeight: vh - top - GUTTER };
 }
 const popoverStyle = computed(() => ({
   top: `${place.value.top}px`,
   left: `${place.value.left}px`,
   width: `${place.value.width}px`,
-  maxHeight: `${place.value.maxHeight}px`,
+  height: `${place.value.maxHeight}px`,
 }));
 let frame = 0;
 function schedulePlace() {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(placePopover);
 }
+watch([() => props.popoverWidth, () => props.popoverTall], () => props.popover && schedulePlace());
 
 onMounted(async () => {
   opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -156,7 +170,7 @@ onBeforeUnmount(() => {
         :aria-label="title"
         tabindex="-1"
         data-dialog-body
-        class="dialog-popover fixed overflow-y-auto overflow-x-hidden rounded-lg border bg-white shadow-[0_18px_44px_rgba(3,7,18,0.22)] focus:outline-none"
+        class="dialog-popover fixed flex flex-col overflow-hidden rounded-lg border bg-white shadow-[0_18px_44px_rgba(3,7,18,0.22)] focus:outline-none"
         :style="popoverStyle"
       >
         <slot />
@@ -164,7 +178,7 @@ onBeforeUnmount(() => {
     </div>
     <div
       v-else
-      class="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(3,7,18,0.45)] p-6"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(3,7,18,0.45)] p-4 sm:p-6"
       @click.self="close"
     >
       <div
@@ -173,12 +187,14 @@ onBeforeUnmount(() => {
         aria-modal="true"
         :aria-labelledby="titleId"
         tabindex="-1"
-        class="max-h-[82vh] w-full overflow-y-auto rounded-xl bg-white px-6 py-6 shadow-[0_16px_40px_rgba(0,0,0,0.12)] focus:outline-none"
+        class="flex max-h-full w-full flex-col overflow-hidden rounded-xl bg-white shadow-[0_16px_40px_rgba(0,0,0,0.12)] focus:outline-none"
         :style="{ maxWidth: width }"
       >
-        <h2 :id="titleId" class="mb-2.5 text-lg font-extrabold">{{ title }}</h2>
-        <slot />
-        <div class="mt-4 flex flex-wrap justify-end gap-2.5">
+        <h2 :id="titleId" class="flex-none px-6 pb-2.5 pt-6 text-lg font-extrabold">{{ title }}</h2>
+        <div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-1">
+          <slot />
+        </div>
+        <div class="flex flex-none flex-wrap justify-end gap-2.5 px-6 pb-6 pt-4">
           <slot name="actions" />
         </div>
       </div>

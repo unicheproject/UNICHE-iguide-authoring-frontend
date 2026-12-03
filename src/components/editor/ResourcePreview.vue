@@ -18,7 +18,7 @@ import { ApiError } from "@/platform/api";
 import { useCurrentProject } from "@/workspace/currentProject";
 import type { PreviewModel, PreviewTarget } from "@/workspace/preview";
 import { loadPreviewData, visibleData, type PreviewData } from "@/workspace/previewData";
-import { modelFor } from "@/workspace/previewModels";
+import { mapBlock, modelFor } from "@/workspace/previewModels";
 import { themeStyle, useProjectTheme } from "@/workspace/projectTheme";
 
 const props = defineProps<{ model: PreviewModel; dirty: boolean }>();
@@ -64,33 +64,71 @@ const data = ref<PreviewData | null>(null);
 const opening = ref(false);
 const openError = ref<string | null>(null);
 
+function previewContext(all: PreviewData) {
+  return { data: all, language: props.model.language?.languageCode ?? null, defaultLanguage: all.languages.find((l) => l.isDefault)?.languageCode ?? null };
+}
+
+/**
+ * The editor's own screen, with each map it shows completed from the saved content: the editor knows the pins, the
+ * saved content adds the names, Categories and routes the visitor map lists (D-086).
+ */
+function withMapLists(model: PreviewModel): PreviewModel {
+  if (!data.value) return model;
+  const all = visibleData(data.value, "WORKING");
+  const ctx = previewContext(all);
+  return {
+    ...model,
+    blocks: model.blocks.map((b) => {
+      if (b.type !== "map" || b.items || !b.mapId) return b;
+      const map = all.maps.find((m) => m.id === b.mapId);
+      if (!map) return b;
+      const full = mapBlock(ctx, map);
+      return full.type === "map" ? { ...b, items: full.items, filterEnabled: full.filterEnabled, categories: full.categories, name: full.name } : b;
+    }),
+  };
+}
+
 const current = computed<PreviewModel | null>(() => {
   const target = opened.value[opened.value.length - 1];
-  if (!target) return props.model;
+  if (!target) return withMapLists(props.model);
   if (!data.value) return null;
-  const all = visibleData(data.value, "WORKING");
-  return modelFor(
-    { data: all, language: props.model.language?.languageCode ?? null, defaultLanguage: all.languages.find((l) => l.isDefault)?.languageCode ?? null },
-    target,
-  );
+  return modelFor(previewContext(visibleData(data.value, "WORKING")), target);
 });
+
+/** Loads the saved content once; false when it could not be loaded. */
+async function ensureData(): Promise<boolean> {
+  if (data.value) return true;
+  opening.value = true;
+  try {
+    data.value = await loadPreviewData(project.value.id);
+    return true;
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e;
+    openError.value = e.platformUnavailable ? "The UNICHE platform is not reachable." : e.message;
+    return false;
+  } finally {
+    opening.value = false;
+  }
+}
+
+// A map on the first screen lists its points of interest and routes, which come from the saved content.
+watch(
+  () => props.model.blocks.some((b) => b.type === "map" && !b.items && !!b.mapId),
+  (needs) => {
+    if (needs && !data.value) void ensureData().then(() => (openError.value = null));
+  },
+  { immediate: true },
+);
 
 async function open(target: PreviewTarget) {
   openError.value = null;
-  if (!data.value) {
-    opening.value = true;
-    try {
-      data.value = await loadPreviewData(project.value.id);
-    } catch (e) {
-      if (!(e instanceof ApiError)) throw e;
-      openError.value = e.platformUnavailable ? "The UNICHE platform is not reachable." : e.message;
-      return;
-    } finally {
-      opening.value = false;
-    }
-  }
+  if (!(await ensureData())) return;
   opened.value = [...opened.value, target];
-  void nextTick(() => screenEl.value?.scrollIntoView({ block: "nearest" }));
+  // A newly opened screen starts at its top, as in an app (the screen scrolls inside the frame, D-112).
+  void nextTick(() => {
+    screenEl.value?.scrollTo({ top: 0 });
+    screenEl.value?.scrollIntoView({ block: "nearest" });
+  });
 }
 
 function back() {
@@ -108,9 +146,10 @@ onMounted(measure);
 watch([() => props.model, surface, current], () => void nextTick(measure), { deep: true });
 </script>
 <template>
-  <section :aria-label="label">
-    <!-- Stays on top while the card scrolls, as in the prototype. -->
-    <div class="sticky top-0 z-10 flex items-center gap-2 border-b bg-white px-3.5 py-2.5">
+  <!-- Fills the pop-up's height: header and note keep their size, the screen takes the rest, so the whole first
+       screen shows on any window (D-121). -->
+  <section :aria-label="label" class="flex h-full min-h-0 flex-col">
+    <div class="z-10 flex flex-none items-center gap-2 border-b bg-white px-3.5 py-2.5">
       <span class="min-w-0 flex-1 truncate text-xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">In the app</span>
       <div class="flex flex-none overflow-hidden rounded-full border" role="tablist" aria-label="Surface" @keydown="onTabKey">
         <button
@@ -140,7 +179,7 @@ watch([() => props.model, surface, current], () => void nextTick(measure), { dee
     </div>
 
     <!-- `isolate`: the map's own controls (z-index 1000) stay under the sticky header. -->
-    <div class="isolate bg-muted p-3 sm:p-5">
+    <div class="isolate flex min-h-0 flex-1 flex-col bg-muted p-3 sm:p-4">
       <DeviceFrame
         :id="panelId"
         :surface="surface"
@@ -183,7 +222,8 @@ watch([() => props.model, surface, current], () => void nextTick(measure), { dee
             {{ model.language?.languageCode ?? "—" }} ▾
           </span>
         </header>
-        <div ref="screenEl" :aria-busy="opening ? 'true' : undefined">
+        <!-- The screen scrolls inside the frame; header, footer and bottom bar stay put (D-112). -->
+        <div ref="screenEl" class="min-h-0 flex-1 overflow-y-auto" :aria-busy="opening ? 'true' : undefined">
           <p v-if="openError" role="alert" class="m-[1em] text-[0.85em] text-[#b91c1c]">
             The item could not be opened. {{ openError }}
           </p>
@@ -209,17 +249,23 @@ watch([() => props.model, surface, current], () => void nextTick(measure), { dee
       </DeviceFrame>
     </div>
 
-    <p class="border-t px-3.5 py-2.5 text-xs leading-[1.5] text-muted-foreground">
-      <template v-if="opened.length">Shows a linked item as saved, drafts included; Back returns to this form.</template>
-      <template v-else>
-        <strong v-if="dirty" class="font-semibold text-[#855400]">Shows unsaved changes.</strong>
-        {{ dirty ? "" : "Shows the form as it stands." }}
-        References and stops open their own screen.
-      </template>
-      Language: {{ model.language?.displayName ?? "none" }}, following the editor's language tab.
-      <template v-if="hasMissing">Red dashed outlines mark texts missing in {{ languageName }}.</template>
-      An approximation {{ theme.styleName ? `in the Project's theme (${theme.styleName})` : "in the default theme" }}: the
-      visitor app itself is not available yet.
-    </p>
+    <!-- One line under the screen; the rest of the note opens on demand, so the screen keeps the height. -->
+    <details class="flex-none border-t px-3.5 py-2 text-xs leading-[1.5] text-muted-foreground">
+      <summary class="cursor-pointer select-none">
+        <template v-if="opened.length">Shows a linked item as saved, drafts included.</template>
+        <strong v-else-if="dirty" class="font-semibold text-[#855400]">Shows unsaved changes.</strong>
+        <template v-else>Shows the form as it stands.</template>
+        {{ model.language?.displayName ?? "No language" }}.
+        <span class="text-primary underline-offset-2 hover:underline">About this preview</span>
+      </summary>
+      <p class="mt-1">
+        <template v-if="opened.length">Back returns to this form.</template>
+        <template v-else>References and stops open their own screen.</template>
+        The language follows the editor's language tab.
+        <template v-if="hasMissing">Red dashed outlines mark texts missing in {{ languageName }}.</template>
+        An approximation {{ theme.styleName ? `in the Project's theme (${theme.styleName})` : "in the default theme" }}:
+        the visitor app itself is not available yet.
+      </p>
+    </details>
   </section>
 </template>
