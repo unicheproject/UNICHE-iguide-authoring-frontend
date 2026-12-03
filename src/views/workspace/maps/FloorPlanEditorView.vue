@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
+import { RouterLink, useRouter } from "vue-router";
 import EditorShell from "@/components/editor/EditorShell.vue";
 import AssetPickerDialog from "@/components/media/AssetPickerDialog.vue";
 import { listAssets, type Asset } from "@/platform/assets";
@@ -22,6 +23,7 @@ import { useCurrentProject } from "@/workspace/currentProject";
 import { referenceLink } from "@/workspace/referenceLinks";
 import { useProjectLanguages } from "@/workspace/useProjectLanguages";
 import { useResourceEditor } from "@/workspace/useResourceEditor";
+import AddPointDialog from "./AddPointDialog.vue";
 
 const props = defineProps<{ planId: string }>();
 const project = useCurrentProject();
@@ -134,6 +136,16 @@ const editor = useResourceEditor<FloorPlan>({
 });
 
 const toReference = (r: ResourceReference) => referenceLink(projectId.value, r);
+const router = useRouter();
+// A map or floor plan that belongs to a Spatial Area is edited on the area's page (D-114): this editor stays only for
+// ones attached to no area, and forwards the others there.
+watch(
+  () => editor.resource?.placeId,
+  (placeId) => {
+    if (placeId) void router.replace({ name: "place-editor", params: { projectId: projectId.value, placeId } });
+  },
+);
+
 const readonly = computed(() => !editor.editable);
 
 const poiById = computed(() => new Map(pois.value.map((p) => [p.id, p])));
@@ -199,6 +211,55 @@ function nudge(event: KeyboardEvent, p: { x: string; y: string }) {
   p.y = unit(String(Number(p.y) + move[1])).toFixed(4);
 }
 
+// Adding a point from the plan (D-102) -----------------------------------------------------------------------
+// "+ Add point" turns the cursor into a crosshair; a click on the plan opens the dialog for that spot. From the
+// keyboard the dialog opens at once and the point lands in the middle, to be moved with the arrow keys.
+
+const defaultLanguageInfo = computed(() => languages.value.find((l) => l.isDefault) ?? null);
+const adding = ref(false);
+const pendingSpot = ref<{ x: string; y: string } | null>(null);
+const linkedPlaceLabel = computed(() => {
+  const place = form.placeId ? placeById.value.get(form.placeId) : undefined;
+  return place ? placeTitle(place, null, defaultLanguage.value) : null;
+});
+
+function toggleAdding(event: MouseEvent) {
+  if (adding.value) {
+    adding.value = false;
+    return;
+  }
+  if (event.detail === 0) pendingSpot.value = { x: "0.5000", y: "0.5000" };
+  else adding.value = true;
+}
+
+function onPlaneClick(event: MouseEvent) {
+  if (!adding.value || !plane.value || (event.target as HTMLElement).closest("button")) return;
+  const r = plane.value.getBoundingClientRect();
+  pendingSpot.value = {
+    x: Math.min(1, Math.max(0, (event.clientX - r.left) / r.width)).toFixed(4),
+    y: Math.min(1, Math.max(0, (event.clientY - r.top) / r.height)).toFixed(4),
+  };
+  adding.value = false;
+}
+
+function onPointCreated(poi: Poi) {
+  const spot = pendingSpot.value ?? { x: "0.5000", y: "0.5000" };
+  pendingSpot.value = null;
+  pois.value.push(poi);
+  form.positions.push({ key: `POI:${poi.id}`, resourceType: "POI", resourceId: poi.id, x: spot.x, y: spot.y, rotation: "" });
+  showToast("Point created", `${poiTitle(poi, defaultLanguage.value)} is on the plan. Save the plan to keep its spot, then add its texts and media.`);
+}
+
+// Escape leaves the adding mode.
+function onKey(event: KeyboardEvent) {
+  if (event.key === "Escape" && adding.value) adding.value = false;
+}
+watch(adding, (on) => (on ? window.addEventListener("keydown", onKey) : window.removeEventListener("keydown", onKey)));
+onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
+watch(readonly, (ro) => {
+  if (ro) adding.value = false;
+});
+
 // Image and Place --------------------------------------------------------------------------------------------
 
 const pickingImage = ref(false);
@@ -238,7 +299,21 @@ function errorAt(prefix: string): string | undefined {
   >
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
-        <span class="flex-1 text-xs text-muted-foreground">Coordinate system: normalized 0.00 – 1.00 · {{ imageText }}</span>
+        <span class="flex-1 text-xs text-muted-foreground">
+          <template v-if="adding">Click on the plan where the new point is · Esc cancels</template>
+          <template v-else>Coordinate system: normalized 0.00 – 1.00 · {{ imageText }}</template>
+        </span>
+        <button
+          v-if="!readonly && asset"
+          type="button"
+          class="rounded-full px-3 py-1 text-xs font-bold"
+          :class="adding ? 'border bg-white text-gray-700' : 'bg-primary text-white'"
+          :aria-pressed="adding"
+          :disabled="!defaultLanguageInfo"
+          @click="toggleAdding"
+        >
+          {{ adding ? "Cancel" : "+ Add point" }}
+        </button>
         <button v-if="!readonly" type="button" class="rounded-full border bg-white px-3 py-1 text-xs font-bold text-gray-700" @click="pickingImage = true">
           Replace image
         </button>
@@ -248,6 +323,8 @@ function errorAt(prefix: string): string | undefined {
           v-if="asset"
           ref="plane"
           class="relative w-full select-none overflow-hidden rounded-lg border bg-muted"
+          :class="{ 'cursor-crosshair ring-2 ring-primary ring-offset-2': adding }"
+          @click="onPlaneClick"
           @pointermove="onDrag"
           @pointerup="drag = null"
           @pointercancel="drag = null"
@@ -267,6 +344,13 @@ function errorAt(prefix: string): string | undefined {
           >
             {{ index + 1 }}
           </button>
+          <!-- Where the point being named will go. -->
+          <span
+            v-if="pendingSpot"
+            class="pointer-events-none absolute h-[1.625rem] w-[1.625rem] -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full border-2 border-dashed border-primary bg-primary/20"
+            :style="{ left: `${Number(pendingSpot.x) * 100}%`, top: `${Number(pendingSpot.y) * 100}%` }"
+            aria-hidden="true"
+          />
         </div>
         <p v-else class="px-2 py-10 text-center text-sm text-muted-foreground">The plan image is not available. Replace it from the media library.</p>
       </div>
@@ -285,6 +369,13 @@ function errorAt(prefix: string): string | undefined {
                 <span class="block truncate text-xs font-bold">{{ title(p.resourceType, p.resourceId) }}</span>
                 <span class="block text-2xs text-muted-foreground">{{ kindLabel(p.resourceType) }}</span>
               </span>
+              <RouterLink
+                v-if="p.resourceType === 'POI'"
+                :to="{ name: 'poi-editor', params: { projectId, poiId: p.resourceId } }"
+                class="text-2xs font-bold text-primary no-underline hover:underline"
+              >
+                Edit<span class="sr-only"> {{ title(p.resourceType, p.resourceId) }}</span>
+              </RouterLink>
               <button v-if="!readonly" type="button" class="text-2xs font-bold text-destructive" @click="form.positions.splice(index, 1)">Remove from plan</button>
             </div>
             <div class="mt-1.5 grid grid-cols-3 gap-2 pl-7">
@@ -295,7 +386,9 @@ function errorAt(prefix: string): string | undefined {
             <p v-if="errorAt(`positions[${index}]`)" class="mt-1 pl-7 text-xs font-semibold text-destructive">⚠ {{ errorAt(`positions[${index}]`) }}</p>
           </li>
         </ol>
-        <p v-if="!form.positions.length" class="px-4 py-3 text-xs text-muted-foreground">Nothing placed yet. Place items from the Unplaced list, then drag them.</p>
+        <p v-if="!form.positions.length" class="px-4 py-3 text-xs text-muted-foreground">
+          Nothing placed yet. Use "+ Add point" and click on the plan, or place items from the Unplaced list and drag them.
+        </p>
       </section>
 
       <section class="overflow-hidden rounded-lg border bg-card">
@@ -343,6 +436,16 @@ function errorAt(prefix: string): string | undefined {
       </section>
     </template>
   </EditorShell>
+
+  <AddPointDialog
+    v-if="pendingSpot && defaultLanguageInfo"
+    :project-id="projectId"
+    :default-language="defaultLanguageInfo"
+    :place-id="form.placeId || null"
+    :place-label="linkedPlaceLabel"
+    @close="pendingSpot = null"
+    @created="onPointCreated"
+  />
 
   <AssetPickerDialog
     v-if="pickingImage"

@@ -1,4 +1,5 @@
 import { apiRequest } from "./api";
+import { fetchWorkingCopy, saveWorkingCopy } from "./workingCopies";
 import type { PlaceableType } from "./maps";
 import type { ResourceStatus } from "./places";
 import type { ResourceReference } from "./references";
@@ -160,3 +161,62 @@ export async function changeFloorPlanStatus(
 
 export const fetchFloorPlanReferences = (projectId: string, planId: string) =>
   apiRequest<ResourceReference[]>(`${base(projectId)}/${encodeURIComponent(planId)}/references`);
+
+const onlyPosition = ({ resourceType, resourceId, x, y, rotation }: FloorPlanPosition): FloorPlanPosition => ({
+  resourceType,
+  resourceId,
+  x: Number(x),
+  y: Number(y),
+  rotation: rotation === null || rotation === undefined ? null : Number(rotation),
+});
+
+/**
+ * The positions as authors see them now (D-104): an ACTIVE plan's pending copy when it has one, else its rows. The
+ * position reads of the backend return the rows only.
+ */
+export async function currentPositions(projectId: string, plan: FloorPlan): Promise<FloorPlanPosition[]> {
+  if (plan.status !== "ACTIVE" || !plan.hasWorkingCopy) return plan.positions;
+  const copy = await fetchWorkingCopy(projectId, "floor-plans", plan.id);
+  const positions = (copy.payload.positions ?? []) as FloorPlanPosition[];
+  return positions.map(onlyPosition);
+}
+
+/**
+ * Puts one Resource at a spot on a plan, moves it there, or (spot null) takes it off, outside the plan editor: from
+ * the point of interest's Placement card (D-104). A DRAFT plan is written through its position rows; an ACTIVE plan
+ * gets the change in its working copy, which visitors see once the plan's pending changes are applied.
+ */
+export async function setPlanSpot(
+  projectId: string,
+  plan: FloorPlan,
+  target: { resourceType: FloorPlanPosition["resourceType"]; resourceId: string },
+  spot: { x: number; y: number } | null,
+): Promise<void> {
+  const same = (p: { resourceType: string; resourceId: string }) =>
+    p.resourceType === target.resourceType && p.resourceId === target.resourceId;
+  if (plan.status !== "ACTIVE") {
+    const path = positionsPath(projectId, plan.id);
+    const existing = (await apiRequest<PositionResponse[]>(path)).find(same);
+    if (!spot) {
+      if (existing) await apiRequest(`${path}/${encodeURIComponent(existing.id)}`, { method: "DELETE" });
+    } else if (existing) {
+      await apiRequest(`${path}/${encodeURIComponent(existing.id)}`, { method: "PUT", body: { x: spot.x, y: spot.y, rotation: existing.rotation } });
+    } else {
+      await apiRequest(path, { method: "POST", body: { ...target, x: spot.x, y: spot.y, rotation: null } });
+    }
+    return;
+  }
+  const copy = plan.hasWorkingCopy ? await fetchWorkingCopy(projectId, "floor-plans", plan.id) : null;
+  const payload = copy
+    ? { ...copy.payload }
+    : floorPlanWorkingCopyPayload({ internalName: plan.internalName, assetId: plan.assetId, placeId: plan.placeId, positions: plan.positions });
+  const positions = ((payload.positions ?? []) as FloorPlanPosition[]).map(onlyPosition);
+  const before = positions.find(same);
+  const rest = positions.filter((p) => !same(p));
+  payload.positions = spot ? [...rest, { ...target, x: spot.x, y: spot.y, rotation: before?.rotation ?? null }] : rest;
+  await saveWorkingCopy(projectId, "floor-plans", plan.id, {
+    baseVersion: copy ? copy.baseVersion : plan.version,
+    workingCopyVersion: copy ? copy.version : null,
+    payload,
+  });
+}

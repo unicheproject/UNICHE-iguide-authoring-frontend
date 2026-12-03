@@ -21,6 +21,7 @@ import { referenceLink } from "@/workspace/referenceLinks";
 import { findSection } from "@/workspace/sections";
 import { useProjectLanguages } from "@/workspace/useProjectLanguages";
 import { useStatusActions } from "@/workspace/useStatusActions";
+import { notArchived } from "@/workspace/listFilters";
 import NewFloorPlanDialog from "./NewFloorPlanDialog.vue";
 
 const section = findSection("floor-plans")!;
@@ -97,9 +98,15 @@ const reorder = useReorder<FloorPlan>({
   save: (ids) => saveOrder(projectId.value, "floor-plans", ids),
   title: (plan) => plan.internalName,
   canReorder: computed(() => true),
+  shown: (plan) => showArchived.value || notArchived(plan),
   reload: load,
 });
-const ordered = computed(() => [...plans.value].sort((a, b) => a.sortOrder - b.sortOrder));
+// Archived floor plans stay out of the default view (D-099), one click away; moves step over them.
+const showArchived = ref(false);
+const archivedCount = computed(() => plans.value.filter((p) => !notArchived(p)).length);
+const ordered = computed(() =>
+  [...plans.value].sort((a, b) => a.sortOrder - b.sortOrder).filter((p) => showArchived.value || notArchived(p)),
+);
 </script>
 
 <template>
@@ -122,7 +129,8 @@ const ordered = computed(() => [...plans.value].sort((a, b) => a.sortOrder - b.s
       <div v-if="loading" class="animate-skeleton" role="status" aria-busy="true" aria-label="Loading floor plans">
         <div v-for="n in 2" :key="n" class="border-b border-gray-100 px-4 py-4"><div class="h-[0.8125rem] w-1/3 rounded bg-[#e2e3e7]"></div></div>
       </div>
-      <ul v-else-if="plans.length">
+      <template v-else-if="plans.length">
+      <ul>
         <li
           v-for="m in ordered"
           :key="m.id"
@@ -165,6 +173,12 @@ const ordered = computed(() => [...plans.value].sort((a, b) => a.sortOrder - b.s
           </button>
         </li>
       </ul>
+      <div v-if="archivedCount" class="border-t px-4 py-2.5 text-xs">
+        <button type="button" class="font-semibold text-primary underline-offset-2 hover:underline" :aria-pressed="showArchived" @click="showArchived = !showArchived">
+          {{ showArchived ? "Hide archived" : `Show archived (${archivedCount})` }}
+        </button>
+      </div>
+      </template>
       <div v-else class="px-6 py-12 text-center">
         <p class="mx-auto mb-4 max-w-[27.5rem] text-sm text-muted-foreground">
           No indoor plan has been uploaded. Add one to place Resources on a floor image.

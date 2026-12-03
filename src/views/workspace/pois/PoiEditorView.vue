@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
+import FloorPlacement from "@/components/FloorPlacement.vue";
 import GeoPicker, { type GeoArea, type GeoPoint } from "@/components/GeoPicker.vue";
+import { listFloorPlans, type FloorPlan } from "@/platform/floorPlans";
 import { listMaps, type GeoMap } from "@/platform/maps";
 import EditorShell from "@/components/editor/EditorShell.vue";
 import TranslationsPanel, { type TextFieldGroup, type TextFieldMeta } from "@/components/editor/TranslationsPanel.vue";
@@ -152,7 +154,7 @@ const editor = useResourceEditor<Poi>({
   languages,
   defaultLanguage,
   async load() {
-    const [poi, allPlaces, pois, library, allCategories, triggers, allMaps] = await Promise.all([
+    const [poi, allPlaces, pois, library, allCategories, triggers, allMaps, allPlans] = await Promise.all([
       fetchPoi(projectId.value, props.poiId),
       listPlaces(projectId.value),
       listPois(projectId.value),
@@ -160,8 +162,10 @@ const editor = useResourceEditor<Poi>({
       listCategories(projectId.value),
       listTargetTriggers(projectId.value, "POI", props.poiId),
       listMaps(projectId.value),
+      listFloorPlans(projectId.value),
     ]);
     maps.value = allMaps;
+    floorPlans.value = allPlans;
     savedTriggers.value = triggers;
     places.value = allPlaces;
     categories.value = allCategories;
@@ -233,7 +237,7 @@ const toReference = (r: ResourceReference) => referenceLink(projectId.value, r, 
 const heading = computed(() => (editor.resource ? poiTitle(editor.resource, defaultLanguage.value) : "Point of interest"));
 const subtitle = computed(() => {
   const p = editor.resource;
-  return p ? ["Point of interest", p.code ? `exhibit ${p.code}` : null, p.slug].filter(Boolean).join(" · ") : "";
+  return p ? ["Point of interest", p.code ? `exhibit ${p.code}` : null].filter(Boolean).join(" · ") : "";
 });
 const placeChoices = computed(() => parentOptions(places.value, defaultLanguage.value));
 const categoryChoices = computed(() => assignableCategories(categories.value, "POI", defaultLanguage.value));
@@ -300,6 +304,44 @@ const mapArea = computed<GeoArea | null>(() => {
     ? [[m.minLatitude, m.minLongitude], [m.maxLatitude, m.maxLongitude]]
     : null;
 });
+/*
+ * Indoors (D-104): a point inside an indoor Place, or inside a Place within one, is placed on that Place's floor plans,
+ * not on a geographic map. The nearest indoor Place up the chain that has floor plans gives them; without any, the
+ * nearest indoor Place is named so the author knows where to add one.
+ */
+const floorPlans = ref<FloorPlan[]>([]);
+const placeChain = computed(() => {
+  const chain: Place[] = [];
+  const seen = new Set<string>();
+  let id: string | null = form.placeId || null;
+  while (id && !seen.has(id)) {
+    seen.add(id);
+    const place = places.value.find((p) => p.id === id);
+    if (!place) break;
+    chain.push(place);
+    id = place.parentPlaceId;
+  }
+  return chain;
+});
+const indoorPlace = computed(() => {
+  const indoor = placeChain.value.filter((p) => p.setting === "INDOOR");
+  return indoor.find((p) => floorPlans.value.some((f) => f.placeId === p.id && f.status !== "ARCHIVED")) ?? indoor[0] ?? null;
+});
+const indoorPlans = computed(() =>
+  indoorPlace.value ? floorPlans.value.filter((f) => f.placeId === indoorPlace.value!.id && f.status !== "ARCHIVED") : [],
+);
+function placedTitle(type: "POI" | "PLACE", id: string): string {
+  if (type === "POI") {
+    const p = allPois.value.find((x) => x.id === id);
+    return p ? poiTitle(p, defaultLanguage.value) : "Point of interest";
+  }
+  const p = places.value.find((x) => x.id === id);
+  return p ? placeTitle(p, null, defaultLanguage.value) : "Place";
+}
+async function reloadPlans() {
+  floorPlans.value = await listFloorPlans(projectId.value);
+}
+
 function onMapPick(lat: string, lng: string) {
   form.latitude = lat;
   form.longitude = lng;
@@ -336,26 +378,6 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
       title-required-hint="Required in the default language before it can be activated."
     />
 
-    <MediaSlots
-      :project-id="projectId"
-      :slots="MEDIA_SLOTS"
-      :media="form.media"
-      :assets="assets"
-      :languages="languages"
-      :default-language="defaultLanguage"
-      :readonly="!editor.editable"
-      :field-error="editor.fieldError"
-      @uploaded="assets.unshift($event)"
-    />
-
-    <TriggersCard
-      :triggers="form.triggers"
-      :readonly="!editor.editable"
-      :field-error="editor.fieldError"
-      :position="{ latitude: form.latitude, longitude: form.longitude }"
-      position-label="Use this point's position"
-    />
-
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
         <h2 class="text-xs font-extrabold uppercase tracking-[0.09em] text-muted-foreground">Placement</h2>
@@ -378,7 +400,9 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
               <option v-for="o in placeChoices" :key="o.id" :value="o.id">{{ o.label }}</option>
             </select>
             <span v-if="editor.fieldError('placeId')" id="err-PoiEditorView-1" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("placeId") }}</span>
-            <span v-else class="text-xs text-muted-foreground">Which building, floor or gallery holds it.</span>
+            <span v-else class="text-xs text-muted-foreground">
+              Which building, floor or gallery holds it. Inside an indoor Place it is placed on its floor plans.
+            </span>
           </div>
           <div class="flex flex-col gap-1.5">
             <label for="f-category" class="small-label">Category</label>
@@ -398,7 +422,7 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
             <span v-if="editor.fieldError('categoryId')" id="err-PoiEditorView-2" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("categoryId") }}</span>
             <span v-else class="text-xs text-muted-foreground">Drives filtering and grouping in the app.</span>
           </div>
-          <div class="flex gap-2.5">
+          <div v-if="!indoorPlace" class="flex gap-2.5">
             <div class="flex min-w-0 flex-1 flex-col gap-1.5">
               <label for="f-lat" class="small-label">Latitude</label>
               <input
@@ -431,7 +455,22 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
             </div>
           </div>
         </div>
+        <div v-if="indoorPlace" class="flex min-w-0 flex-[1_1_20rem] flex-col gap-1.5">
+          <span class="small-label">Position in {{ placeTitle(indoorPlace, null, defaultLanguage) }}</span>
+          <FloorPlacement
+            :project-id="projectId"
+            :plans="indoorPlans"
+            :assets="assets"
+            resource-type="POI"
+            :resource-id="poiId"
+            :title-of="placedTitle"
+            :place-label="placeTitle(indoorPlace, null, defaultLanguage)"
+            :disabled="!editor.editable || editor.resource?.status === 'ARCHIVED'"
+            @changed="reloadPlans"
+          />
+        </div>
         <GeoPicker
+          v-else
           class="flex-[1_1_16.25rem]"
           :label="areaMap ? areaMap.internalName : 'Site map'"
           :area="mapArea"
@@ -444,6 +483,26 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
         />
       </div>
     </section>
+
+    <MediaSlots
+      :project-id="projectId"
+      :slots="MEDIA_SLOTS"
+      :media="form.media"
+      :assets="assets"
+      :languages="languages"
+      :default-language="defaultLanguage"
+      :readonly="!editor.editable"
+      :field-error="editor.fieldError"
+      @uploaded="assets.unshift($event)"
+    />
+
+    <TriggersCard
+      :triggers="form.triggers"
+      :readonly="!editor.editable"
+      :field-error="editor.fieldError"
+      :position="{ latitude: form.latitude, longitude: form.longitude }"
+      position-label="Use this point's position"
+    />
 
     <section class="overflow-hidden rounded-lg border bg-card">
       <div class="border-b px-5 py-3.5">
@@ -499,11 +558,6 @@ const translationRows = computed(() => translationStatus(languages.value, POI_TE
           />
           <span v-if="editor.fieldError('slug')" id="err-PoiEditorView-7" class="text-xs font-semibold text-destructive">⚠ {{ editor.fieldError("slug") }}</span>
           <span v-else class="text-xs text-muted-foreground">Used in URLs and QR targets. Changing it breaks printed QR codes.</span>
-        </div>
-        <div class="flex flex-col gap-1.5">
-          <label for="f-internal" class="small-label">Internal name</label>
-          <input id="f-internal" v-model="form.internalName" :readonly="!editor.editable" class="field-input" />
-          <span class="text-xs text-muted-foreground">Only authors see it, for example an inventory number.</span>
         </div>
         <label class="flex items-center gap-2.5 text-sm font-semibold">
           <input v-model="form.featured" type="checkbox" :disabled="!editor.editable" class="h-4 w-4 accent-primary" />
