@@ -142,13 +142,22 @@ watch(() => route.fullPath, () => {
         </template>
       </div>
 
-      <RouterLink
-        v-if="canCreateProjects"
-        :to="{ name: 'project-create' }"
-        class="block flex-shrink-0 border-t bg-card px-3.5 py-3 text-left text-xs font-bold text-primary no-underline shadow-[0_-4px_10px_rgba(3,7,18,0.05)] hover:bg-muted hover:no-underline"
-      >
-        + Create Project
-      </RouterLink>
+      <!-- The projects page from anywhere a Project is open; the switcher closes on the route change. -->
+      <div class="flex-shrink-0 border-t bg-card shadow-[0_-4px_10px_rgba(3,7,18,0.05)]">
+        <RouterLink
+          :to="{ name: 'home' }"
+          class="block px-3.5 py-3 text-left text-xs font-bold text-primary no-underline hover:bg-muted hover:no-underline"
+        >
+          See all projects <span aria-hidden="true">→</span>
+        </RouterLink>
+        <RouterLink
+          v-if="canCreateProjects"
+          :to="{ name: 'project-create' }"
+          class="block border-t border-gray-100 px-3.5 py-3 text-left text-xs font-bold text-primary no-underline hover:bg-muted hover:no-underline"
+        >
+          + Create Project
+        </RouterLink>
+      </div>
     </div>
   </div>
 </template>
