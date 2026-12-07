@@ -39,7 +39,7 @@ export function useProjectSettings(projectId: Ref<string | null | undefined>): R
   return settings;
 }
 
-const CAPABILITY_NAMES: Record<Capability, string> = {
+export const CAPABILITY_NAMES: Record<Capability, string> = {
   PAGES: "Pages",
   POI_EXPLORATION: "Points of Interest",
   ROUTES: "Routes",

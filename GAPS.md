@@ -8,6 +8,15 @@ prototype inventory).
 
 ## Open
 
+### G-041 — Styles carry no capabilities of their own
+
+- Found 2026-12-04 (D-124): the owner's "Template Range" board describes nine applications, one per style, each with
+  its own navigation shape, triggers and entities in use. The backend has three Templates (museum, outdoor trail,
+  multi-region) and nine style presets that are looks only, usable with any Template; the CMS therefore shows
+  capabilities per Template and nothing per style.
+- Wanted: an owner decision on whether the nine become Templates (or Template variants) with their own capabilities,
+  shells and navigation; then the backend Templates, and the style cards can say what each builds.
+
 ### G-040 — Style presets carry no "best for" text
 
 - Found 2026-12-02 (D-116): the backend's style presets (`style-presets/*.json`) have a name and a one-line

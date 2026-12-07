@@ -6,11 +6,12 @@
 
 export type StyleGroup = "MUSEUM" | "OUTDOOR" | "NETWORK" | "EVENTS";
 
-export const STYLE_GROUPS: { key: StyleGroup; label: string; hint: string }[] = [
-  { key: "MUSEUM", label: "Museums and collections", hint: "Indoors: galleries, archives, industrial halls" },
-  { key: "OUTDOOR", label: "Outdoor sites and trails", hint: "Archaeological sites, geoparks, city walks, family trails" },
-  { key: "NETWORK", label: "Several sites in one app", hint: "A network of places, each with its own content" },
-  { key: "EVENTS", label: "Festivals and events", hint: "Content organised by time rather than place" },
+/** `short` names the filter chip in Create a Project step 2. */
+export const STYLE_GROUPS: { key: StyleGroup; label: string; short: string; hint: string }[] = [
+  { key: "MUSEUM", label: "Museums and collections", short: "Museums", hint: "Indoors: galleries, archives, industrial halls" },
+  { key: "OUTDOOR", label: "Outdoor sites and trails", short: "Outdoor", hint: "Archaeological sites, geoparks, city walks, family trails" },
+  { key: "NETWORK", label: "Several sites in one app", short: "Several sites", hint: "A network of places, each with its own content" },
+  { key: "EVENTS", label: "Festivals and events", short: "Festivals", hint: "Content organised by time rather than place" },
 ];
 
 export interface StyleGuide {

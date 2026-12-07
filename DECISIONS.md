@@ -2102,3 +2102,41 @@ the backend's DECISIONS.md.
   390×844 for Mobile, Web and Kiosk: the pop-up has the same place and size for all three, and the whole device and the
   note are inside the window every time; on 1912×841 Web is drawn 931 × 637 px.
 
+## D-124 (2026-12-04) — Create a Project redesign: kind of place, then look
+
+- Type: implementation (owner request with a mock of the style step, "How should the app look?"; owner choice on
+  capabilities, 2026-12-04). Spec fit unchanged: three steps, Template and style in step 2, step 3 locked until step 2
+  is confirmed, resume at step 2 (`12` §4); D-071 and D-074 behaviour kept.
+- Decision:
+  - the flow is one sheet on the canvas: "Create a Project · Step n of 3" (the page's h1), three bar segments in a
+    `Steps` navigation (each opens a step already reached, `aria-current="step"`, done or not available yet for screen
+    readers), a round Close, a question as each step's heading (it takes focus), and a pinned foot with Back, what is
+    chosen so far, and the step's one primary action;
+  - step 1 is "Name your Project" (name first, then organisation and summary); step 3 keeps "Languages and surfaces";
+  - step 2 asks "What kind of place is it?" first: one card per Template with its surfaces, the capabilities that set
+    it apart from the other Templates (a tick and a line on what each does), "Not included: …" for those it lacks,
+    what every Template shares in one line, and the Categories it starts with. All of it comes from `GET /templates`
+    (`capabilities`, `supportedSurfaces`, `initialCategories`), with the App settings names (`CAPABILITY_NAMES`);
+  - then "How should the app look?" after the owner's mock: filter chips (All, Museums, Outdoor, Several sites,
+    Festivals; `STYLE_GROUPS.short`) over a grid of style cards, the groups that fit the Template first (D-116). Each
+    card is the Home Page in that style (Project name, welcome, two cards, the main button in its fonts, colours,
+    corners and spacing), then its name in its heading font, "Suggested" for the Template's default, what it is best
+    for, its four colours and its corners. The chosen card has a ring and a check; the why, fonts and spacing are its
+    screen-reader description. This replaces D-116's grouped list and D-117's pinned "Your style" panel;
+  - "Make default" in step 3 is named by its visible text plus the language ("Make default: English").
+- Not adopted: the owner's "Template Range" board gives each of the nine styles capabilities of its own (navigation
+  shape, triggers, entities). The backend has three Templates and treats styles as looks any Template can use, so the
+  CMS shows capabilities per Template only (G-041).
+- Why: owner request (2026-12-04): authors should understand what they get before choosing.
+- Checked: `vue-tsc -b`; the stubbed app (temporary harness: signed-in session, `/templates` built from the backend's
+  template and preset files) under Vite+ and Chromium at 1440×900 and 390×844: each step, focus on each heading, the
+  Outdoor chip narrowing nine styles to four, Template and style cards as toggles, no sideways scrolling; axe (WCAG 2.0
+  and 2.1 A, AA) clean on all three steps.
+
+## D-125 (2026-12-04, revised 2026-12-07) — "See all projects" in the Project switcher; no new logo
+
+- Type: implementation (owner requests)
+- Decision: the Project switcher's menu ends with "See all projects" (the projects page, from any Project) above
+  "+ Create Project". The header, the sign-in screen and the favicon stay as they were: a route-shaped iGuide mark was
+  drawn on 2026-12-04 and withdrawn by the owner on 2026-12-07, and its files were removed.
+- Why: owner requests (2026-12-04, 2026-12-07).
