@@ -12,7 +12,7 @@ defineProps<{ projectId: string; progress: LanguageProgress[]; error: ApiError |
   <section class="rounded-xl border bg-card px-5 py-4" aria-labelledby="languages-heading">
     <div class="flex items-baseline justify-between gap-3">
       <h2 id="languages-heading" class="text-base font-bold">Languages</h2>
-      <RouterLink :to="sectionLocation(projectId, 'translations')" class="shrink-0 text-xs font-semibold text-primary underline-offset-2 hover:underline">
+      <RouterLink :to="sectionLocation(projectId, 'languages')" class="shrink-0 text-xs font-semibold text-primary underline-offset-2 hover:opacity-75">
         Open translations
       </RouterLink>
     </div>

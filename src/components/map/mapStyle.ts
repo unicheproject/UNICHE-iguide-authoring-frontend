@@ -6,9 +6,10 @@
 import L from "leaflet";
 
 export const PIN_COLOUR = "#4c1d8b";
-export const ROUTE_COLOUR = "#c2571a";
+export const ROUTE_COLOUR = "#D2542D";
 
-export type PinKind = "poi" | "place" | "stop";
+/** An event pin is a diamond (D-141). */
+export type PinKind = "poi" | "place" | "stop" | "event" | "drop";
 
 export interface PinOptions {
   kind?: PinKind;
@@ -20,6 +21,10 @@ export interface PinOptions {
   muted?: boolean;
   /** Theme colour of the preview; the CMS purple otherwise. */
   colour?: string;
+  /** The visitor app's look (owner design, D-142): plain dots without the inner dot, smaller event diamonds. */
+  app?: boolean;
+  /** Left out by the visitor's filters but kept in place, faint (the web map, D-148). */
+  faded?: boolean;
 }
 
 const escape = (text: string) =>
@@ -28,17 +33,29 @@ const escape = (text: string) =>
 /** A pin: a disc with a white ring and centre dot (a Place is hollow), its name underneath. */
 export function pinIcon(options: PinOptions = {}): L.DivIcon {
   const kind = options.kind ?? "poi";
-  const size = kind === "stop" ? 24 : options.selected ? 26 : 20;
-  const classes = ["ig-pin", `ig-pin--${kind}`, options.selected ? "is-selected" : "", options.muted ? "is-muted" : ""].filter(Boolean).join(" ");
-  const inner = kind === "stop" ? `<span class="ig-pin__number">${escape(options.number ?? "")}</span>` : '<span class="ig-pin__dot"></span>';
+  const size = kind === "drop" ? 28 : options.app && kind !== "stop" ? (kind === "event" ? (options.selected ? 18 : 15) : options.selected ? 20 : 16) : kind === "stop" ? 24 : options.selected ? 26 : 20;
+  const classes = ["ig-pin", `ig-pin--${kind}`, options.app ? "ig-pin--app" : "", options.selected ? "is-selected" : "", options.muted ? "is-muted" : "", options.faded ? "is-faded" : ""].filter(Boolean).join(" ");
+  const inner =
+    kind === "stop" ? `<span class="ig-pin__number">${escape(options.number ?? "")}</span>` : kind === "drop" ? '<span class="ig-pin__dot"></span>' : kind === "event" || options.app ? "" : '<span class="ig-pin__dot"></span>';
   const badge = options.muted ? '<span class="ig-pin__badge" aria-hidden="true">⊘</span>' : "";
   const label = options.label ? `<span class="ig-pin__label">${escape(options.label)}</span>` : "";
   return L.divIcon({
     className: "ig-pin-host",
     iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
+    // A teardrop stands on its tip; every other pin is centred.
+    iconAnchor: kind === "drop" ? [size / 2, size * 1.2] : [size / 2, size / 2],
     html: `<span class="${classes}" style="--ig-pin:${options.colour ?? PIN_COLOUR};width:${size}px;height:${size}px">${inner}${badge}</span>${label}`,
   });
+}
+
+/** The visitor app's route (owner design, D-142): a white edge under thick orange dashes; bolder while selected. */
+export function appRouteLines(selected = false, faded = false): [L.PolylineOptions, L.PolylineOptions] {
+  const weight = selected ? 6 : 4.5;
+  const o = faded ? 0.15 : 1;
+  return [
+    { color: "#ffffff", weight: weight + 3, opacity: 0.95 * o, lineCap: "round", lineJoin: "round", interactive: false },
+    { color: ROUTE_COLOUR, weight, opacity: o, dashArray: "8 7", lineCap: "round", lineJoin: "round", interactive: false },
+  ];
 }
 
 /** Line options for a route: dotted orange, round caps; bolder while selected. */

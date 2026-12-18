@@ -327,7 +327,7 @@ const preview = computed<PreviewModel | null>(() => {
     ...mediaBlocks(form.media, libraryAssets.value, codes),
   ];
   if (linkedMap.value) blocks.push({ type: "map", view: linkedMapView.value, bounds: linkedMapBounds.value, markers: linkedMapMarkers.value, mapId: linkedMap.value.id });
-  return { kindLabel: "Place", language, fallbackName, title: textIn(form.translations, "title", codes), blocks };
+  return { kindLabel: "Place", placeId: props.placeId, target: { type: "PLACE", id: props.placeId }, language, fallbackName, title: textIn(form.translations, "title", codes), blocks };
 });
 
 async function changeLink(id: string) {

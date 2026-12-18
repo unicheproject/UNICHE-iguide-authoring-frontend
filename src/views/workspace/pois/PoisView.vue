@@ -297,7 +297,7 @@ const reorder = useReorder<Poi>({
                 <div class="flex flex-wrap items-center gap-2">
                   <RouterLink
                     :to="{ name: 'poi-editor', params: { projectId, poiId: poi.id } }"
-                    class="text-left text-sm font-semibold no-underline hover:underline"
+                    class="text-left text-sm font-semibold no-underline hover:text-primary"
                     :class="poi.status === 'ARCHIVED' ? 'text-muted-foreground' : 'text-foreground'"
                   >
                     {{ title(poi) }}

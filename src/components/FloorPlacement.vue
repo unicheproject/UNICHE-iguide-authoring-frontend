@@ -192,7 +192,7 @@ const pct = (n: number) => `${n * 100}%`;
         <RouterLink
           v-if="plan"
           :to="{ name: 'floor-plan-editor', params: { projectId, planId: plan.id } }"
-          class="ml-auto font-bold text-primary no-underline hover:underline"
+          class="ml-auto font-bold text-primary no-underline hover:opacity-75"
         >
           Open floor plan
         </RouterLink>

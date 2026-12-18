@@ -255,7 +255,7 @@ watch(pageCount, (count) => {
             <tr v-for="asset in pageItems" :key="asset.id" class="hover:bg-muted">
               <td class="td px-4"><AssetThumb :asset="asset" height="36px" class="w-12" /></td>
               <td class="td px-3">
-                <RouterLink :to="{ name: 'asset-editor', params: { projectId, assetId: asset.id } }" class="text-sm font-semibold text-foreground no-underline hover:underline">
+                <RouterLink :to="{ name: 'asset-editor', params: { projectId, assetId: asset.id } }" class="text-sm font-semibold text-foreground no-underline hover:text-primary">
                   {{ asset.internalName }}
                 </RouterLink>
                 <div class="truncate text-xs text-gray-500">{{ asset.originalFilename }}</div>

@@ -248,7 +248,7 @@ const preview = computed<PreviewModel | null>(() => {
     }),
     ...mediaBlocks(form.media, assets.value, codes),
   ];
-  return { kindLabel: "Guide", language, fallbackName, title: textIn(form.translations, "title", codes), blocks };
+  return { kindLabel: "Guide", target: { type: "GUIDE", id: props.guideId }, language, fallbackName, title: textIn(form.translations, "title", codes), blocks };
 });
 
 const activeLanguageInfo = computed(() => editor.activeLanguageInfo);
@@ -692,10 +692,10 @@ function add(kind: ElementKind) {
                     </div>
                   </template>
                   <div class="mt-1.5 flex gap-3">
-                    <RouterLink v-if="element.assetId" :to="{ name: 'asset-editor', params: { projectId, assetId: element.assetId } }" class="text-xs font-bold text-primary no-underline hover:underline">
+                    <RouterLink v-if="element.assetId" :to="{ name: 'asset-editor', params: { projectId, assetId: element.assetId } }" class="text-xs font-bold text-primary no-underline hover:opacity-75">
                       Edit image
                     </RouterLink>
-                    <button v-if="editor.editable" type="button" class="text-xs font-bold text-primary hover:underline" @click="startImage(index)">Replace</button>
+                    <button v-if="editor.editable" type="button" class="text-xs font-bold text-primary hover:opacity-75" @click="startImage(index)">Replace</button>
                   </div>
                 </div>
               </div>
@@ -711,7 +711,7 @@ function add(kind: ElementKind) {
                   <button
                     v-if="editor.editable"
                     type="button"
-                    class="text-xs font-bold text-primary hover:underline"
+                    class="text-xs font-bold text-primary hover:opacity-75"
                     @click="startReference(index, element.resourceType && element.resourceType !== 'PAGE' ? element.resourceType : 'POI')"
                   >
                     Change

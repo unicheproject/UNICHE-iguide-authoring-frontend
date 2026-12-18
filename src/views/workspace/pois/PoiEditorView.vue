@@ -267,7 +267,9 @@ const preview = computed<PreviewModel | null>(() => {
     ], codes),
     ...mediaBlocks(form.media, assets.value, codes),
   ];
-  return { kindLabel: "Point of interest", language, fallbackName, title: textIn(form.translations, "title", codes), blocks };
+  const coordinate = (v: string) => (v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
+  const where = { placeId: form.placeId || null, categoryId: form.categoryId || null, lat: coordinate(form.latitude), lng: coordinate(form.longitude) };
+  return { kindLabel: "Point of interest", target: { type: "POI", id: props.poiId }, poi: where, language, fallbackName, title: textIn(form.translations, "title", codes), blocks };
 });
 function toPoint(lat: number | null, lng: number | null, title?: string): GeoPoint[] {
   return lat !== null && lng !== null ? [{ lat, lng, title }] : [];

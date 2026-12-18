@@ -326,7 +326,7 @@ const reorder = useReorder<Place>({
                   <span v-if="depth" class="text-gray-300" aria-hidden="true">↳</span>
                   <RouterLink
                     :to="{ name: 'place-editor', params: { projectId, placeId: place.id } }"
-                    class="text-left text-sm font-semibold no-underline hover:underline"
+                    class="text-left text-sm font-semibold no-underline hover:text-primary"
                     :class="place.status === 'ARCHIVED' ? 'text-muted-foreground' : 'text-foreground'"
                   >
                     {{ title(place) }}

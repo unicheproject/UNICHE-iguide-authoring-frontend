@@ -83,7 +83,7 @@ const total = computed(() => tiles.value.reduce((n, c) => n + c.total, 0));
           <template v-else>
             <span class="mt-2.5 text-2xs text-muted-foreground">Not started</span>
             <span class="mt-0.5 text-xs font-semibold leading-tight">{{ tile.kind.label }}</span>
-            <span class="mt-1.5 text-2xs font-semibold text-primary group-hover:underline">+ Add the first one</span>
+            <span class="mt-1.5 text-2xs font-semibold text-primary group-hover:opacity-75">+ Add the first one</span>
           </template>
         </RouterLink>
       </li>

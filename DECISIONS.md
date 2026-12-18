@@ -2140,3 +2140,667 @@ the backend's DECISIONS.md.
   "+ Create Project". The header, the sign-in screen and the favicon stay as they were: a route-shaped iGuide mark was
   drawn on 2026-12-04 and withdrawn by the owner on 2026-12-07, and its files were removed.
 - Why: owner requests (2026-12-04, 2026-12-07).
+
+## D-126 (2026-12-08) — App settings → Appearance and Features
+
+- Type: implementation, with spec interpretations (owner request: "implement the App settings")
+- Spec: `12` §3 App settings, §4 Change surfaces (unchanged), §7 endpoint table; `04` §9–11; `03` §2
+  `featureConfiguration`; `14` §2 contrast thresholds [ARC_4.3]. Backend D-040 (`GET`/`PUT .../theme`,
+  `GET`/`PUT .../settings`, `GET /templates/{id}`).
+- Decision:
+  - Appearance (`views/workspace/AppearanceView.vue`, route `app-settings`): the style in one line (preset name, or
+    Custom once any value differs from it; font pair, corners, spacing, four swatches) with "Change" opening the
+    Template's presets, closing on choice; "Fine-tune this style", closed by default, with Typography (named pairs),
+    Colours (picker and `#RRGGBB` field each), and Shape and spacing; Brand (wordmark, empty = Project name; logo from
+    the Project's images); Chrome (the Template's `shellSchema` options, each row greyed with the reason while its
+    surface or capability is off, still editable since the value is kept, `04` §9); a preview of the stand-in app
+    (D-015) in the unsaved theme, on the enabled surfaces. One explicit Save sends the whole theme; `409` offers
+    Reload or "Save mine over it" (`12` §5).
+  - Features (`views/workspace/FeaturesView.vue`, route `features`): a switch per capability the Template declares,
+    the others listed greyed "Not in Template" (`12` §3 rule on disabled capabilities). Switching one off shows, before
+    Save, what visitors lose and that Launch lists what still points at it (`03` §2). Save keeps the timezone.
+  - After a save the cached theme or settings are dropped and every open user reloads them (`forgetProjectTheme`,
+    `forgetProjectSettings`), so the menu's OFF chips and the previews follow at once.
+  - The stand-in app now draws the wordmark and, with `feedback: FOOTER`, a Feedback link in the footer.
+- Interpretations:
+  - "named font pairs" (`04` §9): the ten pairs of the prototype (`workspace/fontPairs.ts`), offered when the Template
+    allows both fonts; a stored combination matching none is shown as "Current pair". Templates whose fonts match no
+    pair (none of the three seeded today) would offer only the current one.
+  - Contrast lines follow `12` §3, not the prototype: text on background (4.5:1), primary and secondary on background
+    (3:1). The prototype's "Text on primary" field has no column in `04` §9 and is left out; the ink on the primary
+    colour is derived (`inkOn`). Save is disabled while a check fails, since the backend rejects it.
+  - Only the main logo (`logoAssetId`) is chosen here, as in the prototype; the compact logo, favicon and splash are
+    sent back unchanged.
+- Hand-written types (G-001): `platform/theme.ts`, `updateSettings`, `fetchTemplate`, and the Template's
+  `themeValues`, `defaultTheme`, `shellSchema`, `defaultShell`.
+- Checked: `vue-tsc -b` clean. Not run: the screens signed in against the backend, build, e2e, axe.
+
+## D-127 (2026-12-08) — Pages: the list and the Page builder
+
+- Type: implementation, with spec interpretations (owner request: "implement 'pages'", backend first; backend D-049)
+- Spec: `12` §3 Pages and Page builder, Navigation editor; `03` §12–13; `04` §6 `allowedComponentTypes`; `07` §14.
+- Decision:
+  - `platform/pages.ts` (hand-written, G-001): list, get, create, update (a DRAFT's fields, then its sections:
+    delete, update, create, `:order`, errors moved to `components[i]…`), the working-copy payload, status,
+    references; `ApplicationTemplate` gains `allowedComponentTypes` and `componentSchemas`; `pages` joins the
+    ordered and working-copy kinds; a navigation item input takes `targetPageId`.
+  - Pages list (`views/workspace/pages/PagesView.vue`, route `pages`): as the Guides list, with sections and layout
+    per row, chips for the menus that open the Page, manual order, lifecycle actions; "New page" asks for the title.
+  - Page builder (`PageEditorView.vue`, route `pages/:pageId`) in the editor shell: the title in the Translations
+    panel; sections in order, each with its kind, its internal label or first text, Configure/Close, ↑ ↓ ✕ (with
+    announcements and focus kept, `14` §4); the form of a section is generated from its schema: one-line and long
+    texts in the language chosen in the Translations panel, settings (choices, numbers, switches, media from the
+    library, a map, floor plan or Category of the Project) shared by all languages. A required value still missing
+    shows in red; it does not block a draft save (backend D-049). "Add section" lists every kind, the Template's
+    first; kinds the Template does not offer are greyed with the reason (`12` §3 rule), and kinds whose feature is
+    off in App settings stay addable and say visitors will not see them. Layout as a segmented choice; slug.
+  - "In menus": one toggle per menu (main menu, footer) that adds or removes a top-level PAGE item at once, a live
+    Navigation write apart from the page's Save, with a link to the Navigation editor for labels and order.
+  - The Navigation editor shows PAGE items with the Page's title and status and keeps `targetPageId` when moving one.
+  - Preview: the stand-in app (D-015) draws the sections in order from the unsaved form: hero, text, image, audio
+    and video, lists of active content (featured and Category filters and the limit applied), the map, category
+    navigation; sections whose feature is off are left out, as visitors would not get them.
+- Interpretations: the prototype's per-surface chips on a section are not built; `03` §12 has no per-surface section
+  setting, and surfaces are a Project choice. The note that the language switcher, search and feedback belong to
+  App settings is kept from the prototype.
+- Checked: `vue-tsc -b` clean. Not run: the screens signed in against the backend (which needs a restart with the
+  new slice), build, e2e, axe.
+
+## D-128 (2026-12-09) — Overview redesign: five steps with a status each
+
+- Type: implementation (owner's redesign mockup, 2026-12-09), with an interpretation of the step statuses
+- Spec: `12` §3 Overview and §5 readiness; backend D-033 (`GET .../readiness`), D-049.
+- Decision:
+  - Layout after the mockup, without its language chips (owner, 2026-12-09: removed); "How it fits together" with five step tiles, a
+    status chip on each and "N of 5 steps ready" with a bar; Content as a table (type, active, draft, a bar on one
+    scale for all kinds) with a "Review drafts" link to the first kind that has drafts; "Next steps" beside it.
+    Like every other screen the title is on the left; the cards
+    run left-aligned under it at its full width, as on the list screens (owner, 2026-12-09: not centred).
+  - One rule for every step (`workspace/overviewSteps.ts`): "To do" while nothing visitors could see exists in it,
+    "Needs attention · N" when the readiness report has blocking issues in it, "Ready" otherwise. Readiness issues
+    are sorted into steps by kind: content kinds → Content, PAGE → Pages, NAVIGATION → Navigation, PROJECT → App
+    settings. "Exists" is: an active content item; an active page; a main-menu item; a language. Warnings never
+    change a status and are counted beside it.
+  - Pages also counts active pages that no menu item opens (as `12` §3 asks to flag unreachable pages).
+  - Preview and Launch is "Ready" when readiness is `activatable` and the four steps before it are ready, and then
+    says "launching comes later", since the backend has no go-live action yet (backend G-038).
+  - Next steps, at most four, most important first: blocking problems by step; pages no menu reaches; drafts to
+    publish by kind; no page; no main menu; kinds still empty (kinds whose feature is off are skipped).
+  - The mockup's "Coming next" card is left out: Pages, Navigation and Theme exist now, and Preview has its own
+    screen; what is missing (the go-live action) shows on the Launch step.
+  - Readiness types gain PAGE and NAVIGATION, with links to the Page builder and the Navigation editor; theme issues
+    link to App settings → Appearance.
+- Interpretation: readiness checks only ACTIVE items, so a step with drafts only is "To do", not "Ready".
+- Checked: `vue-tsc -b` clean. Not run: the screen signed in (needs the owner's sign-in), the window-size check, e2e.
+
+## D-129 (2026-12-09) — Navigation editor: prototype rows and "Preview in app"
+
+- Type: implementation (owner request: a better Navigation design, and the preview as a button as in the content
+  editors)
+- Spec: `12` §3 Navigation editor; prototype `iGuide CMS.html` → Navigation.
+- Decision:
+  - The menus are card-style tabs with what each holds ("4 items · every surface", "1 link · one level").
+  - An item is one row, as in the prototype: drag handle, label, an arrow and a chip naming what it opens
+    ("POI · Kouros of Naxos", "Heading · 2 under it"), its status when not active, its warning inline (the row's border
+    turns amber), then Labels and drawn icons: out one level, under the item above, up, down, change what it opens,
+    remove. The position dropdown is gone; up and down stay the keyboard way to reorder, and drag still works.
+  - "+ Link" and "+ Heading" are the app's pill buttons; the note says Pages are added from a page's "In menus" card.
+  - The side preview is replaced by "Preview in app" in the head, the content editors' pop-up card (960px, the
+    window's height, D-123) with Mobile, Web and Kiosk and the whole stand-in app with the menus as they stand. The
+    "Labels in" language choice is removed (owner request): the rows show the labels in the default language, and
+    each row's Labels panel edits every language.
+  - The menu uses the screen's full width under the title, like the other screens.
+- Checked: `vue-tsc -b` clean. Not run: the screen signed in (needs the owner's sign-in), e2e (the Navigation e2e tests
+  of F19 may refer to the removed position dropdown).
+
+## D-130 (2026-12-09) — The editors' "Preview in app" draws the form inside the whole app, menus included
+
+- Type: implementation (owner request: "add the navigation everywhere in the visitor app")
+- Spec: `12` §3 Preview, Navigation editor; `03` §13; `04` §9–11.
+- Decision: the content editors' and the Page builder's "Preview in app" card no longer draws its own shell with a
+  fixed menu of the content kinds and no footer. It draws the stand-in app of Visitor app → Preview (`PreviewApp`)
+  opened on the editor's live form (a new `start` screen over Home), so every preview of the visitor app shows the
+  Project's main menu (header menu, bottom bar, working burger, kiosk tiles as App settings say), its footer links,
+  search, feedback and the language switcher. The saved content (drafts included) and the menus load when the card
+  opens; until then, or when they cannot be loaded, the form shows alone with a note. Menus, references and stops open
+  the saved content; Back returns to the form; Home leaves it. Maps on the form are still completed from the saved
+  content (D-086).
+- Checked: `vue-tsc -b` clean. Not run: signed in (needs the owner's sign-in), e2e (`editor-preview`,
+  `guide-reference` and `navigation-editor` open this card).
+
+## D-131 (2026-12-09) — Map limits are applied without animation
+
+- Type: fix (owner report: the map in "Preview in app" on Web showed a small blank grey rectangle, no base map, no
+  pins)
+- Decision: `GeoMapCanvas` sets the visitor map's zoom floor and area (D-087, D-092) through the map options and an
+  unanimated zoom and pan, instead of Leaflet's `setMinZoom` / `setMaxBounds`, which animate into the new limits. On a
+  resize (the pop-up opening, Mobile → Web) that animation raced the unanimated refit and left the MapLibre base map
+  shrunk mid-zoom. The view is still kept inside the area after every move, without animation.
+- Checked: `vue-tsc -b` clean. Not checked: the fix in the browser (cause inferred from the screenshot and the
+  Leaflet and MapLibre layer code; the signed-in preview could not be driven from this session).
+
+## D-132 (2026-12-09) — A Place's map shows only the routes that pass through it
+
+- Type: implementation (owner report: "Πεζοπορία στα Ιόνια νησιά" showed on every Place's map in "Preview in app";
+  it belongs to Κέρκυρα only)
+- Spec: silent on which routes a map shows (`03` §9 Route has no Place; `03` §7 maps). Routes have no Place of their
+  own, so the CMS derives it from the stops.
+- Decision: a map that belongs to a Place lists and draws a route only when at least one of its stops is a point of
+  interest placed on that map, or whose Place is that Place or a place inside it (any depth). A map of no Place still
+  shows every route. One rule in `visitorMapItems` (`areaPlaceIds`, `placeWithInside`), used by Preview in app and
+  Visitor app → Preview, the Place editor's map, and the Map editor, so the editors show what visitors will see.
+- Checked: `vue-tsc -b` clean. Not checked signed in.
+
+## D-133 (2026-12-09) — Visitor app → Launch
+
+- Type: implementation (owner request "implement the Launch page, read the specs"; scope chosen by the owner:
+  the status endpoint in the backend first, then this screen; packages and history later)
+- Spec: `12` §3 Launch; `03` §2 (Application status, transition matrix); `07` §14 (readiness); backend D-050.
+- Decision: one screen, title on the left and full width like the others:
+  - a three-step strip with live state: "Fix what blocks you" (done when readiness has no blocking issue), "Set the
+    app LIVE" (done while LIVE), "Generate a package" (later: not available);
+  - Readiness: the blocking issues, then the warnings (six until "Show all N warnings", `12` §3), each with the
+    Resource title, its kind, the language, the plain sentence of `describeIssue`, and a "Fix" link to where it is
+    fixed (`issueLink`). "Recheck" in the head reruns the checks, with "Checked just now";
+  - Application status: the chip, what the status means for visitors, and only the moves allowed from it: Activate
+    (DRAFT), Suspend and Deactivate (LIVE), Resume and Deactivate (SUSPENDED). Activate and Resume are disabled
+    while anything blocks, with "Blocked by N readiness issues" linking to the list; Suspend and Deactivate ask for
+    confirmation, Suspend in red. A `422` on going live reloads readiness, a `409` reloads the status; the menus and
+    content screens reread the settings afterwards;
+  - the status history and Deployment Packages say "not available yet" (G-043). No preview links: the specs
+    removed them (`02` §13), so the Launch subtitle no longer names them;
+  - the Overview's Launch step and its "Fix N problems" next step open Launch.
+- Checked: `vue-tsc -b` clean. Not run signed in; no e2e test yet.
+
+## D-134 (2026-12-09) — The Visitor app Overview is removed
+
+- Type: implementation (owner request: "remove 'overview' page")
+- Supersedes: D-128 and the Overview parts of D-133.
+- Decision: the Overview screen, its sidebar item under Visitor app, its route (`/overview`, which now falls back to
+  the Project's dashboard like any unknown section), `OverviewView.vue` and `workspace/overviewSteps.ts` are removed,
+  and `e2e/screens.spec.ts` no longer visits it. `platform/overview.ts` (content counts) stays: the Dashboard uses it.
+  What the Overview showed is elsewhere: what blocks going live and the status in Launch, the content counts on the
+  Dashboard. `12` §3 lists a "Visitor app overview"; dropping it is the owner's call and is not raised as a spec
+  change.
+- Checked: `vue-tsc -b` clean.
+
+## D-135 (2026-12-09) — Navigation: no "+ Heading" button
+
+- Type: implementation (owner request: remove "+ Heading" from Navigation)
+- Supersedes: the heading button of D-055 and D-129.
+- Decision: the Navigation editor adds links only. The "+ Heading" button and its "Add a heading" dialog are removed.
+  Headings already in a main menu (`GROUP` items) still show, with their labels, indenting, moving and removal, and
+  the visitor app still draws them; the backend still accepts them. `e2e/navigation-editor.spec.ts` makes its
+  heading through the API.
+- Checked: `vue-tsc -b` clean.
+
+## D-136 (2026-12-09) — The preview draws no Feedback link in the footer
+
+- Type: implementation (owner request: remove "Σχόλια" from the preview's footer)
+- Decision: the stand-in visitor app (`PreviewApp`, used by Visitor app → Preview, App settings, Navigation and every
+  "Preview in app") no longer draws the Feedback word in its footer when App settings put feedback there; the footer
+  shows only the footer links of Navigation, and none at all without them. The App settings choice itself is
+  unchanged (`04` §9 `feedback` is still saved); only the stand-in stops drawing it.
+- Checked: `vue-tsc -b` clean.
+
+## D-137 (2026-12-09) — The Translation workspace is part of App settings → Languages
+
+- Type: implementation (owner request: integrate "Translations" into App settings → Languages)
+- Supersedes: the Translations sidebar item of D-021 (the workspace itself is unchanged).
+- Decision: the Languages tab shows the Project's languages, then the Translation workspace under them (heading
+  "Translations": the matrix by language and the side-by-side editor, as before). `TranslationsView.vue` became
+  `components/translations/TranslationWorkspace.vue`, a section instead of a page. The "Translations" item under
+  Visitor app is removed; `/translations` redirects to Languages, and the Dashboard's links open Languages. The
+  workspace starts again when a language is added, removed or made default, so it always translates into the current
+  languages (an unsaved translation is lost then; leaving the page still asks first). The Languages subtitle names
+  both jobs. `12` §3 keeps the Translation workspace as its own screen; moving it is the owner's call and is not
+  raised as a spec change.
+- Checked: `vue-tsc -b` clean.
+
+## D-138 (2026-12-09) — The region home of the "Several sites in one app" styles
+
+- Type: implementation (owner design: the Aegean Network mobile home, the "Κέρκυρα" screen)
+- Decision: with a style of the NETWORK group (`STYLE_GUIDE`; Aegean Network today, any later style in the group, a
+  fine-tuned preset kept by its key: `PreviewTheme.styleKey`, `isNetworkStyle`), a Place opens on a phone as one
+  region of the network (`components/preview/RegionScreen.vue`), in the editors' Preview in app and on the Preview
+  page. Order: the hero edge to edge under a transparent header (solid once scrolled past it), a chip "Place ·
+  parent" and the title over it; count cards; the summary in the heading face and accent colour; the description
+  clamped to three lines with Read more; Photos (one large, one beside it, "All (n)"); points of interest and guides
+  as carousels (guides with a "Guide" badge); routes as rows with duration, distance and stops; events soonest first
+  with a date badge; any visit notes; a glance of the map; "Open map" kept at the foot, opening the full visitor map.
+  The Place's own texts and media come from the model (the live form in the editor); what the region holds comes
+  from the saved content: points of interest of the Place and the places inside it, routes with a stop among them
+  (D-132), guides with a block pointing at one of them or at a place of the region, events of those places. Other
+  styles, other surfaces and other screens are unchanged; the Places, POIs and other screens of the network styles
+  are later slices.
+- Revised the same day to the owner's screenshots: a white round back button and a dark round language chip float over
+  the hero (the bar turns to the page colour once scrolled); counts in the theme's colours; photos as a carousel;
+  point-of-interest cards with their Category; route rows "Route · km · stops" with a chevron; guide cards with
+  "Includes" and what they point at (points, routes, events); events with their venue (point of interest, else
+  place) and time; the map count in the secondary colour; "Open map" after the map instead of pinned; "All (n)" in
+  the gender Greek needs (Όλα, Όλες, Όλοι). Cards in a row keep their own height (the stretched cards came from
+  `block` cancelling `line-clamp`).
+- Then the region's points-of-interest page (owner screenshot), opened from "All (n)" on the region home: an eyebrow
+  "PLACE · n points", the heading, the Categories in a sentence, filter chips "All n" and one per Category with its
+  count, "Showing n of m", and a two-column grid of cards. A "Map" button in the header opens the whole map. Both
+  pages are screens of the preview's stack (`{ kind: "region", placeId, view }`), so the header's back button walks
+  back to the region home; the region screens use the editor's live form when it is the same Place.
+- Then the region's routes page (owner screenshot, 2026-12-10), opened from "All (n)" on the routes: the same eyebrow,
+  heading and Category chips, a fixed line ("Every route passes points of interest of the area"), and full-width
+  cards with the image, the distance on it, the title, and chips for stops and Category; "Map" in the header.
+- Then the region's guides page (owner screenshot, 2026-12-10), opened from "All (n)" on the guides: eyebrow
+  "PLACE · n guides", heading, a fixed line ("Each guide brings together points of interest, routes and events"),
+  and full-width cards with the image and the "Guide" badge, the title, "Includes" and what the guide points at.
+- Then the region's events page (owner screenshot, 2026-12-10), opened from "All (n)" on the events: eyebrow
+  "PLACE · n events", heading, a fixed line ("The coming events of the area, by month"), and every event of the
+  region soonest first (by its next date, else its last) under month headings ("ΙΟΥΝΙΟΣ"; the year added when it
+  is not the current one), each row as on the region home: date badge, title, venue and time, chevron. The owner's
+  line names the place ("στην Κέρκυρα"); a fixed line is used because the article depends on the name.
+- Then the region's photos page (owner screenshot, 2026-12-10), opened from "All (n)" or by tapping a photo on the
+  region home (at that photo): eyebrow "PLACE · n photos", heading, the photo large and edge to edge with previous
+  and next buttons and an "i / n" counter, its caption under it (the Asset's caption in the language, else its title;
+  `PreviewImage.caption`), then "All photos" as a two-column grid where the shown one is ringed. No "Map" button.
+- Checked: `vue-tsc -b` clean; a rendered harness at 390×844 with sample content (hero, counts, carousels, events,
+  map glance, open map). Not checked signed in.
+
+## D-139 (2026-12-10) — An Event date may have a start only
+
+- Type: implementation (owner request: "When creating an event, I want the end date to be an optional field"); the
+  backend change landed first (backend D-051, spec change Q-024 there)
+- Decision: in the Event editor the "Ends" column reads "Ends (optional)"; an empty end saves as `endsAt: null`, and
+  "Set when it ends." is gone ("It must end after it starts." stays when both are set). Without an end a date is a
+  start time only and is over at the end of its start day in the Project timezone (`effectiveEnd` in
+  `platform/events.ts`): the row's "Ended" tag, the list's "next" date. "Add date" and "Repeat weekly" copy a
+  start-only row as start-only. Dates read as the start alone without an end: the list
+  (`formatOccurrence`), the editor's preview, and Preview in app (Dates list).
+- Checked: `vue-tsc -b` clean. Not checked signed in; the running backend needs the rebuild to accept a missing end.
+
+## D-140 (2026-12-10) — The route page of the "Several sites in one app" styles
+
+- Type: implementation (owner design: the route page of Aegean Network, "Πεζοπορία στα Ιόνια Νησιά"; "the app
+  generally supports multiple languages")
+- Decision: on a phone with a NETWORK-group style (D-138), a Route opens on `components/preview/RouteScreen.vue`,
+  in Preview in app (the Route editor's live form) and on the Preview page:
+  - the route's map edge to edge at the top, without controls, the dotted route line, the stops numbered and the
+    first and last lettered in the route colour ("Α"/"Τ" in Greek, "S"/"F" in English; `CanvasMarker.colour`); an
+    indoor route or one without placed stops shows its hero image instead. The app's header floats over it with
+    the round back button, "Open map" (the whole map, interactive) and the language chip;
+  - the page as a sheet over the map's foot: a chip "Route · place" (the place of the first stop), the title,
+    four facts (distance, stops, type, Category; any missing one left out), About (description, else summary),
+    photos, the stops in order with a badge on each thumbnail and "Start / Stop n / Finish · Category", "Before you
+    start" when written, "Included in the guide" (guides with a block pointing at the route, with what each
+    includes), and "Start the route", which walks the stops one at a time (RouteStops, D-095);
+  - the Route's texts, facts and stops come from the model (`PreviewModel.routeId` added); its Category, place and
+    guides from the saved content.
+- Languages: every label is in `strings.ts` for English and Greek (English for any other language, as the rest of
+  the preview); headings of longer texts go through `networkContent.textHeading`, also used now by the region home.
+  Content follows the previewed language with the default-language fallback marked for the author. The general
+  preview screens still show English headings ("Visit", "Before you start") in any language; not changed here.
+- Shared with the region screen: `components/preview/networkContent.ts` (Category names, what a guide includes).
+- Checked: `vue-tsc -b` clean; a rendered harness at 390×844 in Greek and in English (page, scrolled, walk).
+  Not checked signed in.
+
+## D-141 (2026-12-10) — The kiosk of the "Several sites in one app" styles
+
+- Type: implementation (owner design: the kiosk place page and map page of Aegean Network; owner answers the same
+  day: "Other areas" lists the sibling places with a generic label, the Preview page starts on a place chooser that
+  "Home" returns to, detail pages in two columns)
+- Decision: on a KIOSK surface with a NETWORK-group style, PreviewApp hands the screen to
+  `components/preview/kiosk/NetworkKiosk.vue`, with its own shell and stack:
+  - header in the primary colour: a back button on inner screens (not in the owner's images; without it the map
+    page had no way back but Home), the title (the app name; "Place · Map" on the map page), and the Project's
+    languages as pills. On the Preview page a pill switches the preview's language (`language` emit); in an
+    editor's Preview in app the language follows the editor's own switch;
+  - footer: "Home", a hint ("Touch a card to see more", "Touch a result to see it on the map", "Touch it again to
+    open it"), and the screen's button: "Other areas" (place page, when it has siblings), "Clear" (map), "Back";
+  - screens: the place chooser (`KioskChooser`: the top-level places, descending while exactly one has places
+    inside; the siblings for "Other areas", the current one ringed), the place page (`KioskRegion`: hero, four count
+    cards as tabs, the chosen list beside a map glance with "Open map"), the map page (`KioskMap`: tabs by kind with
+    colours and counts, Category chips, points of interest as pins, routes as dotted lines, events as green diamonds
+    at their point of interest or place, its own legend, zoom only, results as cards; the first touch selects and
+    fits the map, the second opens), and the pages of points of interest, routes, guides and events
+    (`KioskDetail`: hero with the kind, then texts, facts, photos, a route's stops with lettered ends and "Start the
+    route", lists and links on the left; on the right the item's map: a pin, a route's line, an event's place, a
+    guide's points and routes);
+  - what a place holds comes from `networkContent.regionContent` (shared with the phone, D-138) through
+    `kiosk/kioskItems.ts`; an event pin kind (`PinKind "event"`, `.ig-pin--event`) is added to the map;
+    `PreviewModel.target` names what a page shows, set by every model builder and editor.
+- Languages: every label in `strings.ts` (English and Greek); section headings through `networkContent.textHeading`,
+  which now covers the model's list headings too ("Dates", "Where", "See also"...). Guide reading time (an English
+  fact) is not shown on the kiosk.
+- Not covered: idle return to Home, kiosk search, the web surface for these styles.
+- Checked: `vue-tsc -b` clean; a rendered harness at 600×1066 (the kiosk card): chooser, place page and its tabs,
+  map page with a chip and a selected result, a point of interest, a route in Greek and English, Back and Home.
+  Not checked signed in.
+
+## D-142 (2026-12-10) — The phone map of the "Several sites in one app" styles
+
+- Type: implementation (owner design "Γ · Χάρτης" in the exported design project "Overview page redesign"; owner:
+  "that's what I want, you did something else", for the mobile)
+- Decision: a region's map on a phone (`RegionMap.vue`, opened from "Open map" and the list pages' "Map") replaces the
+  generic visitor map (D-138): the map fills the screen; the floating header holds back, a search pill ("Search this
+  area", filtering by title, accents ignored) and the language; chips choose what shows (All, Points, Routes, Events,
+  with counts and colour dots); points of interest are pins in the theme's colour, events green pins, routes dotted
+  orange lines; only "My location" stays, above a sheet that names the region, counts the results and lists them
+  ("Point of interest · Beaches", "Route · 10.7 km · 6 stops", "date · venue"), each opening its page. Items come
+  from `kiosk/kioskItems.ts`, shared with the kiosk (D-141).
+- The maps' look follows the design on every network screen (phone map, place page glance, route page, kiosk):
+  `GeoMapCanvas app` draws plain dots with a white rim and routes as thick orange dashes (#D2542D) over a white
+  edge; the colours are fixed by kind as in the design, not taken from the theme: points of interest #4A1FA8,
+  events #1F8A55 (diamonds on the kiosk, dots on the phone), a route's middle stops #5E5848. The CMS's own maps keep
+  their look. `GeoMapCanvas framePadding` keeps the content clear of what floats over a map.
+- The route page's map is as tall as in the design (26em) and runs behind the header, the route framed below the
+  buttons (owner: "the map should get behind").
+- The phone map hides the bottom menu bar, as in the design; "My location" is a purple rounded square.
+- Kiosk map: the legend reads "Points"; the chosen category chip is purple, as in the design.
+- Also: a place or point without coordinate fields no longer breaks the kiosk and phone maps.
+- Checked: `vue-tsc -b` clean; the rendered harness at 390×844: all, routes only, and a search. Not checked signed in.
+
+## D-143 (2026-12-10) — The event page of the "Several sites in one app" styles
+
+- Type: implementation (owner design: the event page on a phone, "Πάσχα στην Κέρκυρα")
+- Decision: with a NETWORK-group style on a phone, an Event opens on its own page (`EventScreen.vue`) under the
+  floating header: the hero edge to edge with "Event · place" and the title; a date card (the next date not yet
+  over and not cancelled, else the last: day, month and year in a purple block, the weekday, date and time, then
+  "until" its end, only the time when it ends the same day); "Other dates" when there are more; About (the summary
+  as a lead, then the description); a booking button when set; Where (the point of interest and place on the right,
+  the location text, a map of the venue with a green diamond and "Open map" to the place's map, D-142); See also
+  (its place, point of interest and route, with image, kind and parent); then photos, audio and video.
+- The page needs the dates as times and the venue, not the English list the generic screen shows: `PreviewModel.event`
+  carries them, from the saved Event and from the Event editor's live form.
+- Also: the glance maps of the place page and the event page fill their boxes (an em height measured against the
+  map's own smaller font left a band), and their credits fit on one line.
+- Checked: `vue-tsc -b` clean; the rendered harness at 390×844 (Greek). Not checked signed in.
+
+## D-144 (2026-12-10) — The route walk of the "Several sites in one app" styles
+
+- Type: implementation (owner: "I want the same design here also. When I start a route")
+- Decision: "Start the route" on the route page (D-140) walks the stops in the page's own look instead of the generic
+  walk (`RouteStops`, which other styles keep): the route's map edge to edge behind the floating header, in the app
+  look (D-142), the current stop's pin ringed and a pin touched jumps to its stop; then a sheet over the map's foot
+  with Close, "Stop n of N" and a bar of one segment per stop (the ends orange), the stop's lettered badge with
+  start / stop n / finish and its Category, its title in the heading face, its image, the route's note for it, its
+  text, "View details" and "Directions", and Previous / Next (Finish on the last) pinned to the foot.
+- The floating header on these screens draws the burger and the header search as round white buttons, like back,
+  instead of the plain ☰ and "SEARCH"; they keep working.
+- Checked: `vue-tsc -b` clean; the rendered harness at 390×844 with the burger menu and header search: the first and
+  second stops. Not checked signed in.
+
+## D-145 (2026-12-10) — The preview organised by theme; the Aegean point-of-interest page
+
+- Type: structure and implementation (owner: "it's very important to organise the themes. This is the aegean theme";
+  owner design: the point-of-interest page on a phone)
+- Decision (structure): each theme with a design of its own has its screens in
+  `src/components/preview/themes/<design>/`, and the registry `themes/index.ts` (`designOf(styleKey)`) names the
+  design a style shows. `PreviewApp` switches the theme's screens on `designOf(...)`, not on the style group, so only
+  Aegean Network (style key `aegean-network`, kept by a fine-tuned preset) gets the Aegean screens; every other style
+  shows the generic preview until it has its own design (Gallery House, from the same design package, will be
+  `themes/gallery-house/`). `isNetworkStyle` is removed.
+  - `themes/aegean/content.ts` (was `preview/networkContent.ts`), `themes/aegean/items.ts` (was
+    `preview/kiosk/kioskItems.ts`: items, `frameOf`, the map colours);
+  - `themes/aegean/mobile/`: RegionScreen, RegionMap, RouteScreen, EventScreen, PoiScreen;
+  - `themes/aegean/kiosk/`: AegeanKiosk (was NetworkKiosk), KioskChooser, KioskRegion, KioskMap, KioskDetail.
+  - The shared preview (`PreviewApp`, `ResourceContent`, `RouteStops`, `DeviceFrame`, `strings.ts`) stays in
+    `preview/`. D-138 to D-144 name the files by their old paths.
+- Decision (page): on a phone, an Aegean point of interest opens on its own page (`PoiScreen.vue`): the hero under
+  the floating header with "Point of interest · place, parent", the title and, for a route's stop, "Stop n on
+  «route»" (the first route holding it, which it opens); About (the summary as a lead, then the description);
+  Photos as a rail with their count, each opening full screen (previous / next, its caption, Close); On the map
+  (the point alone, as a purple teardrop with its name, `PinKind "drop"`; owner: "just the poi, and not any route";
+  "Open map" to the place's map); On these routes ("Route · 10.7 km · stop 1 of
+  3"); Where (its place); then "When you are there", Accessibility, audio and video. `PreviewModel.poi` carries its
+  place, Category and position, from the saved point and the editor's live form.
+- Owner: "the letters of the descriptions should not be bold, only the headers": on every Aegean screen the summary
+  lead (place, event, point of interest, kiosk pages) and a stop's note in the walk are regular weight, still in the
+  heading face and larger; headings, titles and names stay bold.
+- Checked: `vue-tsc -b` clean; the rendered harness: the point-of-interest page (390×844, Greek), the phone map and
+  the kiosk after the move, and the generic preview with `gallery-house`. Not checked signed in.
+
+## D-146 (2026-12-10) — The burger menu as a full screen in the theme's colour
+
+- Type: implementation (owner: "when I select it, elements of the screen that should be hidden appear behind it";
+  "change the colour of the menu to a blue background")
+- Decision: the visitor app's burger menu (`04` §11 `mobileMenu: BURGER`) opens over the whole app instead of as a
+  panel under the header: the theme's main colour (Aegean Network's dark blue) with its contrasting text, the app's
+  logo and name with a round Close (Esc too), then Home and the PRIMARY Navigation one below the other, thin light
+  rules between them, a heading's entries indented under it, the current screen marked. Nothing of the screen
+  behind shows, the floating header's buttons included. It is the shell's menu, so every style gets it.
+- Checked: `vue-tsc -b` clean; the rendered harness at 390×844 with the burger menu, over the Aegean route page:
+  opened and closed. Not checked signed in.
+
+## D-147 (2026-12-10) — Search only on a region's home, within the region
+
+- Type: implementation (owner: "the search bar will appear only on the home page of each region, and it will search
+  only for entities within that place; remove it from everywhere else")
+- Decision: on a phone with the Aegean theme the shell's header search (`04` §11 `search: HEADER`) is not shown on any
+  screen. A region's home has a search bar in its floating header, between back (and the menu) and the language;
+  what is typed replaces the home with `RegionSearch.vue`: the region's title, the count, and its points of interest,
+  routes, guides and events whose title matches (accents and case ignored, the same items as the region's lists and
+  map, `themes/aegean/items.ts`), each opening its page; "No results." when none. Clearing it brings the home back;
+  leaving the home clears it. The region map keeps its own search pill, part of its design (D-142), which filters
+  the map.
+- Other styles keep the shell's header search.
+- Checked: `vue-tsc -b` clean; the rendered harness at 390×844 with header search on: the home, a search with two
+  results and one with none, a result opened (no search on the route page). Not checked signed in.
+
+
+## D-148 (2026-12-11) — The Aegean theme on the web
+
+- Type: implementation (owner: "can you now design the web?", with the design package's artboards "Κέρκυρα — web" and
+  "Χάρτης — web"; asked how far to go, the owner chose all web pages)
+- Decision: a WEB surface with the Aegean theme shows its own pages, in `themes/aegean/web/`:
+  - the place page (`WebRegion.vue`), to the design: breadcrumb, the title with "Place · parent" and "Open map", four
+    counts that scroll to their sections, a large photo and a second with "All photos (n)", the tab row, About beside
+    the map, then Guides (two a row), Routes (three), Points of interest (four, up to eight) and Events (three), each
+    with "All (n) ›";
+  - the map (`WebMap.vue`), to the design: the filters and results on the left (search within the place, the kind
+    chips with counts, the Category select, cards with the coloured kind; "Nothing matches these filters." with "Clear
+    filters"), the map at full height on the right; what the filters leave out stays in place, faint (a new `faded`
+    state on map pins and routes); a chosen result grows and gets a card with "Details" and "Close"; zoom and "My
+    location" as rounded squares, the legend at the bottom left;
+  - pages designed to match, as no artboards exist for them: the "All (n)" lists (`WebList.vue`, Category chips for
+    points and routes, a photo grid), and the point of interest, route, event and guide pages (`WebPoi`, `WebRoute`,
+    `WebEvent`, `WebGuide`): the same head, the same photos, then the page's texts on the left and its map and
+    related items in a column on the right. The route has no walk on the web; its stops are listed in order.
+  - the shell's web header takes the design's look: the serif wordmark (the place's name on its map), the PRIMARY
+    links light on the dark bar with the current one underlined in lilac, an outlined language pill. No header search
+    (D-147).
+- The phone and web pages share their data: `themes/aegean/cards.ts` (a region's cards, the breadcrumb) and
+  `usePoiPage`, `useRoutePage`, `useEventPage` (moved out of the phone screens unchanged); the photo viewer is
+  `themes/aegean/PhotoViewer.vue`. `ResourceContent` gained `bare` (only the blocks), so a theme page's media no longer
+  shows "No title".
+- Checked: `vue-tsc -b` clean; a rendered harness of the web card (1024×700): the place page top to bottom, the photo
+  viewer, the map (all, routes only, a Category, a chosen result, nothing found), the lists, and the point of interest,
+  route, event and guide pages; the phone and kiosk once each. Not checked signed in.
+
+## D-149 (2026-12-14) — The Gallery House home on the phone
+
+- Type: implementation (owner: "that's the main page of the gallery theme, on the mobile. Can you implement it?",
+  with the package's artboard `GHMobile.dc.html`; asked, the owner chose the design's fixed tabs, only the home this
+  round, and "add opening hours")
+- Decision: a phone with the Gallery House style (`gallery-house`, now in the theme registry as `gallery`) opens on
+  the museum's home, `themes/gallery/mobile/GalleryHome.vue`, to the design:
+  - the museum is the indoor Place the app opens on when it is a BUILDING, else the first top-level BUILDING; its
+    floors are the FLOOR places under it, its rooms the ROOM places inside it, its exhibits the points of interest in
+    it, and its guides, routes and events those that point at them (`themes/gallery/content.ts`);
+  - the hero (wordmark and language over the near-black band with the museum's hero faint behind; "Museum · n
+    floors · n rooms"; the title and summary), "Scan an exhibit" and "or type the exhibit's code", four counts that
+    lead to their sections, About, the floor plan with a chip per floor and the exhibits placed on it, Guides and
+    the Collection as rails, Routes (exhibits, minutes, "Rooms 1–4", "With audio" when the route or a stop has an
+    audio asset) and Events as rows; "All (n)" opens today's lists;
+  - the design's fixed tabs on every screen of the Gallery phone: Home, Collection, the raised Scan, Floor plan (the
+    first floor with a plan), Routes, in place of the shell's bar and burger;
+  - Scan and the code open a sheet: the preview has no camera, so it says where the app's camera opens; an exhibit's
+    code (`03` §6) opens it, an unknown code says so.
+- The preview data now includes the floor plans (`listFloorPlans`).
+- Opening hours have nowhere to live (G-044); Q-013 proposes structured weekly hours on an indoor Place. The line
+  stays out until then.
+- The other pages (collection, plan, guides, guide, exhibit) stay generic until their designs are built.
+- Checked: `vue-tsc -b` clean; a rendered harness at 390×844 (a museum, two floors, four rooms, six exhibits with
+  codes, two floor plans, routes with audio, guides, events): the page top to bottom against the design, the floor
+  switch, the code sheet with an unknown and a known code, each tab; the Aegean phone unchanged. Not checked signed
+  in.
+
+## D-150 (2026-12-14) — The Gallery House floor plan on the phone
+
+- Type: implementation (owner: "that's the floor plan", with the package's artboard `GHPlanMobile.dc.html`)
+- Decision: on a Gallery House phone, the Floor plan tab, the home's "Open ›" and its plan lead to a new screen,
+  `themes/gallery/mobile/GalleryPlan.vue` (screen kind `plan`), to the design:
+  - back, "Floor plan" in the heading face and the language; a button per floor with its rooms ("Rooms 1–2"); the
+    kind chips (All, Exhibits, Routes, Events, only those the floor has);
+  - the floor's plan image with the exhibits as purple dots, the routes as orange dashes through their stops placed
+    on it, the events as green diamonds (at their placed exhibit, just beside its dot, or at their placed room);
+    what the chips or the chosen room leave out fades;
+  - a chosen exhibit's card over the plan's foot: its image, title, room and Category, "Listen" when it has audio
+    (else "Details"), either opening the exhibit, and "Close";
+  - only the list under the plan scrolls: the floor's rooms ("Room 1 · Figurines", n exhibits; the theme is the
+    Category most of its exhibits share), the routes that pass it and its events; a chosen room shows its exhibits
+    under a back button, each choosing itself on the plan.
+- Data: `floorPlanOf` in `themes/gallery/content.ts`, from the floor's Floor Plan (`03` §8) and its positions.
+  `roomsLine` now writes neighbouring rooms as a range ("Rooms 1–2"), as the design does.
+- Not as designed (G-045): plans have no room outlines, so rooms are chosen from the list or at their point; there
+  are no service points, so no "Υπηρεσίες" chip.
+- Checked: `vue-tsc -b` clean; the rendered gallery harness at 390×844: from the tab and from the home, both floors,
+  each chip, a room, an exhibit with and without audio, opening it, back home; the home unchanged but for "Rooms
+  1–2". Not checked signed in.
+
+## D-151 (2026-12-14) — The Gallery House guides list on the phone
+
+- Type: implementation (owner design `GHGuidesMobile.dc.html`, "οδηγοί (κινητό)")
+- Decision: on a Gallery House phone the list of guides (the home's "All (n)") is
+  `themes/gallery/mobile/GalleryGuides.vue`, to the design: back and the language; the wordmark and "n guides" as
+  an eyebrow, "Guides" in the heading face and a line on what a guide is; a card per museum guide with its hero image
+  (else a lavender tile with a book), the "Guide" chip, "≈ n′" from its estimated reading time, its title, summary,
+  "Includes" and the exhibit, route and event counts. A card opens the guide (the generic page until its own
+  design). The guides are those of `museumContent`, now with their summary and minutes.
+- Not as designed (G-046): guides have no audience, so the line before the time is left out.
+- Checked: `vue-tsc -b` clean; the gallery harness at 390×844: from the home, scrolled, opening a guide, back twice
+  to the home. Not checked signed in.
+
+## D-152 (2026-12-14) — The Gallery House guide page on the phone
+
+- Type: implementation (owner design `GHGuideMobile.dc.html`, "οδηγός (κινητό)")
+- Decision: on a Gallery House phone a guide (from a card, or when the app opens on it) is
+  `themes/gallery/mobile/GalleryGuide.vue`, to the design:
+  - a 400-high hero (the guide's image, else a lavender tile with a book) darkened at the foot, with back and the
+    language on top and "Guide · ≈ n′" and the title at the foot;
+  - "Start the guide": its first route, else its first exhibit;
+  - "Includes" with its counts, the summary as the introduction;
+  - its route rows, a two-column grid of its exhibits ("6 of 12", then "All the guide's exhibits (12) ›" shows the
+    rest in place) and its events;
+  - "Where in the museum": each floor holding its exhibits, with that floor's plan, the guide's exhibits as dots and
+    the others faint; a plan opens the floor plan (D-150) on that floor.
+- The guide's own TEXT blocks follow the introduction (through `ResourceContent`). The design has no place for them,
+  but they are the guide's content.
+- Data: `guideContent` in `themes/gallery/content.ts`, from the guide's REFERENCE blocks in their order, reusing
+  `museumContent`'s rows and `floorPlanOf`.
+- Not as designed: the audience in the chip (G-046). Per-room counts drawn inside room shapes need room outlines
+  (G-045), so the dots show the guide's exhibits instead.
+- Checked: `vue-tsc -b` clean; the gallery harness at 390×844: top, scrolled, all exhibits, a plan to the floor
+  plan and back, start to the route. Not checked signed in.
+
+## D-153 (2026-12-14) — The Gallery House collection on the phone
+
+- Type: implementation (owner design `GHCollectionMobile.dc.html`, "συλλογή (κινητό)")
+- Decision: on a Gallery House phone the list of points of interest (the Collection tab, the home's "All (n)") is
+  `themes/gallery/mobile/GalleryCollection.vue`, to the design:
+  - back and the language; the wordmark and "n exhibits", then "Collection";
+  - search by name or code, with the QR button opening the code sheet;
+  - the room chips ("All rooms", "Room 1 · Figurines", only rooms holding exhibits) and the Category chips;
+  - "Showing n of m exhibits" (m: the room's, or the museum's);
+  - a two-column grid of exhibits with their code badge, title, and room · Category, twelve at a time with "More
+    exhibits";
+  - "No exhibit matches these filters." with "Clear filters".
+- Data: `museumContent`'s exhibit rows now carry the code and the Category; the rooms come from `floorPlanOf`.
+- Not as designed (G-047): no material or period, so the second row is Categories, and the card has no material and
+  period line.
+- Checked: `vue-tsc -b` clean; the gallery harness at 390×844, with 14 exhibits: from the tab, more, a room then a
+  Category (no match), clear, a search by code, opening an exhibit, the QR button. Not checked signed in.
+
+## D-154 (2026-12-14) — The Gallery House exhibit page on the phone
+
+- Type: implementation (owner design `GHObjectMobile.dc.html`, "έκθεμα (κινητό)")
+- Decision: on a Gallery House phone one of the museum's points of interest is
+  `themes/gallery/mobile/GalleryExhibit.vue`, to the design:
+  - a 420-high image on beige with back and the language; at its foot "Scanned · code" in green when it was opened
+    from the code sheet (the detail screen's note), else its code;
+  - the title and "Room · Category";
+  - its narration (`AUDIO_NARRATION`) as a black player: play and pause, "Audio description · language", the time,
+    and a bar that seeks;
+  - the summary as the serif lead, the description, then any instructions and accessibility notes;
+  - "Next on the route · route": the next stop after it on the first route that goes on from it;
+  - "Details" (code, and room · Category · floor);
+  - "Where it is": its floor's plan with its dot ringed, "Floor plan ›" to the floor plan (D-150) on that floor;
+  - "In the same room": the room's other exhibits, two to a row, scrolling sideways.
+- Data: `exhibitContent` in `themes/gallery/content.ts`; the texts and media through `usePoiPage`, as on the
+  Aegean phone.
+- Not as designed (G-047): no period or material in the line or the details.
+- Checked: `vue-tsc -b` clean; the gallery harness at 390×844: from the collection, scrolled, "Floor plan ›", by
+  code (the green chip), the narration playing (a local test file; its time advanced). Not checked signed in.
+
+## D-155 (2026-12-14) — The Gallery House web pages
+
+- Type: implementation (owner: "now the web"; the package's `GHWeb`, `GHPlanWeb`, `GHGuidesWeb`, `GHGuideWeb`,
+  `GHCollectionWeb` and `GHObjectWeb` artboards)
+- Decision: on the WEB surface with the Gallery House theme, the museum's screens are `themes/gallery/web/`, to the
+  designs, with a shared look in `web.css` (`gw-`):
+  - `GalleryWebHeader`, on every screen in place of the generic header: the wordmark, the design's fixed links (Home,
+    Collection, Routes, Visit: the floor plan), the Project's languages as pills;
+  - a black footer with the wordmark and the app's FOOTER links (the design's "Hours · Tickets …");
+  - `GalleryWebHome`: the two-part hero with "The collection" and the first route with audio, the counts, About with
+    the phone card beside the floor plan, guides, routes, the collection and events;
+  - `GalleryWebPlan`: the panel (crumbs, floors, kind chips, the list) beside the plan, with zoom, a legend and a
+    chosen exhibit's card;
+  - `GalleryWebGuides` and `GalleryWebGuide`: the wide guide cards, then the guide's card with "Start the guide" and
+    the phone hint, its own text, its route and events beside where its exhibits are, and its exhibits, eight at first;
+  - `GalleryWebCollection`: crumbs, "n exhibits in m rooms and f floors", "See on the floor plan", the filter card
+    (search, rooms, Categories), four across, twelve at a time;
+  - `GalleryWebExhibit`: the image with its code beside the room line, title, narration, texts, details and the next
+    stop on a route; then where it is beside the same room.
+- Shared with the phone, so one logic serves both: `usePlanState`, `useCollection`, `NarrationPlayer` and `PlanImage`
+  (extracted from the phone screens, which look as before).
+- Routes and a route have no web artboard: they open today's generic pages under the Gallery header.
+- Not as designed, as on the phone: the hours (Q-013), room shapes and services (G-045), the audience (G-046), the
+  material and period (G-047).
+- Checked: `vue-tsc -b` clean; the new harness `test-results/fit/gallery-web.html` on the WEB card: every page, the
+  links, plan zoom, room and exhibit card, collection search, the player, the guide, Routes, English; the phone
+  plan, collection and exhibit rerun unchanged. Not checked signed in.
+
+## D-156 (2026-12-16) — The Languages tab shows a translation overview, not an editor
+
+- Type: implementation (owner design: the App settings → Languages screenshot; "if the user wants to change
+  something, they should navigate to the corresponding pages via this page")
+- Supersedes: the side-by-side editor of D-021 and D-137 on this tab.
+- Decision: `components/translations/TranslationWorkspace.vue` is read only: a source → target language picker and
+  title search; state tiles (All items, Missing, Partial, Translated) counting the target language; kind chips with
+  counts; a table of Resource, Type, Status, the default language's filled fields (n of m with a bar), the target
+  language's state badge, and Open, which goes to the item's own editor. The tiles count within the chosen kind, the
+  chips within the chosen state. The table scrolls inside its box and takes the rest of the window height.
+- Lost with the editor, not yet elsewhere: "Translate with MuseMind" and marking AI output reviewed (D-026, D-027),
+  the "Unreviewed AI output" filter, "Next missing", and editing Route stop and Guide block texts and media texts by
+  language outside their editors. `platform/ai.ts` and the per-language `platform/translations.ts` calls stay.
+- Checked: `vue-tsc -b`. Not checked signed in.
+
+## D-157 (2026-12-18) — Create a Project: how visitors explore it, then how the app looks
+
+- Type: implementation (owner design: four screenshots of "Create a Project · Step 2 of 3", the cards and their
+  "See examples" dialogs; "I want the bar to look like this at the top of all the tabs")
+- Supersedes: in part D-124 (Template and style on one step; surface chips and "Not included" on the Template cards;
+  the full Home Page on each style card) and the languages and surfaces step of D-071.
+- Decision: step 2 holds the Template choice only, titled "How will visitors explore it?". The three Templates are
+  offered as Museum or site, Open area and Area with sites (`components/create-project/templateGuide.ts`, keyed by the
+  Template key's family; an unknown Template shows its own name and description). Each card is one radio with an
+  icon, a description, what sets it apart, "Also:", the Categories it starts with (from `GET /templates`), and "See
+  examples", which opens an `AppDialog` (new optional `eyebrow` and `closeButton`) with four kinds of place and
+  "Choose …". The foot reads "Selected: …", with Back beside Continue on the right on every step. The head of every
+  step is the design's: a dark "Create a Project · Step n of 3" and three slim segments.
+- Step 3 (owner design: "How should the app look?", the last screen) is the style only: filter chips and compact style
+  cards (a swatch, the name, what it is best for) on the left; on the right a preview of the Home Page in the chosen
+  style (`StylePreviewDevice.vue`) on the surfaces the Template runs on (Mobile, Web, Kiosk tabs), with search when
+  the Template has it and the language button when the Project has more than one language. The foot reads "Style: …"
+  and the action is "Create project", which initializes. `StyleHomePreview.vue` is removed.
+- Languages and surfaces are no longer chosen here: initialization sends the Template's proposed languages and its
+  surfaces (or those a resumed Project already has); both change later in App settings.
+- Not as designed: Area with sites shows no "Starts with the Categories" line, because the multi-region Template
+  ships no Categories (the design lists Highlights, Viewpoints, Easy walks).
+- Checked: `vue-tsc -b` clean; `e2e/create-project.spec.ts` updated, not run. Not checked signed in.

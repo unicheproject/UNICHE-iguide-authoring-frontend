@@ -313,7 +313,7 @@ const preview = computed<PreviewModel | null>(() => {
     ], codes),
     ...mediaBlocks(form.media, assets.value, codes),
   ];
-  return { kindLabel: "Route", language, fallbackName, title: textIn(form.translations, "title", codes), blocks };
+  return { kindLabel: "Route", routeId: props.routeId, target: { type: "ROUTE", id: props.routeId }, language, fallbackName, title: textIn(form.translations, "title", codes), blocks };
 });
 
 function stopError(index: number): string | undefined {

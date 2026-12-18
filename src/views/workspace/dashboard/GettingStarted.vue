@@ -104,7 +104,7 @@ const next = computed(() => steps.value.findIndex((s) => !s.done && !s.unavailab
         <RouterLink
           v-else-if="step.to && !step.unavailable"
           :to="step.to"
-          class="mt-1.5 shrink-0 text-xs font-bold uppercase tracking-[0.06em] text-primary no-underline hover:underline"
+          class="mt-1.5 shrink-0 text-xs font-bold uppercase tracking-[0.06em] text-primary no-underline hover:opacity-75"
         >
           {{ step.done ? "Open" : "Go" }}<span class="sr-only"> to {{ step.title }}</span>
         </RouterLink>

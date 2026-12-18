@@ -516,7 +516,7 @@ const readinessAnnouncement = computed(() => {
                       </span>
                       <button
                         type="button"
-                        class="mt-0.5 shrink-0 text-xs font-bold uppercase tracking-[0.06em] text-primary hover:underline"
+                        class="mt-0.5 shrink-0 text-xs font-bold uppercase tracking-[0.06em] text-primary hover:opacity-75"
                         @click="fixIssue(issue.path, issue.languageCode)"
                       >
                         Fix<span class="sr-only"> {{ describeIssue(issue) }}</span>
@@ -566,7 +566,7 @@ const readinessAnnouncement = computed(() => {
                 <RouterLink
                   v-if="referenceLink?.(r)"
                   :to="referenceLink(r)!"
-                  class="text-primary no-underline hover:underline"
+                  class="text-primary no-underline hover:opacity-75"
                 >
                   {{ r.title }}
                 </RouterLink>

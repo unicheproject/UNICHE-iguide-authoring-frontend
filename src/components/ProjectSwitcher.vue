@@ -93,7 +93,7 @@ watch(() => route.fullPath, () => {
           <p v-if="projectsState.error?.requestId" class="mt-0.5 font-mono text-2xs text-muted-foreground">
             Request id {{ projectsState.error.requestId }}
           </p>
-          <button type="button" class="mt-2 text-xs font-bold text-primary hover:underline" @click="loadProjects()">
+          <button type="button" class="mt-2 text-xs font-bold text-primary hover:opacity-75" @click="loadProjects()">
             Try again
           </button>
         </div>

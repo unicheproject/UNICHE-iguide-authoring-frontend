@@ -372,7 +372,7 @@ function errorAt(prefix: string): string | undefined {
               <RouterLink
                 v-if="p.resourceType === 'POI'"
                 :to="{ name: 'poi-editor', params: { projectId, poiId: p.resourceId } }"
-                class="text-2xs font-bold text-primary no-underline hover:underline"
+                class="text-2xs font-bold text-primary no-underline hover:opacity-75"
               >
                 Edit<span class="sr-only"> {{ title(p.resourceType, p.resourceId) }}</span>
               </RouterLink>

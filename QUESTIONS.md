@@ -158,3 +158,16 @@ None. Backend dependencies are tracked in PLAN.md and the backend's PLAN.md.
   or map in place, and one Save covers both; the Maps and Floor Plans editors remain only for ones attached to no
   area. `03` §5: the types offered to authors are these four (the others stay valid, shown as Place).
 - Consequence until resolved: the CMS works as D-113 to D-115 record.
+
+### Q-013 — Opening hours of an indoor Place
+
+- Kind: spec-change-request
+- Source: owner, 2026-12-14 ("add opening hours"), for the Gallery House home's "Ανοιχτά σήμερα 10:00–17:00"
+  (owner design, DECISIONS.md D-149); GAPS.md G-044.
+- Today the specs leave opening hours to Custom Entries (MOCKUP_PROMPTS D-06, "Structured content the core model
+  does not cover, such as artists or opening hours"), which neither the backend nor the CMS has.
+- Proposed text for `03` §5 (Place): an indoor Place (BUILDING) may carry **opening hours**: for each weekday,
+  closed or one or more opening intervals (local time, in the Project's timezone), plus dated exceptions (closed,
+  or other hours, with an optional note per language). The visitor app shows "Open today" with today's hours, or
+  "Closed today", worked out from them. Structured rather than free text, so the app can tell open from closed.
+- Consequence until resolved: the Gallery House home leaves the line out.

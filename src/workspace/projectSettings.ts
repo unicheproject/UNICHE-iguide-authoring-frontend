@@ -11,6 +11,14 @@ import { fetchSettings, type Capability, type ProjectSettings } from "@/platform
 
 const TTL = 30_000;
 const cache = new Map<string, { at: number; settings: Promise<ProjectSettings | null> }>();
+/** Raised when App settings saved the settings, so the menu and the content screens read them again. */
+const revision = ref(0);
+
+/** Drops the cached settings of a Project after they changed, and reloads them wherever they are used. */
+export function forgetProjectSettings(projectId: string): void {
+  cache.delete(projectId);
+  revision.value++;
+}
 
 export function loadProjectSettings(projectId: string): Promise<ProjectSettings | null> {
   const hit = cache.get(projectId);
@@ -27,9 +35,9 @@ export function loadProjectSettings(projectId: string): Promise<ProjectSettings 
 export function useProjectSettings(projectId: Ref<string | null | undefined>): Ref<ProjectSettings | null> {
   const settings = ref<ProjectSettings | null>(null);
   watch(
-    projectId,
-    async (id) => {
-      settings.value = null;
+    [projectId, revision],
+    async ([id], previous) => {
+      if (!previous || previous[0] !== id) settings.value = null;
       if (!id) return;
       const loaded = await loadProjectSettings(id);
       if (projectId.value === id) settings.value = loaded;

@@ -13,7 +13,13 @@ import type { FactIcon, PreviewModel, PreviewTarget, PreviewText } from "@/works
 import RouteStops from "./RouteStops.vue";
 import { previewStrings } from "./strings";
 
-const props = defineProps<{ model: PreviewModel; wide: boolean; navigable?: boolean }>();
+const props = defineProps<{
+  model: PreviewModel;
+  wide: boolean;
+  navigable?: boolean;
+  /** Only the blocks, without the title or the page's padding: part of a theme's own page (D-148). */
+  bare?: boolean;
+}>();
 const emit = defineEmits<{ open: [target: PreviewTarget] }>();
 
 const languageName = computed(() => props.model.language?.displayName ?? "this language");
@@ -40,7 +46,7 @@ const FACT_ICONS: Record<FactIcon, Component> = {
   loop: Repeat,
 };
 const padding = computed(() =>
-  props.wide ? "mx-auto w-full max-w-[48em] px-[calc(2em*var(--t-space))] py-[calc(1.6em*var(--t-space))]" : "p-[calc(1.1em*var(--t-space))]",
+  props.bare ? "" : props.wide ? "mx-auto w-full max-w-[48em] px-[calc(2em*var(--t-space))] py-[calc(1.6em*var(--t-space))]" : "p-[calc(1.1em*var(--t-space))]",
 );
 
 /** Where only the pins are known (the Place editor), each pin becomes a list item of its kind. */
@@ -99,7 +105,7 @@ function openItem(item: VisitorMapItem) {
       :class="wide ? 'max-h-[26em]' : 'max-h-[15em]'"
     />
 
-    <div>
+    <div v-if="!bare">
       <h1 v-if="model.title" class="text-[1.7em] font-extrabold leading-tight [font-family:var(--t-heading)]" :class="{ missing: model.title.missing }">
         {{ model.title.text }}
       </h1>

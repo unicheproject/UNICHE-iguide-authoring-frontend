@@ -237,7 +237,7 @@ const reorder = useReorder<Category>({
                   </span>
                   <RouterLink
                     :to="{ name: 'category-editor', params: { projectId, categoryId: category.id } }"
-                    class="truncate text-sm font-semibold no-underline hover:underline"
+                    class="truncate text-sm font-semibold no-underline hover:text-primary"
                     :class="category.status === 'ARCHIVED' ? 'text-muted-foreground' : 'text-foreground'"
                   >
                     {{ name(category) }}

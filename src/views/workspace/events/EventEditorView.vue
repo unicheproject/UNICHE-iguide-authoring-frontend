@@ -18,6 +18,7 @@ import {
   fromLocalInput,
   OCCURRENCE_STATUSES,
   shiftLocal,
+  effectiveEnd,
   toLocalInput,
   updateEvent,
   type CmsEvent,
@@ -119,7 +120,16 @@ const preview = computed<PreviewModel | null>(() => {
     ...(form.bookingUrl.trim() ? [{ type: "link" as const, label: "Book", url: form.bookingUrl.trim() }] : []),
     ...mediaBlocks(form.media, assets.value, codes),
   ];
-  return { kindLabel: "Event", language, fallbackName, title: textIn(form.translations, "title", codes), blocks };
+  const event = {
+    occurrences: form.occurrences.flatMap((o) => {
+      const startsAt = fromLocalInput(o.startsAt, timeZone.value);
+      return startsAt ? [{ startsAt, endsAt: fromLocalInput(o.endsAt, timeZone.value) || null, status: o.status }] : [];
+    }),
+    placeId: form.placeId || null,
+    poiId: form.poiId || null,
+    routeId: form.routeId || null,
+  };
+  return { kindLabel: "Event", target: { type: "EVENT", id: props.eventId }, event, language, fallbackName, title: textIn(form.translations, "title", codes), blocks };
 });
 
 let keyCounter = 0;
@@ -153,7 +163,8 @@ function input(): Omit<UpdateEventInput, "version"> {
     occurrences: form.occurrences.map((o) => ({
       id: o.id,
       startsAt: fromLocalInput(o.startsAt, timeZone.value)!,
-      endsAt: fromLocalInput(o.endsAt, timeZone.value)!,
+      // Empty means a start time only (D-139).
+      endsAt: fromLocalInput(o.endsAt, timeZone.value),
       status: o.status,
     })),
     media: form.media.map((m) => ({ ...m })),
@@ -218,7 +229,7 @@ const editor = useResourceEditor<CmsEvent>({
       key: `o-${++keyCounter}`,
       id: o.id,
       startsAt: toLocalInput(o.startsAt, timeZone.value),
-      endsAt: toLocalInput(o.endsAt, timeZone.value),
+      endsAt: o.endsAt ? toLocalInput(o.endsAt, timeZone.value) : "",
       status: o.status,
     }));
     form.media = event.media.map((m) => ({ ...m }));
@@ -235,7 +246,6 @@ const editor = useResourceEditor<CmsEvent>({
       const start = fromLocalInput(o.startsAt, timeZone.value);
       const end = fromLocalInput(o.endsAt, timeZone.value);
       if (!start) found[`occurrences[${i}].startsAt`] = "Set when it starts.";
-      if (!end) found[`occurrences[${i}].endsAt`] = "Set when it ends.";
       if (start && end && Date.parse(end) <= Date.parse(start)) found[`occurrences[${i}].endsAt`] = "It must end after it starts.";
     });
     return found;
@@ -289,8 +299,9 @@ const routeChoices = computed(() => choices(routes.value, form.routeId, (r) => r
 
 const now = Date.now();
 
+/** Over: past its end, or past its start day when it has no end (D-139). */
 function ended(o: OccurrenceForm): boolean {
-  const end = fromLocalInput(o.endsAt, timeZone.value);
+  const end = effectiveEnd(fromLocalInput(o.startsAt, timeZone.value), fromLocalInput(o.endsAt, timeZone.value), timeZone.value);
   return !!end && Date.parse(end) < now;
 }
 
@@ -304,10 +315,11 @@ async function addOccurrence(repeatWeekly = false) {
   const last = form.occurrences[form.occurrences.length - 1];
   let startsAt: string;
   let endsAt: string;
-  if (last && last.startsAt && last.endsAt) {
+  if (last && last.startsAt) {
     const days = repeatWeekly ? 7 : 1;
     startsAt = shiftLocal(last.startsAt, days);
-    endsAt = shiftLocal(last.endsAt, days);
+    // A start-only date repeats as one.
+    endsAt = last.endsAt ? shiftLocal(last.endsAt, days) : "";
   } else {
     // Tomorrow 10:00 to 11:00 in the Project timezone.
     const tomorrow = shiftLocal(toLocalInput(new Date().toISOString(), timeZone.value), 1).slice(0, 10);
@@ -385,7 +397,7 @@ const translationRows = computed(() => translationStatus(languages.value, 3, (co
           <thead>
             <tr>
               <th id="occ-h-starts" class="th px-5">Starts</th>
-              <th id="occ-h-ends" class="th px-3">Ends</th>
+              <th id="occ-h-ends" class="th px-3">Ends <span class="font-normal normal-case text-muted-foreground">(optional)</span></th>
               <th id="occ-h-status" class="th px-3">Status</th>
               <th class="th px-5"><span class="sr-only">Actions</span></th>
             </tr>

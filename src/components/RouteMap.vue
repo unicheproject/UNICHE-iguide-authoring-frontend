@@ -128,7 +128,7 @@ const schematicLine = computed(() => {
           <span v-if="placeMap.placeTitle" class="text-muted-foreground">Map of {{ placeMap.placeTitle }}</span>
           <RouterLink
             :to="{ name: 'map-editor', params: { projectId, mapId: placeMap.id } }"
-            class="ml-auto font-bold text-primary underline-offset-4 hover:underline"
+            class="ml-auto font-bold text-primary underline-offset-4 hover:opacity-75"
           >
             Open map
           </RouterLink>

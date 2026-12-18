@@ -4,8 +4,10 @@ import { expectNoAxeViolations } from "./support/a11y.ts";
 /*
  * Create a Project as a step bar (`12` §4, DECISIONS.md D-071): one step on screen at a time, the bar marks the
  * current step, focus moves to each new step's heading, Back returns to the previous step, and step 1 can still be
- * edited once the Catalogue holds the Project (D-074). Step 2 asks for the kind of place first, each Template card
- * saying what it builds, then the look, with filter chips over the style cards (D-124). Each step passes axe.
+ * edited once the Catalogue holds the Project (D-074). Step 2 asks how visitors explore the place, one Template card
+ * each with its examples; step 3 is the look, with filter chips over the style cards and a preview of the Home Page
+ * on each surface; the Template's languages and surfaces are sent as they are (owner design 2026-12-18). Each step
+ * passes axe.
  */
 test("Create a Project: step bar forward, back, and initialize", async ({ page }) => {
   const run = `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
@@ -14,7 +16,7 @@ test("Create a Project: step bar forward, back, and initialize", async ({ page }
   await page.goto("/projects/new");
   const steps = page.getByRole("navigation", { name: "Steps" });
   await expect(steps.locator("[aria-current=step]")).toContainText("Create the Project");
-  await expect(steps.getByRole("button", { name: /Template and style/ })).toBeDisabled();
+  await expect(steps.getByRole("button", { name: /How visitors explore it/ })).toBeDisabled();
   await expectNoAxeViolations(page, "Create a Project, step 1");
 
   await page.getByLabel("Project name").fill(name);
@@ -25,20 +27,29 @@ test("Create a Project: step bar forward, back, and initialize", async ({ page }
   await expect(page.getByText(/^\s*272 left\s*$/)).toBeVisible();
   await page.getByRole("button", { name: /Create Project/ }).click();
 
-  const step2 = page.getByRole("heading", { level: 2, name: "What kind of place is it?" });
+  const step2 = page.getByRole("heading", { level: 2, name: "How will visitors explore it?" });
   await expect(step2).toBeFocused();
-  await expect(steps.locator("[aria-current=step]")).toContainText("Template and style");
-  await expect(steps.getByRole("button", { name: /Languages and surfaces/ })).toBeDisabled();
+  await expect(steps.locator("[aria-current=step]")).toContainText("How visitors explore it");
+  await expect(steps.getByRole("button", { name: /How the app looks/ })).toBeDisabled();
   await expectNoAxeViolations(page, "Create a Project, step 2");
 
-  // Each Template says where it runs and what it builds before it is chosen.
-  const kinds = page.getByRole("group", { name: "What kind of place is it?" });
-  const outdoor = kinds.getByRole("button", { name: /^Outdoor trail/ });
-  await expect(outdoor).toContainText("Mobile");
-  await expect(outdoor).toContainText("Location triggers");
-  await expect(outdoor).toContainText("Not included: Floor plans");
-  await outdoor.click();
-  await expect(outdoor).toHaveAttribute("aria-pressed", "true");
+  // Each card says how visitors explore the place and what sets it apart; its examples can choose it.
+  const kinds = page.getByRole("radiogroup", { name: "How will visitors explore it?" });
+  const open = kinds.getByRole("radio", { name: "Open area" });
+  await expect(kinds.getByRole("radio", { name: "Museum or site" })).toHaveAttribute("aria-checked", "true");
+  await expect(kinds).toContainText("Location triggers");
+  await kinds.getByRole("button", { name: "See examples of Open area" }).click();
+  const examples = page.getByRole("dialog", { name: "Open area" });
+  await expect(examples).toContainText("A nature park with hiking trails");
+  await expectNoAxeViolations(page, "Create a Project, step 2 examples");
+  await examples.getByRole("button", { name: "Choose Open area" }).click();
+  await expect(examples).toHaveCount(0);
+  await expect(open).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Selected: Open area")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Continue/ }).click();
+  const step3 = page.getByRole("heading", { level: 2, name: "How should the app look?" });
+  await expect(step3).toBeFocused();
 
   // The look: filter chips narrow the style cards; a card is chosen as a toggle.
   const looks = page.getByRole("group", { name: "How should the app look?" });
@@ -48,11 +59,13 @@ test("Create a Project: step bar forward, back, and initialize", async ({ page }
   const little = looks.getByRole("button", { name: /^Little Digs/ });
   await little.click();
   await expect(little).toHaveAttribute("aria-pressed", "true");
-  await expectNoAxeViolations(page, "Create a Project, step 2 with a filter and a style chosen");
-
-  await page.getByRole("button", { name: /^Continue/ }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Languages and surfaces" })).toBeFocused();
-  await expectNoAxeViolations(page, "Create a Project, step 3");
+  await expect(page.getByText("Style: Little Digs")).toBeVisible();
+  // Open area runs on the web and the phone; the preview opens on the phone.
+  const previewOn = page.getByRole("group", { name: "Preview on" });
+  await expect(previewOn.getByRole("button", { name: "Mobile" })).toHaveAttribute("aria-pressed", "true");
+  await previewOn.getByRole("button", { name: "Web" }).click();
+  await expect(previewOn.getByRole("button", { name: "Web" })).toHaveAttribute("aria-pressed", "true");
+  await expectNoAxeViolations(page, "Create a Project, step 3 with a filter and a style chosen");
 
   await page.getByRole("button", { name: /Back/ }).click();
   await expect(step2).toBeFocused();
@@ -71,7 +84,7 @@ test("Create a Project: step bar forward, back, and initialize", async ({ page }
   await expect(page.getByLabel("Project name")).toHaveValue(`${name} edited`);
 
   // Steps already reached open from the bar.
-  await steps.getByRole("button", { name: /Languages and surfaces/ }).click();
-  await page.getByRole("button", { name: "Initialize" }).click();
+  await steps.getByRole("button", { name: /How the app looks/ }).click();
+  await page.getByRole("button", { name: "Create project", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
 });

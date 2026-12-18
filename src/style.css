@@ -65,9 +65,10 @@
     color: hsl(var(--primary));
     text-decoration: none;
   }
+  /* Links turn the app's purple on hover, never underlined (owner, 2026-12-17, as the Languages overview). */
   a:hover {
-    color: hsl(var(--highlight));
-    text-decoration: underline;
+    color: hsl(var(--primary));
+    text-decoration: none;
   }
   :focus-visible {
     outline: 2px solid hsl(var(--primary));
@@ -232,6 +233,38 @@
 .ig-pin--place .ig-pin__dot {
   background: var(--ig-pin);
 }
+/* An event: a diamond (D-141). */
+.ig-pin--event {
+  border-radius: 3px;
+  rotate: 45deg;
+  scale: 0.85;
+}
+/* The visitor app's dots (D-142): a thicker white rim. */
+.ig-pin--app {
+  border-width: 2.5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.ig-pin--app.ig-pin--event {
+  scale: 1;
+  border-width: 1.5px;
+}
+/* One place picked out, a teardrop on its tip (D-145). */
+.ig-pin--drop {
+  border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+  border-width: 2.5px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.ig-pin--drop .ig-pin__dot {
+  width: 9px;
+  height: 9px;
+}
+/* Its name beside it, as in the design. */
+.ig-pin--drop + .ig-pin__label {
+  top: 50%;
+  left: calc(100% + 6px);
+  transform: translateY(-50%);
+}
 .ig-pin__number {
   font: 800 11px/1 Montserrat, sans-serif;
   color: #fff;
@@ -244,6 +277,9 @@
 .ig-pin.is-selected .ig-pin__dot {
   width: 8px;
   height: 8px;
+}
+.ig-pin.is-faded {
+  opacity: 0.15;
 }
 .ig-pin.is-muted {
   background: #9ca3af;

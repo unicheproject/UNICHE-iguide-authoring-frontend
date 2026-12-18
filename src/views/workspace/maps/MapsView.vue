@@ -115,7 +115,7 @@ function onCreated(m: GeoMap) {
       <ul>
         <li v-for="m in shownMaps" :key="m.id" class="flex flex-wrap items-center gap-3 border-b border-gray-100 px-4 py-3.5 last:border-b-0 hover:bg-muted">
           <div class="min-w-[min(100%,16.25rem)] flex-1">
-            <RouterLink :to="{ name: 'map-editor', params: { projectId, mapId: m.id } }" class="text-sm font-semibold text-foreground no-underline hover:underline">
+            <RouterLink :to="{ name: 'map-editor', params: { projectId, mapId: m.id } }" class="text-sm font-semibold text-foreground no-underline hover:text-primary">
               {{ m.internalName }}
             </RouterLink>
             <div class="mt-0.5 text-xs text-gray-500">{{ meta(m) }} · {{ formatDate(m.updatedAt) }}</div>
@@ -148,7 +148,7 @@ function onCreated(m: GeoMap) {
         </li>
       </ul>
       <div v-if="archivedCount" class="border-t px-4 py-2.5 text-xs">
-        <button type="button" class="font-semibold text-primary underline-offset-2 hover:underline" :aria-pressed="showArchived" @click="showArchived = !showArchived">
+        <button type="button" class="font-semibold text-primary underline-offset-2 hover:opacity-75" :aria-pressed="showArchived" @click="showArchived = !showArchived">
           {{ showArchived ? "Hide archived" : `Show archived (${archivedCount})` }}
         </button>
       </div>

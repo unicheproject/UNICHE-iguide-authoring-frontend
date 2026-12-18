@@ -10,6 +10,7 @@ const openDialogs: symbol[] = [];
  * content between them scrolls, so Save or Create never needs scrolling to (D-093).
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { X } from "lucide-vue-next";
 
 const props = withDefaults(
   defineProps<{
@@ -25,6 +26,10 @@ const props = withDefaults(
     popoverWidth?: number;
     /** A `popover` that uses the window's whole height, over its opener, for content that needs room (D-123). */
     popoverTall?: boolean;
+    /** A small label over the title, such as "Examples". */
+    eyebrow?: string;
+    /** A round Close button at the title's right. */
+    closeButton?: boolean;
   }>(),
   {
     width: "32.5rem",
@@ -190,7 +195,22 @@ onBeforeUnmount(() => {
         class="flex max-h-full w-full flex-col overflow-hidden rounded-xl bg-white shadow-[0_16px_40px_rgba(0,0,0,0.12)] focus:outline-none"
         :style="{ maxWidth: width }"
       >
-        <h2 :id="titleId" class="flex-none px-6 pb-2.5 pt-6 text-lg font-extrabold">{{ title }}</h2>
+        <div class="flex flex-none items-start gap-4 px-6 pb-2.5 pt-6">
+          <div class="min-w-0 flex-1">
+            <p v-if="eyebrow" class="mb-1 text-2xs font-extrabold uppercase tracking-[0.08em] text-primary">{{ eyebrow }}</p>
+            <h2 :id="titleId" class="text-lg font-extrabold">{{ title }}</h2>
+          </div>
+          <button
+            v-if="closeButton"
+            type="button"
+            class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full border bg-white text-muted-foreground hover:border-foreground/30 hover:text-foreground disabled:opacity-50"
+            aria-label="Close"
+            :disabled="busy"
+            @click="close"
+          >
+            <X class="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
         <div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-1">
           <slot />
         </div>

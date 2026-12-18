@@ -141,7 +141,7 @@ const ordered = computed(() =>
         >
           <ReorderControls :reorder="reorder" :item="m" :title="m.internalName" />
           <div class="min-w-[min(100%,16.25rem)] flex-1">
-            <RouterLink :to="{ name: 'floor-plan-editor', params: { projectId, planId: m.id } }" class="text-sm font-semibold text-foreground no-underline hover:underline">
+            <RouterLink :to="{ name: 'floor-plan-editor', params: { projectId, planId: m.id } }" class="text-sm font-semibold text-foreground no-underline hover:text-primary">
               {{ m.internalName }}
             </RouterLink>
             <div class="mt-0.5 text-xs text-gray-500">{{ meta(m) }} · {{ formatDate(m.updatedAt) }}</div>
@@ -174,7 +174,7 @@ const ordered = computed(() =>
         </li>
       </ul>
       <div v-if="archivedCount" class="border-t px-4 py-2.5 text-xs">
-        <button type="button" class="font-semibold text-primary underline-offset-2 hover:underline" :aria-pressed="showArchived" @click="showArchived = !showArchived">
+        <button type="button" class="font-semibold text-primary underline-offset-2 hover:opacity-75" :aria-pressed="showArchived" @click="showArchived = !showArchived">
           {{ showArchived ? "Hide archived" : `Show archived (${archivedCount})` }}
         </button>
       </div>

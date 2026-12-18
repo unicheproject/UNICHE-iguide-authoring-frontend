@@ -46,7 +46,7 @@ const steps = computed<Step[]>(() => {
     done: p.percent >= 100,
     percent: p.percent,
     action: "Continue",
-    to: sectionLocation(props.projectId, "translations"),
+    to: sectionLocation(props.projectId, "languages"),
   }));
 
   const routes = props.countOf("routes");

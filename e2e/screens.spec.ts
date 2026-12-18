@@ -4,7 +4,7 @@ import { expectNoAxeViolations } from "./support/a11y.ts";
 
 /*
  * The screens outside the Content lists and editors (`12` §3: the Project picker, Visitor app Overview, Languages,
- * Surfaces, Translations, Preview) pass axe once loaded, and every screen's loading placeholder passes axe while
+ * Surfaces with the translation workspace, Preview) pass axe once loaded, and every screen's loading placeholder passes axe while
  * the backend has not answered yet (`14` §4; D-051: a labelled placeholder needs a role).
  */
 let projectId = "";
@@ -13,7 +13,7 @@ test.beforeAll(async () => {
   projectId = (await newProject("screens")).id;
 });
 
-const SCREENS = ["overview", "languages", "surfaces", "translations", "preview", "navigation"];
+const SCREENS = ["languages", "surfaces", "preview", "navigation"];
 
 test("the Project picker passes axe", async ({ page }) => {
   await page.goto("/");

@@ -9,7 +9,7 @@ import { apiRequest } from "./api";
  */
 
 export type NavigationContext = "PRIMARY" | "FOOTER";
-/** A link to a Resource, a link to a Page (refused until Pages exist), or a heading of the main menu. */
+/** A link to a Resource, a link to a Page (`targetPageId`, backend D-049), or a heading of the main menu. */
 export type NavigationItemType = "RESOURCE" | "PAGE" | "GROUP";
 export type NavigationTargetType = "PLACE" | "POI" | "ROUTE" | "GUIDE" | "EVENT";
 
@@ -44,6 +44,7 @@ export interface NavigationItemInput {
   itemType: NavigationItemType;
   targetResourceType?: NavigationTargetType | null;
   targetResourceId?: string | null;
+  targetPageId?: string | null;
   parentItemId?: string | null;
   /** Only the languages to change; a blank label removes that language's. */
   labels?: Record<string, string>;

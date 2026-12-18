@@ -1,0 +1,128 @@
+/*
+ * The Aegean web pages' shared look (owner designs "Κέρκυρα — web" and "Χάρτης — web", D-148): a centred page about
+ * 75em wide, sans section headings, white cards with a warm hairline, purple links. Classes are prefixed `aw-`.
+ */
+.aw-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 75em;
+  padding-inline: 2em;
+}
+.aw-h2 {
+  font-size: 1.55em;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.aw-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+  margin-bottom: 0.9em;
+}
+.aw-more {
+  flex: none;
+  font-size: 0.82em;
+  font-weight: 700;
+  color: #4a1fa8;
+}
+.aw-card {
+  overflow: hidden;
+  border-radius: 0.9em;
+  border: 1px solid #efeae0;
+  background: var(--t-surface, #fff);
+  text-align: start;
+  transition: box-shadow 0.15s;
+}
+.aw-card:hover {
+  box-shadow: 0 4px 16px rgba(20, 33, 61, 0.1);
+}
+.aw-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: #f3efe6;
+  padding: 0.25em 0.75em;
+  font-size: 0.72em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.aw-dark-chip {
+  border-radius: 999px;
+  background: rgba(16, 24, 40, 0.82);
+  padding: 0.2em 0.65em;
+  font-size: 0.68em;
+  font-weight: 700;
+  color: #fff;
+}
+.aw-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 0.78em;
+  color: var(--t-muted);
+}
+.aw-crumbs button {
+  color: #4a1fa8;
+  font-weight: 500;
+}
+.aw-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  border-radius: 0.6em;
+  background: #4a1fa8;
+  padding: 0.75em 1.3em;
+  font-size: 0.86em;
+  font-weight: 700;
+  color: #fff;
+}
+.aw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  border-radius: 999px;
+  background: #fff;
+  padding: 0.5em 1em;
+  font-size: 0.78em;
+  font-weight: 700;
+  color: #14213d;
+  box-shadow: 0 2px 8px rgba(20, 33, 61, 0.15);
+}
+.aw-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.8em;
+  border-radius: 0.9em;
+  border: 1px solid #efeae0;
+  background: var(--t-surface, #fff);
+  padding: 0.6em 0.8em 0.6em 0.6em;
+  text-align: start;
+}
+.aw-lead {
+  font-family: var(--t-heading);
+  font-size: 1.3em;
+  line-height: 1.4;
+}
+.aw-body {
+  white-space: pre-line;
+  font-size: 0.9em;
+  line-height: 1.75;
+  color: var(--t-muted);
+}
+/* A map glance: no buttons; the credits small, on one line. */
+.aw-glance .leaflet-control:not(.leaflet-control-attribution) {
+  display: none;
+}
+.aw-glance .leaflet-control-attribution,
+.aw-map .leaflet-control-attribution {
+  font-size: 9px;
+  white-space: nowrap;
+}
+.aw-missing {
+  outline: 2px dashed #dc2626;
+  outline-offset: 2px;
+}

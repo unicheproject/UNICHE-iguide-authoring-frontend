@@ -282,7 +282,7 @@ const reorder = useReorder<Route>({
                 <div class="flex flex-wrap items-center gap-2">
                   <RouterLink
                     :to="{ name: 'route-editor', params: { projectId, routeId: route.id } }"
-                    class="text-left text-sm font-semibold no-underline hover:underline"
+                    class="text-left text-sm font-semibold no-underline hover:text-primary"
                     :class="route.status === 'ARCHIVED' ? 'text-muted-foreground' : 'text-foreground'"
                   >
                     {{ title(route) }}

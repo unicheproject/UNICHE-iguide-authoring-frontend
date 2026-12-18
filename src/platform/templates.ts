@@ -2,6 +2,7 @@ import { apiRequest } from "./api";
 import type { Project, ProjectResponse } from "./catalogue";
 import { toProject } from "./catalogue";
 import type { TextDirection } from "./languages";
+import type { ComponentSchema, ComponentType } from "./pages";
 import type { SurfaceName } from "./surfaces";
 
 /*
@@ -54,11 +55,26 @@ export interface ApplicationTemplate {
   stylePresets: StylePreset[];
   defaultStylePreset: string;
   initialCategories: { code: string; scope: string; icon: string; name: string }[];
+  /** The fonts, corners, and spacings the Project's theme may use (`04` §6). */
+  themeValues: { headingFont: string[]; bodyFont: string[]; cornerRadius: CornerRadius[]; density: Density[] };
+  /** The values a theme value left empty takes; any of them may be missing. */
+  defaultTheme: Partial<Omit<StylePreset, "key" | "name" | "description" | "suggested">>;
+  /** The allowed values of every app shell option, such as `search: ["HEADER", "OFF"]` (`04` §9). */
+  shellSchema: Record<string, string[]>;
+  defaultShell: Record<string, string>;
+  /** The kinds of Page section the Template offers (`04` §6), and their schemas (backend D-049). */
+  allowedComponentTypes: ComponentType[];
+  componentSchemas: ComponentSchema[];
 }
 
 /** The ACTIVE Template versions, in the order the backend lists them. */
 export async function fetchTemplates(signal?: AbortSignal): Promise<ApplicationTemplate[]> {
   return (await apiRequest<{ templates: ApplicationTemplate[] }>("/templates", { signal })).templates;
+}
+
+/** One Template version, ACTIVE or not, such as the one a Project was initialized from. */
+export function fetchTemplate(templateId: string, signal?: AbortSignal): Promise<ApplicationTemplate> {
+  return apiRequest<ApplicationTemplate>(`/templates/${encodeURIComponent(templateId)}`, { signal });
 }
 
 export interface InitializeInput {
@@ -97,7 +113,8 @@ function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-function contrast(a: string, b: string): number {
+/** The WCAG 2.1 contrast ratio of two `#RRGGBB` colours, from 1 to 21. */
+export function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }

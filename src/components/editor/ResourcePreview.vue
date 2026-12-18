@@ -1,24 +1,26 @@
 <script setup lang="ts">
 /*
- * "Preview" of a Resource editor (`12` §3): the Resource drawn in a visitor shell on a Mobile, Web, or Kiosk
- * screen, in the editor's "Preview in app" pop-up card (D-056, D-059): a header with the surface switch and Close, the
- * screen on a grey stage, and a note on what is shown. A stand-in until the web runtime can be embedded (DECISIONS.md D-014): it
- * draws the editor's live form, unsaved changes included, in the Project's theme and app shell
- * (`workspace/projectTheme.ts`), the CMS default before the Project is initialized. References and stops open the item's
- * own screen inside the card, built from the saved content (drafts included) as Visitor app → Preview builds it, with
- * Back to return (D-082).
+ * "Preview" of a Resource editor (`12` §3): the Resource drawn in the visitor app on a Mobile, Web, or Kiosk screen, in
+ * the editor's "Preview in app" pop-up card (D-056, D-059): a header with the surface switch and Close, the screen on a
+ * grey stage, and a note on what is shown. A stand-in until the web runtime can be embedded (DECISIONS.md D-014).
+ * Since D-130 the screen is the whole stand-in app of Visitor app → Preview (`PreviewApp`) opened on the editor's live
+ * form, unsaved changes included: the Project's main menu and footer links (`03` §13), search and the language
+ * switcher where App settings put them, in the Project's theme. The menus, links and references open the saved
+ * content, drafts included; Back returns to the form.
  */
 import { X } from "lucide-vue-next";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import DeviceFrame from "@/components/preview/DeviceFrame.vue";
+import PreviewApp from "@/components/preview/PreviewApp.vue";
 import ResourceContent from "@/components/preview/ResourceContent.vue";
-import { previewStrings } from "@/components/preview/strings";
 import { SURFACES, type Surface } from "@/components/preview/surfaces";
 import { ApiError } from "@/platform/api";
+import { listNavigations, type Navigation } from "@/platform/navigation";
 import { useCurrentProject } from "@/workspace/currentProject";
-import type { PreviewModel, PreviewTarget } from "@/workspace/preview";
+import { previewMenu } from "@/workspace/navigationMenu";
+import type { PreviewModel } from "@/workspace/preview";
 import { loadPreviewData, visibleData, type PreviewData } from "@/workspace/previewData";
-import { mapBlock, modelFor } from "@/workspace/previewModels";
+import { mapBlock } from "@/workspace/previewModels";
 import { themeStyle, useProjectTheme } from "@/workspace/projectTheme";
 
 const props = defineProps<{ model: PreviewModel; dirty: boolean }>();
@@ -27,10 +29,6 @@ const emit = defineEmits<{ close: [] }>();
 const surface = ref<Surface>("MOBILE");
 const project = useCurrentProject();
 const theme = useProjectTheme(computed(() => project.value.id));
-const t = computed(() => previewStrings(props.model.language?.languageCode));
-const mobile = computed(() => surface.value === "MOBILE");
-const logo = computed(() => (mobile.value ? theme.value.compactLogoUrl : theme.value.logoUrl));
-const menu = computed(() => [t.value.home, t.value.places, t.value.pois, t.value.routes, t.value.guides, t.value.events]);
 const languageName = computed(() => props.model.language?.displayName ?? "this language");
 const dir = computed(() => (props.model.language?.direction === "RTL" ? "rtl" : "ltr"));
 // Labelled with the surface and language it renders (`14` §4, DECISIONS.md D-042).
@@ -55,86 +53,55 @@ function onTabKey(event: KeyboardEvent) {
   void nextTick(() => document.getElementById(tabId(next))?.focus());
 }
 
-// Following references (D-082) ---------------------------------------------------------------------------------------
-// The first screen is the editor's live form; each opened item is built from the saved content, loaded once, when the
-// author first follows a link.
+// The app around the form: the saved content (drafts included) and the menus, loaded when the card opens. ----------
 
-const opened = ref<PreviewTarget[]>([]);
 const data = ref<PreviewData | null>(null);
-const opening = ref(false);
-const openError = ref<string | null>(null);
+const menus = ref<Navigation[]>([]);
+const loading = ref(true);
+const loadError = ref<string | null>(null);
 
-function previewContext(all: PreviewData) {
-  return { data: all, language: props.model.language?.languageCode ?? null, defaultLanguage: all.languages.find((l) => l.isDefault)?.languageCode ?? null };
+async function load() {
+  loading.value = true;
+  loadError.value = null;
+  try {
+    const [all, navigations] = await Promise.all([
+      loadPreviewData(project.value.id),
+      listNavigations(project.value.id).catch(() => [] as Navigation[]),
+    ]);
+    data.value = visibleData(all, "WORKING");
+    menus.value = navigations;
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e;
+    loadError.value = e.platformUnavailable ? "The UNICHE platform is not reachable." : e.message;
+  } finally {
+    loading.value = false;
+  }
 }
+onMounted(load);
+
+const language = computed(() => props.model.language?.languageCode ?? null);
+const defaultLanguage = computed(() => data.value?.languages.find((l) => l.isDefault)?.languageCode ?? null);
+const ctx = computed(() => (data.value ? { data: data.value, language: language.value, defaultLanguage: defaultLanguage.value } : null));
+const menuOf = (context: "PRIMARY" | "FOOTER") => (ctx.value ? previewMenu(menus.value.find((m) => m.context === context), ctx.value) : []);
 
 /**
  * The editor's own screen, with each map it shows completed from the saved content: the editor knows the pins, the
  * saved content adds the names, Categories and routes the visitor map lists (D-086).
  */
-function withMapLists(model: PreviewModel): PreviewModel {
-  if (!data.value) return model;
-  const all = visibleData(data.value, "WORKING");
-  const ctx = previewContext(all);
+const start = computed<PreviewModel>(() => {
+  const c = ctx.value;
+  if (!c) return props.model;
   return {
-    ...model,
-    blocks: model.blocks.map((b) => {
+    ...props.model,
+    blocks: props.model.blocks.map((b) => {
       if (b.type !== "map" || b.items || !b.mapId) return b;
-      const map = all.maps.find((m) => m.id === b.mapId);
+      const map = c.data.maps.find((m) => m.id === b.mapId);
       if (!map) return b;
-      const full = mapBlock(ctx, map);
+      const full = mapBlock(c, map);
       return full.type === "map" ? { ...b, items: full.items, filterEnabled: full.filterEnabled, categories: full.categories, name: full.name } : b;
     }),
   };
-}
-
-const current = computed<PreviewModel | null>(() => {
-  const target = opened.value[opened.value.length - 1];
-  if (!target) return withMapLists(props.model);
-  if (!data.value) return null;
-  return modelFor(previewContext(visibleData(data.value, "WORKING")), target);
 });
-
-/** Loads the saved content once; false when it could not be loaded. */
-async function ensureData(): Promise<boolean> {
-  if (data.value) return true;
-  opening.value = true;
-  try {
-    data.value = await loadPreviewData(project.value.id);
-    return true;
-  } catch (e) {
-    if (!(e instanceof ApiError)) throw e;
-    openError.value = e.platformUnavailable ? "The UNICHE platform is not reachable." : e.message;
-    return false;
-  } finally {
-    opening.value = false;
-  }
-}
-
-// A map on the first screen lists its points of interest and routes, which come from the saved content.
-watch(
-  () => props.model.blocks.some((b) => b.type === "map" && !b.items && !!b.mapId),
-  (needs) => {
-    if (needs && !data.value) void ensureData().then(() => (openError.value = null));
-  },
-  { immediate: true },
-);
-
-async function open(target: PreviewTarget) {
-  openError.value = null;
-  if (!(await ensureData())) return;
-  opened.value = [...opened.value, target];
-  // A newly opened screen starts at its top, as in an app (the screen scrolls inside the frame, D-112).
-  void nextTick(() => {
-    screenEl.value?.scrollTo({ top: 0 });
-    screenEl.value?.scrollIntoView({ block: "nearest" });
-  });
-}
-
-function back() {
-  openError.value = null;
-  opened.value = opened.value.slice(0, -1);
-}
 
 /** Whether the screen marks any text as missing, so the note names the outline only when it explains something. */
 const screenEl = ref<HTMLElement | null>(null);
@@ -143,7 +110,7 @@ function measure() {
   hasMissing.value = !!screenEl.value?.querySelector(".missing");
 }
 onMounted(measure);
-watch([() => props.model, surface, current], () => void nextTick(measure), { deep: true });
+watch([() => props.model, surface, data], () => void nextTick(measure), { deep: true });
 </script>
 <template>
   <!-- Fills the pop-up's height: header and note keep their size, the screen takes the rest, so the whole first
@@ -192,76 +159,40 @@ watch([() => props.model, surface, current], () => void nextTick(measure), { dee
         class="rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
         :style="themeStyle(theme)"
       >
-        <header class="flex items-center gap-[0.75em] bg-[var(--t-primary)] px-[1.2em] py-[0.9em] text-[var(--t-on-primary)]">
-          <button
-            v-if="opened.length"
-            type="button"
-            class="-m-[0.3em] rounded p-[0.3em] text-[1.2em] leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-current"
-            :aria-label="t.back"
-            @click="back"
-          >
-            <span class="inline-block rtl:-scale-x-100" aria-hidden="true">←</span>
-          </button>
-          <span v-else class="inline-block text-[1.2em] opacity-40 rtl:-scale-x-100" aria-hidden="true">←</span>
-          <span v-if="mobile && theme.shell.mobileMenu === 'BURGER'" class="text-[1.2em]" aria-hidden="true">☰</span>
-          <img v-if="logo" :src="logo" alt="" class="h-[1.6em] w-auto flex-none object-contain" />
-          <span class="min-w-0 truncate text-[1.1em] font-bold [font-family:var(--t-heading)]" aria-hidden="true">{{ project.name }}</span>
-          <span
-            v-if="theme.shell.search === 'HEADER'"
-            aria-hidden="true"
-            class="ml-auto flex-none rounded-full border border-current px-[0.8em] py-[0.15em] text-[0.7em] font-bold uppercase tracking-[0.06em]"
-          >
-            {{ t.search }}
-          </span>
-          <span
-            v-if="theme.shell.languageSwitcher === 'HEADER'"
-            aria-hidden="true"
-            class="flex-none rounded-full border border-current px-[0.6em] py-[0.1em] text-[0.7em] font-bold uppercase"
-            :class="{ 'ml-auto': theme.shell.search !== 'HEADER' }"
-          >
-            {{ model.language?.languageCode ?? "—" }} ▾
-          </span>
-        </header>
-        <!-- The screen scrolls inside the frame; header, footer and bottom bar stay put (D-112). -->
-        <div ref="screenEl" class="min-h-0 flex-1 overflow-y-auto" :aria-busy="opening ? 'true' : undefined">
-          <p v-if="openError" role="alert" class="m-[1em] text-[0.85em] text-[#b91c1c]">
-            The item could not be opened. {{ openError }}
-          </p>
-          <ResourceContent v-if="current" :model="current" :wide="surface !== 'MOBILE'" navigable @open="open" />
-          <p v-else class="m-[1.2em] text-[0.9em] text-[var(--t-muted)]">
-            This item is not in the app: it is archived or no longer exists.
-          </p>
+        <div ref="screenEl" class="flex h-full min-h-0 flex-col" :aria-busy="loading ? 'true' : undefined">
+          <PreviewApp
+            v-if="data"
+            :data="data"
+            :language="language"
+            :default-language="defaultLanguage"
+            :surface="surface"
+            :app-name="project.name"
+            :theme="theme"
+            :menu="menuOf('PRIMARY')"
+            :footer="menuOf('FOOTER')"
+            :start="start"
+          />
+          <!-- Until the app around it is loaded, or when it cannot be, the form alone. -->
+          <div v-else class="min-h-0 flex-1 overflow-y-auto">
+            <p v-if="loadError" role="alert" class="m-[1em] text-[0.85em] text-[#b91c1c]">The rest of the app could not be loaded. {{ loadError }}</p>
+            <ResourceContent :model="start" :wide="surface !== 'MOBILE'" />
+          </div>
         </div>
-        <div
-          v-if="theme.shell.languageSwitcher === 'FOOTER'"
-          class="flex justify-center border-t border-[var(--t-border)] py-[0.5em] text-[0.75em] font-bold uppercase text-[var(--t-muted)]"
-          aria-hidden="true"
-        >
-          {{ t.language }}: {{ model.language?.languageCode ?? "—" }} ▾
-        </div>
-        <nav
-          v-if="mobile && theme.shell.mobileMenu === 'BOTTOM_BAR'"
-          class="flex bg-[var(--t-primary)] text-[0.62em] font-semibold text-[var(--t-on-primary)]"
-          aria-hidden="true"
-        >
-          <span v-for="item in menu" :key="item" class="min-w-0 flex-1 truncate px-[0.3em] py-[1em] text-center">{{ item }}</span>
-        </nav>
       </DeviceFrame>
     </div>
 
     <!-- One line under the screen; the rest of the note opens on demand, so the screen keeps the height. -->
     <details class="flex-none border-t px-3.5 py-2 text-xs leading-[1.5] text-muted-foreground">
       <summary class="cursor-pointer select-none">
-        <template v-if="opened.length">Shows a linked item as saved, drafts included.</template>
-        <strong v-else-if="dirty" class="font-semibold text-[#855400]">Shows unsaved changes.</strong>
+        <strong v-if="dirty" class="font-semibold text-[#855400]">Shows unsaved changes.</strong>
         <template v-else>Shows the form as it stands.</template>
         {{ model.language?.displayName ?? "No language" }}.
-        <span class="text-primary underline-offset-2 hover:underline">About this preview</span>
+        <span class="text-primary underline-offset-2 hover:opacity-75">About this preview</span>
       </summary>
       <p class="mt-1">
-        <template v-if="opened.length">Back returns to this form.</template>
-        <template v-else>References and stops open their own screen.</template>
-        The language follows the editor's language tab.
+        The form opens inside the app, with the main menu and footer links of Navigation. The menus, references and
+        stops open the saved content, drafts included; Back returns to the form. The language follows the editor's
+        language tab.
         <template v-if="hasMissing">Red dashed outlines mark texts missing in {{ languageName }}.</template>
         An approximation {{ theme.styleName ? `in the Project's theme (${theme.styleName})` : "in the default theme" }}:
         the visitor app itself is not available yet.

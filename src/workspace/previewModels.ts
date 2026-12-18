@@ -1,5 +1,5 @@
 import type { CanvasMarker } from "@/components/map/GeoMapCanvas.vue";
-import { filterCategories, visitorMapItems } from "@/components/map/visitorMapItems";
+import { filterCategories, placeWithInside, visitorMapItems } from "@/components/map/visitorMapItems";
 import { eventTitle } from "@/platform/events";
 import type { CmsEvent } from "@/platform/events";
 import { guideTitle, type Guide } from "@/platform/guides";
@@ -133,6 +133,7 @@ export function mapBlock(ctx: PreviewContext, map: GeoMap): PreviewBlock {
       categories: ctx.data.categories,
       defaultLanguage: ctx.defaultLanguage,
       title: (type, id) => titleOf(ctx, { type, id }),
+      areaPlaceIds: placeWithInside(map.placeId, ctx.data.places),
     },
   );
   return {
@@ -176,7 +177,7 @@ function placeModel(ctx: PreviewContext, place: Place): PreviewModel {
   blocks.push({ type: "list", heading: "Points of interest here", items: pois.map((p) => linkItem(ctx, { type: "POI", id: p.id })) });
   const events = ctx.data.events.filter((e) => e.placeId === place.id);
   blocks.push({ type: "list", heading: "Events", items: events.map((e) => linkItem(ctx, { type: "EVENT", id: e.id })) });
-  return { kindLabel: "Place", language, fallbackName, title: textIn(place.translations, "title", codes), blocks };
+  return { kindLabel: "Place", placeId: place.id, target: { type: "PLACE", id: place.id }, language, fallbackName, title: textIn(place.translations, "title", codes), blocks };
 }
 
 function poiModel(ctx: PreviewContext, poi: Poi): PreviewModel {
@@ -201,7 +202,8 @@ function poiModel(ctx: PreviewContext, poi: Poi): PreviewModel {
   }
   const routes = ctx.data.routes.filter((r) => r.stops.some((s) => s.poiId === poi.id));
   blocks.push({ type: "list", heading: "On these routes", items: routes.map((r) => linkItem(ctx, { type: "ROUTE", id: r.id })) });
-  return { kindLabel: "Point of interest", language, fallbackName, title: textIn(poi.translations, "title", codes), blocks };
+  const where = { placeId: poi.placeId ?? null, categoryId: poi.categoryId ?? null, lat: poi.latitude ?? null, lng: poi.longitude ?? null };
+  return { kindLabel: "Point of interest", target: { type: "POI", id: poi.id }, poi: where, language, fallbackName, title: textIn(poi.translations, "title", codes), blocks };
 }
 
 function routeModel(ctx: PreviewContext, route: Route): PreviewModel {
@@ -229,7 +231,7 @@ function routeModel(ctx: PreviewContext, route: Route): PreviewModel {
     ], codes),
     ...mediaBlocks(route.media, ctx.data.assets, codes),
   ];
-  return { kindLabel: "Route", language, fallbackName, title: textIn(route.translations, "title", codes), blocks };
+  return { kindLabel: "Route", routeId: route.id, target: { type: "ROUTE", id: route.id }, language, fallbackName, title: textIn(route.translations, "title", codes), blocks };
 }
 
 const GUIDE_TARGETS: Record<string, PreviewTarget["type"] | undefined> = {
@@ -251,7 +253,7 @@ function guideModel(ctx: PreviewContext, guide: Guide): PreviewModel {
     }),
     ...mediaBlocks(guide.media, ctx.data.assets, codes),
   ];
-  return { kindLabel: "Guide", language, fallbackName, title: textIn(guide.translations, "title", codes), blocks };
+  return { kindLabel: "Guide", target: { type: "GUIDE", id: guide.id }, language, fallbackName, title: textIn(guide.translations, "title", codes), blocks };
 }
 
 function eventModel(ctx: PreviewContext, event: CmsEvent): PreviewModel {
@@ -274,7 +276,7 @@ function eventModel(ctx: PreviewContext, event: CmsEvent): PreviewModel {
       type: "list",
       heading: "Dates",
       items: event.occurrences.map((o) => ({
-        title: `${fmt(o.startsAt)} – ${fmt(o.endsAt)}`,
+        title: o.endsAt ? `${fmt(o.startsAt)} – ${fmt(o.endsAt)}` : fmt(o.startsAt),
         subtitle: o.status === "CANCELLED" ? "Cancelled" : undefined,
         muted: o.status === "CANCELLED",
       })),
@@ -283,7 +285,13 @@ function eventModel(ctx: PreviewContext, event: CmsEvent): PreviewModel {
     { type: "list", heading: "See also", items: links },
     ...mediaBlocks(event.media, ctx.data.assets, codes),
   ];
-  return { kindLabel: "Event", language, fallbackName, title: textIn(event.translations, "title", codes), blocks };
+  const facts = {
+    occurrences: event.occurrences.map((o) => ({ startsAt: o.startsAt, endsAt: o.endsAt, status: o.status })),
+    placeId: event.placeId ?? null,
+    poiId: event.poiId ?? null,
+    routeId: event.routeId ?? null,
+  };
+  return { kindLabel: "Event", target: { type: "EVENT", id: event.id }, event: facts, language, fallbackName, title: textIn(event.translations, "title", codes), blocks };
 }
 
 /** The detail screen of a Resource the visitor can reach, or null when it is not shown in this mode. */

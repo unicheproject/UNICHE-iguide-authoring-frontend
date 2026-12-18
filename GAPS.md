@@ -8,6 +8,61 @@ prototype inventory).
 
 ## Open
 
+### G-047 — Exhibits have no material or period
+
+- Found 2026-12-14 (D-153): the Gallery House collection (owner design) filters exhibits by material ("Μάρμαρο",
+  "Πηλός") and shows each one's material and period ("Μάρμαρο · 6ος αι. π.Χ."). A Point of Interest (`03`) has a
+  Category and no such fields.
+- Consequence: the second chip row filters by Category, and the card leaves out the material and period line. The
+  exhibit page (D-154) leaves them out of its line and its details.
+- Wanted: an owner decision on material and period for indoor points of interest (fields, or a second
+  classification), then the spec, the backend and the POI editor.
+
+### G-046 — Guides have no audience
+
+- Found 2026-12-14 (D-151): the Gallery House guides list (owner design) puts each guide's audience ("Για όλους",
+  "Μαθητές 8–12") before its time. A Guide (`03`) has a title, a summary and an estimated reading time, no audience.
+- Consequence: the card's line shows the time alone.
+- Wanted: an owner decision on a translatable audience on a Guide, then the spec, the backend and the guide editor.
+
+### G-045 — Floor plans have no room shapes or service points
+
+- Found 2026-12-14 (D-150): the Gallery House floor plan (owner design) draws each room as an area to tap, and shows
+  service points (information, shop, lift) under a "Υπηρεσίες" chip. A Floor Plan (`03` §8) is an image with points
+  (POI or PLACE positions); it has no room outlines, and the content has no kind of point for services.
+- Consequence: a room is chosen from the list (or at its point, when the room is placed on the plan), and its
+  exhibits then stand out; the "Υπηρεσίες" chip is left out.
+- Wanted: an owner decision on room outlines on a Floor Plan and on service points (for example a POI kind or a
+  Category), then the spec, the backend and the plan editor.
+
+### G-044 — No opening hours
+
+- Found 2026-12-14 (D-149): the Gallery House phone home (owner design) shows "Ανοιχτά σήμερα 10:00–17:00", and the
+  owner asked to add opening hours. No Place field and no backend endpoint holds them; the specs leave them to Custom
+  Entries, which do not exist yet (QUESTIONS.md Q-013).
+- Consequence: the home leaves the line out; editors cannot enter opening hours.
+- Closed by: an answer to Q-013, then the backend's contract (a contract change lands in the backend first) and a
+  CMS slice that syncs it, edits the hours on an indoor Place and shows the line.
+
+### G-043 — Launch: status history and Deployment Packages
+
+- Found (D-133, 2026-12-09): Launch (`12` §3) shows the status history and the Deployment Packages as "not available
+  yet". The backend records no `APPLICATION_ACTIVATED` / `APPLICATION_DEACTIVATED` Audit Events (backend G-023, G-038)
+  and has no `deployment-packages` endpoints (backend Milestone 11, the builder open in `09` §1).
+- Consequence: the author cannot see who changed the status or when, and cannot request, poll or download a package
+  (`12` §4 "Request and download a Deployment Package").
+- Closed by: backend Milestones 7 and 11, then the C6 slice.
+
+### G-042 — Pages: what the Page builder does not do yet
+
+- Found 2026-12-08 (D-127, backend D-049):
+  - the menu preview (Navigation screen, Preview section) labels a PAGE item by its own label only, without the
+    Page's title as fallback, and the stand-in app has no Page screen to open (G-020);
+  - the Translation workspace and MuseMind translation do not list Page titles or section texts;
+  - sections cannot be dragged, only moved with the arrow buttons;
+  - Templates create no initial Pages (backend G-038, G-040), so a new Project starts with none.
+- Wanted: those slices, and the backend's runtime manifest for a real Page screen.
+
 ### G-041 — Styles carry no capabilities of their own
 
 - Found 2026-12-04 (D-124): the owner's "Template Range" board describes nine applications, one per style, each with
@@ -171,6 +226,14 @@ prototype inventory).
   "Not available yet", since the backend has none of them (backend M2, M6, M8).
 - 2026-11-11: Navigation has its own screen, the menu editor (D-055, backend D-046); the Overview's Navigation step
   shows the item counts and links there. Pages stay "Not available yet".
+- 2026-12-08: App settings → Appearance and Features have their own screens (D-126); every App settings tab is now a
+  screen.
+- 2026-12-08: Pages has its own screens, the list and the Page builder (D-127, backend D-049); open parts in G-042.
+- 2026-12-09: the Overview after the owner's redesign shows a status per step from the readiness report (D-128); only
+  the go-live action itself is missing (backend G-038).
+- 2026-12-09: the Overview screen is removed at the owner's request (D-134); it no longer waits for anything.
+- 2026-12-09: Launch has its own screen with readiness and the Application status transitions (D-133, backend D-050);
+  its status history and Deployment Packages are open in G-043.
 - Closed by: C1 (App settings), C4 (Pages, Navigation), C5 (Overview, Translations, Preview, Launch), C6
   (Audit log).
 

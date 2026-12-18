@@ -330,6 +330,7 @@ const mapItems = computed(() =>
       categories: categories.value,
       defaultLanguage: defaultLanguage.value,
       title: (type, id) => (type === "ROUTE" ? routeTitleOf(id) : title(type, id)),
+      areaPlaceIds: ownAreas.value,
     },
     { withHidden: true, draggable: !readonly.value },
   ),

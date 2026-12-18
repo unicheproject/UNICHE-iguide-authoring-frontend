@@ -18,7 +18,8 @@ export interface EventOccurrence {
   id: string | null;
   eventId?: string;
   startsAt: string;
-  endsAt: string;
+  /** Null for a start time only: it lasts to the end of its start day in the Project timezone (D-139, backend D-051). */
+  endsAt: string | null;
   status: OccurrenceStatus;
 }
 
@@ -118,7 +119,8 @@ export async function updateEvent(projectId: string, eventId: string, input: Upd
       if (!o.id) {
         await apiRequest(path, { method: "POST", body });
       } else if (!before || Date.parse(before.startsAt) !== Date.parse(o.startsAt)
-        || Date.parse(before.endsAt) !== Date.parse(o.endsAt) || before.status !== o.status) {
+        || (before.endsAt === null ? null : Date.parse(before.endsAt)) !== (o.endsAt === null ? null : Date.parse(o.endsAt))
+        || before.status !== o.status) {
         await apiRequest(`${path}/${encodeURIComponent(o.id)}`, { method: "PUT", body });
       }
     }
@@ -169,8 +171,16 @@ export function eventCompleteness(event: CmsEvent, languageCode: string): "compl
 }
 
 /** The first scheduled occurrence that has not ended yet. */
-export function nextOccurrence(event: CmsEvent, now = Date.now()): EventOccurrence | null {
-  return event.occurrences.find((o) => o.status === "SCHEDULED" && Date.parse(o.endsAt) > now) ?? null;
+export function nextOccurrence(event: CmsEvent, timeZone: string, now = Date.now()): EventOccurrence | null {
+  return event.occurrences.find((o) => o.status === "SCHEDULED" && Date.parse(effectiveEnd(o.startsAt, o.endsAt, timeZone) ?? "") > now) ?? null;
+}
+
+/** When an occurrence is over: its end, else midnight after its start day in the Project timezone (D-139). */
+export function effectiveEnd(startsAt: string | null, endsAt: string | null, timeZone: string): string | null {
+  if (endsAt) return endsAt;
+  if (!startsAt) return null;
+  const day = toLocalInput(startsAt, timeZone).slice(0, 10);
+  return day ? fromLocalInput(shiftLocal(`${day}T00:00`, 1), timeZone) : null;
 }
 
 // Times -----------------------------------------------------------------------------------------------
@@ -236,12 +246,13 @@ export function shiftLocal(value: string, days: number): string {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
 
-/** "Tue 10 Nov 2026, 10:00–11:00" in the given timezone. */
-export function formatOccurrence(startsAt: string, endsAt: string, timeZone: string): string {
+/** "Tue 10 Nov 2026, 10:00–11:00" in the given timezone; "Tue 10 Nov 2026, 10:00" without an end. */
+export function formatOccurrence(startsAt: string, endsAt: string | null, timeZone: string): string {
   const start = new Date(startsAt);
-  const end = new Date(endsAt);
   const day = new Intl.DateTimeFormat(undefined, { timeZone, weekday: "short", day: "numeric", month: "short", year: "numeric" });
   const time = new Intl.DateTimeFormat(undefined, { timeZone, hour: "2-digit", minute: "2-digit" });
+  if (!endsAt) return `${day.format(start)}, ${time.format(start)}`;
+  const end = new Date(endsAt);
   const sameDay = day.format(start) === day.format(end);
   return sameDay
     ? `${day.format(start)}, ${time.format(start)}–${time.format(end)}`

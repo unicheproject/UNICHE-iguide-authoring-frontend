@@ -84,6 +84,19 @@ export const router = createRouter({
           meta: { section: "guides" },
         },
         {
+          path: "pages",
+          name: "pages",
+          component: () => import("@/views/workspace/pages/PagesView.vue"),
+          meta: { section: "pages" },
+        },
+        {
+          path: "pages/:pageId",
+          name: "page-editor",
+          component: () => import("@/views/workspace/pages/PageEditorView.vue"),
+          props: true,
+          meta: { section: "pages" },
+        },
+        {
           path: "events",
           name: "events",
           component: () => import("@/views/workspace/events/EventsView.vue"),
@@ -161,10 +174,24 @@ export const router = createRouter({
           meta: { section: "preview" },
         },
         {
-          path: "overview",
-          name: "overview",
-          component: () => import("@/views/workspace/OverviewView.vue"),
-          meta: { section: "overview" },
+          // Visitor app → Launch (`12` §3 Launch, DECISIONS.md D-133).
+          path: "launch",
+          name: "launch",
+          component: () => import("@/views/workspace/LaunchView.vue"),
+          meta: { section: "launch" },
+        },
+        {
+          // App settings → Appearance and Features (`12` §3, DECISIONS.md D-126).
+          path: "app-settings",
+          name: "project-appearance",
+          component: () => import("@/views/workspace/AppearanceView.vue"),
+          meta: { section: "app-settings" },
+        },
+        {
+          path: "features",
+          name: "project-features",
+          component: () => import("@/views/workspace/FeaturesView.vue"),
+          meta: { section: "features" },
         },
         {
           path: "languages",
@@ -186,11 +213,10 @@ export const router = createRouter({
           meta: { section: "settings" },
         },
         {
-          // Visitor app → Translations (`12` §3 Translation workspace, DECISIONS.md D-021).
+          // The Translation workspace is part of App settings → Languages (DECISIONS.md D-137).
           path: "translations",
           name: "project-translations",
-          component: () => import("@/views/workspace/TranslationsView.vue"),
-          meta: { section: "translations" },
+          redirect: { name: "project-languages" },
         },
         {
           path: `:section(${sectionPattern})`,

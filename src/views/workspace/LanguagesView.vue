@@ -9,6 +9,7 @@ import { updateProjectLanguages, type LanguageInput, type ProjectLanguage } from
 import { showToast } from "@/stores/toast";
 import { useCurrentProject } from "@/workspace/currentProject";
 import SectionTabs from "@/components/SectionTabs.vue";
+import TranslationWorkspace from "@/components/translations/TranslationWorkspace.vue";
 import { findSection } from "@/workspace/sections";
 import { useProjectLanguages } from "@/workspace/useProjectLanguages";
 
@@ -21,6 +22,9 @@ const { data, languages, error: loadError, loading, reload, set } = useProjectLa
 const saving = ref(false);
 const saveError = ref<ApiError | null>(null);
 const confirmRemove = ref<ProjectLanguage | null>(null);
+
+/** The overview starts again when the languages change, so it shows the current ones (D-137). */
+const languageKey = computed(() => languages.value.map((l) => `${l.languageCode}${l.isDefault ? "*" : ""}`).join(","));
 
 const addable = computed(() =>
   KNOWN_LANGUAGES.filter((k) => !languages.value.some((l) => l.languageCode === k.code)),
@@ -92,7 +96,7 @@ const saveErrorText = computed(() => {
 </script>
 
 <template>
-  <main class="relative min-w-0 flex-1 overflow-y-auto px-4 pb-16 pt-6 md:px-7">
+  <main class="relative flex min-w-0 flex-1 flex-col overflow-y-auto px-4 pb-6 pt-6 md:px-7">
     <PageHead title="App settings" :subtitle="section.subtitle" />
     <SectionTabs :project-id="project.id" section="languages" />
 
@@ -127,7 +131,7 @@ const saveErrorText = computed(() => {
         <p class="mt-0.5 text-sm text-gray-700">{{ saveErrorText.detail }}</p>
       </div>
 
-      <div class="overflow-hidden rounded-lg border bg-card" :aria-busy="saving">
+      <div class="shrink-0 overflow-hidden rounded-lg border bg-card" :aria-busy="saving">
         <p v-if="!languages.length" class="border-b border-gray-100 px-4 py-4 text-sm text-muted-foreground">
           This Project has no languages yet. The first language you add becomes the default: every Place, Point of
           Interest and Page needs its text in it, and visitors see it when a translation is missing.
@@ -187,6 +191,9 @@ const saveErrorText = computed(() => {
           </button>
         </div>
       </div>
+
+      <!-- The Translation workspace (`12` §3), here since D-137. -->
+      <TranslationWorkspace v-if="languages.length" :key="languageKey" class="mt-8 min-h-[26rem] flex-1" />
     </template>
 
     <AppDialog v-if="confirmRemove" :title="`Remove ${confirmRemove.displayName}?`" :busy="saving" @close="confirmRemove = null">

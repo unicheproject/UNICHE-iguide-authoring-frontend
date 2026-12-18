@@ -1,0 +1,107 @@
+/*
+ * The Gallery House web pages' shared look (owner designs "Gallery House — web", D-155): a lilac page, a centred
+ * column about 80em wide, serif headings, white cards with a lilac hairline, purple links. Classes are prefixed `gw-`.
+ */
+.gw {
+  background: #f7f4fb;
+  color: #030712;
+}
+.gw-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 80em;
+  padding-inline: 2em;
+}
+.gw-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+  font-size: 0.82em;
+  color: #5b5470;
+}
+.gw-crumbs button {
+  color: #4c1d8b;
+}
+.gw-h1 {
+  font-family: var(--t-heading);
+  font-size: 3.2em;
+  font-weight: 600;
+  line-height: 1.08;
+}
+.gw-h2 {
+  font-family: var(--t-heading);
+  font-size: 2em;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.gw-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+  margin-bottom: 1em;
+}
+.gw-more {
+  font-size: 0.9em;
+  font-weight: 700;
+  color: #4c1d8b;
+}
+.gw-card {
+  border-radius: 1.1em;
+  border: 1px solid #e7e2ef;
+  background: #fff;
+}
+.gw-tile {
+  position: relative;
+  display: block;
+  background: #e9e4da;
+}
+.gw-muted {
+  color: #5b5470;
+}
+.gw-chip {
+  display: inline-flex;
+  height: 2.3em;
+  align-items: center;
+  border-radius: 999px;
+  background: #ede7f7;
+  padding: 0 0.85em;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: #3a2a5c;
+}
+.gw-pill {
+  flex: none;
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 1.5px solid #d8d0e6;
+  background: #fff;
+  padding: 0 1.1em;
+  font-weight: 600;
+  color: #030712;
+}
+.gw-pill.is-on {
+  border-color: #030712;
+  background: #030712;
+  color: #fff;
+}
+.gw-pill.is-sub {
+  color: #3a3450;
+}
+.gw-pill.is-sub-on {
+  border-color: #4c1d8b;
+  background: #ede7f7;
+  color: #4c1d8b;
+}
+.gw-primary {
+  display: inline-flex;
+  height: 3.3em;
+  align-items: center;
+  gap: 0.6em;
+  border-radius: 0.8em;
+  background: #4c1d8b;
+  padding: 0 1.4em;
+  font-weight: 700;
+  color: #fff;
+}

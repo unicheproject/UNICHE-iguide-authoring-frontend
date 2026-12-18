@@ -275,7 +275,7 @@ const reorder = useReorder<Guide>({
                 <div class="flex flex-wrap items-center gap-2">
                   <RouterLink
                     :to="{ name: 'guide-editor', params: { projectId, guideId: guide.id } }"
-                    class="text-left text-sm font-semibold no-underline hover:underline"
+                    class="text-left text-sm font-semibold no-underline hover:text-primary"
                     :class="guide.status === 'ARCHIVED' ? 'text-muted-foreground' : 'text-foreground'"
                   >
                     {{ title(guide) }}

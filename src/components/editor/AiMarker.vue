@@ -64,7 +64,7 @@ function citationOf(citation: unknown): { text: string; href: string | null } {
       <span v-if="!entry.provenance.citations?.length" class="text-muted-foreground"> No citations returned.</span>
       <ul v-else class="mt-0.5 list-disc pl-5">
         <li v-for="(citation, i) in entry.provenance.citations" :key="i" class="break-words">
-          <a v-if="citationOf(citation).href" :href="citationOf(citation).href!" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">
+          <a v-if="citationOf(citation).href" :href="citationOf(citation).href!" target="_blank" rel="noopener noreferrer" class="text-primary hover:opacity-75">
             {{ citationOf(citation).text }}
           </a>
           <template v-else>{{ citationOf(citation).text }}</template>

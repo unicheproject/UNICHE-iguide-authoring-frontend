@@ -116,7 +116,7 @@ const countText = computed(() => {
 
 function facts(event: CmsEvent): string {
   const count = event.occurrences.length;
-  const next = nextOccurrence(event);
+  const next = nextOccurrence(event, timeZone.value);
   const parts = [count === 1 ? "1 date" : `${count} dates`];
   parts.push(next ? `next ${formatOccurrence(next.startsAt, next.endsAt, timeZone.value)}` : count ? "no upcoming date" : "no dates yet");
   return parts.join(" · ");
@@ -288,7 +288,7 @@ const reorder = useReorder<CmsEvent>({
                 <div class="flex flex-wrap items-center gap-2">
                   <RouterLink
                     :to="{ name: 'event-editor', params: { projectId, eventId: event.id } }"
-                    class="text-left text-sm font-semibold no-underline hover:underline"
+                    class="text-left text-sm font-semibold no-underline hover:text-primary"
                     :class="event.status === 'ARCHIVED' ? 'text-muted-foreground' : 'text-foreground'"
                   >
                     {{ title(event) }}

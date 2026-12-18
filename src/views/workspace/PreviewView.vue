@@ -200,6 +200,7 @@ const chip = (selected: boolean) =>
             :time-zone="settings?.timezone"
             :menu="menuOf('PRIMARY')"
             :footer="menuOf('FOOTER')"
+            @language="language = $event"
           />
         </DeviceFrame>
       </div>

@@ -10,7 +10,7 @@
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { addBasemap } from "@/components/map/basemap";
-import { addLegend, addMapControls, pinIcon, routeLine, type PinKind } from "@/components/map/mapStyle";
+import { addLegend, addMapControls, appRouteLines, pinIcon, routeLine, type PinKind } from "@/components/map/mapStyle";
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 export type LatLng = [number, number];
@@ -35,6 +35,10 @@ export interface CanvasMarker {
   selected?: boolean;
   /** Clicking the pin emits `markerClick` instead of nothing. */
   clickable?: boolean;
+  /** This pin's colour instead of the map's, such as a route's start and end (D-140). */
+  colour?: string;
+  /** Left out by the visitor's filters but kept in place, faint (D-148). */
+  faded?: boolean;
 }
 
 /** A route line; a selected one is drawn bolder. */
@@ -42,6 +46,7 @@ export interface CanvasRoute {
   key: string;
   points: LatLng[];
   selected?: boolean;
+  faded?: boolean;
 }
 
 const props = withDefaults(
@@ -58,6 +63,10 @@ const props = withDefaults(
     fitToBounds?: boolean;
     /** With `fitToBounds`, the area to fit instead of the bounds, such as the bounds plus every marker. */
     frame?: Bounds | null;
+    /** The visitor app's look, for the preview (D-142): plain dots and dashed routes with a white edge. */
+    app?: boolean;
+    /** Room kept around the frame, in pixels, such as for a header or a sheet over the map. */
+    framePadding?: { top: number; right: number; bottom: number; left: number } | null;
     markers?: CanvasMarker[];
     lines?: LatLng[][];
     routes?: CanvasRoute[];
@@ -73,7 +82,7 @@ const props = withDefaults(
     /** Accessible name of the map region. */
     label: string;
   }>(),
-  { editBounds: false, limitToBounds: false, fitToBounds: false, frame: null, markers: () => [], lines: () => [], routes: () => [], found: null, colour: undefined, fullscreenEl: null, height: "28.75rem", fitKey: "" },
+  { editBounds: false, limitToBounds: false, fitToBounds: false, frame: null, framePadding: null, app: false, markers: () => [], lines: () => [], routes: () => [], found: null, colour: undefined, fullscreenEl: null, height: "28.75rem", fitKey: "" },
 );
 const emit = defineEmits<{
   boundsChange: [bounds: Bounds];
@@ -105,6 +114,10 @@ onMounted(() => {
   map.on("move zoom", () => emit("move"));
   map.on("click", () => emit("mapClick"));
   layer = L.layerGroup().addTo(map);
+  // Keeps the view inside the area after a move or zoom, as Leaflet's setMaxBounds does, but without its animation.
+  map.on("moveend", () => {
+    if (map && cropped() && map.options.maxBounds) map.panInsideBounds(map.options.maxBounds, { animate: false });
+  });
   map.setView([props.view.lat, props.view.lng], props.view.zoom);
   map.on("moveend", () => {
     if (!map) return;
@@ -136,15 +149,21 @@ onBeforeUnmount(() => {
 function recentre() {
   if (!map) return;
   const area = props.frame ?? props.bounds;
-  if (area && !props.editBounds) map.fitBounds(L.latLngBounds(area), { padding: props.frame ? [28, 28] : [6, 6] });
+  if (area && !props.editBounds) map.fitBounds(L.latLngBounds(area), fitOptions());
   else map.setView([props.view.lat, props.view.lng], props.view.zoom);
 }
 
 function fitIfAsked() {
   const area = props.frame ?? props.bounds;
   if (map && props.fitToBounds && area && !props.editBounds) {
-    map.fitBounds(L.latLngBounds(area), { padding: props.frame ? [28, 28] : [6, 6], animate: false });
+    map.fitBounds(L.latLngBounds(area), { ...fitOptions(), animate: false });
   }
+}
+
+function fitOptions(): L.FitBoundsOptions {
+  const p = props.framePadding;
+  if (p && props.frame) return { paddingTopLeft: [p.left, p.top], paddingBottomRight: [p.right, p.bottom] };
+  return { padding: props.frame ? [28, 28] : [6, 6] };
 }
 
 function round(value: number, digits: number): number {
@@ -162,18 +181,24 @@ const cropped = () => !!props.bounds && props.limitToBounds && !props.editBounds
  */
 function applyLimits() {
   if (!map) return;
+  // Set without animation: Leaflet's own setMinZoom and setMaxBounds animate a zoom or pan into the new limits, which
+  // raced the unanimated fit after a resize and left the vector base map shrunk mid-zoom, a small blank rectangle in
+  // the middle of the map (seen in the editors' "Preview in app" on Web).
   if (props.bounds && cropped()) {
     const lb = L.latLngBounds(props.bounds);
-    map.setMinZoom(0);
-    map.setMaxBounds(lb);
+    map.options.maxBounds = lb;
     map.options.maxBoundsViscosity = 1;
     // The zoom at which the whole area fits the canvas.
-    map.setMinZoom(Math.max(0, map.getBoundsZoom(lb, false)));
+    const min = Math.max(0, map.getBoundsZoom(lb, false));
+    map.options.minZoom = min;
+    if (map.getZoom() < min) map.setZoom(min, { animate: false });
+    map.panInsideBounds(lb, { animate: false });
   } else {
-    map.setMaxBounds(null as unknown as L.LatLngBounds);
-    map.setMinZoom(0);
+    map.options.maxBounds = undefined as unknown as L.LatLngBounds;
+    map.options.minZoom = 0;
     map.options.maxBoundsViscosity = 0;
   }
+  map.fire("zoomlevelschange");
 }
 
 function maskOf(b: Bounds, opacity: number, color = "#030712") {
@@ -293,7 +318,9 @@ function markerIcon(m: CanvasMarker) {
     label: kind === "stop" || m.showLabel === false ? undefined : m.title,
     selected: m.selected,
     muted: m.muted,
-    colour: props.colour,
+    faded: m.faded,
+    colour: m.colour ?? props.colour,
+    app: props.app,
   });
 }
 
@@ -306,13 +333,14 @@ function redraw() {
     else if (props.limitToBounds) maskOf(props.bounds, 0.45, "#ffffff").addTo(layer);
     else maskOf(props.bounds, 0.12).addTo(layer);
   }
-  for (const line of props.lines) {
-    if (line.length > 1) L.polyline(line, routeLine()).addTo(layer);
-  }
+  const draw = (points: LatLng[], selected = false, faded = false) => {
+    if (points.length < 2) return;
+    if (props.app) for (const o of appRouteLines(selected, faded)) L.polyline(points, o).addTo(layer!);
+    else L.polyline(points, routeLine(selected)).addTo(layer!);
+  };
+  for (const line of props.lines) draw(line);
   // A selected route last, so it lies over the others.
-  for (const route of [...props.routes].sort((a, b) => Number(!!a.selected) - Number(!!b.selected))) {
-    if (route.points.length > 1) L.polyline(route.points, routeLine(route.selected)).addTo(layer);
-  }
+  for (const route of [...props.routes].sort((a, b) => Number(!!a.selected) - Number(!!b.selected))) draw(route.points, route.selected, route.faded);
   for (const m of props.markers) {
     if (Number.isNaN(m.lat) || Number.isNaN(m.lng)) continue;
     const name = m.muted ? `${m.title} (hidden from visitors)` : m.title;

@@ -20,6 +20,8 @@ export type PreviewText = { text: string; missing: boolean } | null;
 export interface PreviewImage {
   url: string;
   alt: string;
+  /** The caption in the language, else the title: under a photo on the region's photos page (D-138). */
+  caption?: string;
 }
 
 export type StoryNode =
@@ -103,6 +105,24 @@ export type PreviewBlock =
 
 export interface PreviewModel {
   kindLabel: string;
+  /** Set on a Place's screen, so a style can draw the region home with what the Place holds (D-138). */
+  placeId?: string;
+  /** Set on a Route's screen, for the route page of the same styles (D-140). */
+  routeId?: string;
+  /**
+   * Set on an Event's screen, for the event page of the network styles (D-143): its dates as times and where it is
+   * held. From the editor's live form or the saved Event.
+   */
+  event?: {
+    occurrences: { startsAt: string; endsAt: string | null; status: string }[];
+    placeId: string | null;
+    poiId: string | null;
+    routeId: string | null;
+  };
+  /** Set on a point of interest's screen, for the Aegean point-of-interest page (D-145). */
+  poi?: { placeId: string | null; categoryId: string | null; lat: number | null; lng: number | null };
+  /** What the screen shows, so the kiosk's page of it can draw its map (D-141). */
+  target?: PreviewTarget;
   /** The previewed language, and the name the "missing" markers use. */
   language: ProjectLanguage | null;
   /** The default language's name, which a missing text falls back to. */
@@ -141,6 +161,7 @@ export function textIn<K extends string>(
 const imageOf = (asset: Asset, language: string | null): PreviewImage => ({
   url: asset.url,
   alt: (language && asset.translations[language]?.alternativeText) || "",
+  caption: (language && (asset.translations[language]?.caption || asset.translations[language]?.title)) || undefined,
 });
 
 /**

@@ -4,7 +4,7 @@ import CategoryIcon from "@/components/CategoryIcon.vue";
 import EditorShell from "@/components/editor/EditorShell.vue";
 import type { Bounds } from "@/components/map/GeoMapCanvas.vue";
 import VisitorMap, { type VisitorMapItem } from "@/components/map/VisitorMap.vue";
-import { filterCategories as visitorFilterCategories, shownBySettings as isShown, visitorMapItems } from "@/components/map/visitorMapItems";
+import { filterCategories as visitorFilterCategories, placeWithInside, shownBySettings as isShown, visitorMapItems } from "@/components/map/visitorMapItems";
 import { categoryTree, listCategories, type Category, type CategoryScope } from "@/platform/categories";
 import {
   changeMapStatus,
@@ -312,6 +312,7 @@ const mapItems = computed(() =>
       categories: categories.value,
       defaultLanguage: defaultLanguage.value,
       title: (type, id) => (type === "ROUTE" ? routeTitleOf(id) : title(type, id)),
+      areaPlaceIds: placeWithInside(form.placeId, places.value),
     },
     { withHidden: true, draggable: !readonly.value },
   ),

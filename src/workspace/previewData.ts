@@ -3,6 +3,7 @@ import { listAssets, type Asset } from "@/platform/assets";
 import { listEvents, type CmsEvent } from "@/platform/events";
 import { listGuides, type Guide } from "@/platform/guides";
 import { fetchProjectLanguages, type ProjectLanguage } from "@/platform/languages";
+import { listFloorPlans, type FloorPlan } from "@/platform/floorPlans";
 import { listMaps, type GeoMap } from "@/platform/maps";
 import type { ResourceStatus } from "@/platform/places";
 import { listPlaces, type Place } from "@/platform/places";
@@ -30,10 +31,12 @@ export interface PreviewData {
   triggers: Trigger[];
   /** For a map's visitor filter and its list's subtitles (D-086). */
   categories: Category[];
+  /** The floor plans of indoor places: the Gallery House home shows its floors' (D-149). */
+  floorPlans: FloorPlan[];
 }
 
 export async function loadPreviewData(projectId: string, signal?: AbortSignal): Promise<PreviewData> {
-  const [places, pois, routes, guides, events, assets, maps, languages, triggers, categories] = await Promise.all([
+  const [places, pois, routes, guides, events, assets, maps, languages, triggers, categories, floorPlans] = await Promise.all([
     listPlaces(projectId, signal),
     listPois(projectId, signal),
     listRoutes(projectId, signal),
@@ -44,8 +47,9 @@ export async function loadPreviewData(projectId: string, signal?: AbortSignal): 
     fetchProjectLanguages(projectId, signal),
     listProjectTriggers(projectId, signal),
     listCategories(projectId, signal),
+    listFloorPlans(projectId, signal),
   ]);
-  return { places, pois, routes, guides, events, assets, maps, languages: languages.languages, triggers, categories };
+  return { places, pois, routes, guides, events, assets, maps, languages: languages.languages, triggers, categories, floorPlans };
 }
 
 const shown = (mode: PreviewMode) => (status: ResourceStatus) => (mode === "LIVE" ? status === "ACTIVE" : status !== "ARCHIVED");
@@ -61,6 +65,7 @@ export function visibleData(data: PreviewData, mode: PreviewMode): PreviewData {
     guides: data.guides.filter((g) => ok(g.status)),
     events: data.events.filter((e) => ok(e.status)),
     maps: data.maps.filter((m) => ok(m.status)),
+    floorPlans: data.floorPlans.filter((f) => ok(f.status)),
     triggers: data.triggers.filter((t) => ok(t.status)),
   };
 }

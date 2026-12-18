@@ -24,7 +24,7 @@ defineProps<{ items: Crumb[] }>();
         <RouterLink
           v-if="item.to"
           :to="item.to"
-          class="inline-flex min-h-6 items-center whitespace-nowrap rounded-sm font-bold tracking-[0.04em] text-primary no-underline underline-offset-[3px] hover:text-primary hover:underline"
+          class="inline-flex min-h-6 items-center whitespace-nowrap rounded-sm font-bold tracking-[0.04em] text-primary no-underline underline-offset-[3px] hover:text-primary"
         >
           {{ item.label }}
         </RouterLink>

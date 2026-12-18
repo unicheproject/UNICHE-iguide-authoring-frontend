@@ -29,6 +29,23 @@ export interface MapSources {
   categories: Category[];
   defaultLanguage: string | null;
   title: (type: PlaceableType | "ROUTE", id: string) => string;
+  /**
+   * The map's Place and the places inside it, when the map belongs to one. Routes have no Place of their own, so a
+   * Place's map shows only the routes that pass through it: a stop on this map or in one of these places (D-132).
+   * A map of no Place shows every route.
+   */
+  areaPlaceIds?: Set<string> | null;
+}
+
+/** A Place and every place inside it, at any depth. */
+export function placeWithInside(placeId: string | null | undefined, places: { id: string; parentPlaceId: string | null }[]): Set<string> | null {
+  if (!placeId) return null;
+  const ids = new Set([placeId]);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const p of places) if (p.parentPlaceId && ids.has(p.parentPlaceId) && !ids.has(p.id)) (ids.add(p.id), (grew = true));
+  }
+  return ids;
 }
 
 function categoryOf(src: MapSources, type: PlaceableType | "ROUTE", id: string): Category | undefined {
@@ -94,8 +111,16 @@ export function visitorMapItems(
 
   // A route is drawn through its stops' positions on this map, or else their own coordinates.
   const onMap = new Map(placements.filter((p) => p.resourceType === "POI").map((p) => [p.resourceId, [p.lat, p.lng] as LatLng]));
+  const area = src.areaPlaceIds;
+  const passesThrough = (route: Route) =>
+    !area ||
+    route.stops.some((s) => {
+      if (onMap.has(s.poiId)) return true;
+      const placeId = src.pois.find((p) => p.id === s.poiId)?.placeId;
+      return !!placeId && area.has(placeId);
+    });
   const routes = src.routes
-    .filter((r) => r.status !== "ARCHIVED" && shownBySettings(settings, src, "ROUTE", r.id))
+    .filter((r) => r.status !== "ARCHIVED" && shownBySettings(settings, src, "ROUTE", r.id) && passesThrough(r))
     .map((route) => ({
       route,
       points: [...route.stops]

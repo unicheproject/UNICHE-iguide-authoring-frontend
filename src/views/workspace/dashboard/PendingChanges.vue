@@ -77,7 +77,7 @@ async function run(item: TranslationItem, action: "apply" | "discard") {
           <div class="min-w-0 flex-1 basis-60">
             <RouterLink
               :to="editorLocation(projectId, item)"
-              class="break-words text-base font-bold text-primary no-underline hover:underline"
+              class="break-words text-base font-bold text-primary no-underline hover:opacity-75"
             >
               {{ item.title }}
             </RouterLink>

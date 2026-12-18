@@ -22,7 +22,11 @@ const appSettings = section(
   "App settings",
   "Brand, theme and the chrome the visitor app draws around every Page. None of this can be set per page.",
 );
-const languages = section("languages", "Languages", "Every text field is translated per language; the default language is mandatory");
+const languages = section(
+  "languages",
+  "Languages",
+  "The languages of the visitor app and the translation of every text into them; the default language is mandatory",
+);
 const surfaces = section("surfaces", "Surfaces", "The surfaces the Template ships; each can be enabled or disabled for this Project");
 const features = section(
   "features",
@@ -43,15 +47,8 @@ export const workspaceNav: WorkspaceNavEntry[] = [
   item(section("categories", "Categories", "Taxonomy used to group and filter content")),
   item(section("media", "Media", "Images, audio, video, documents and 3D models used by your content")),
   { group: "Visitor app" },
-  item(
-    section(
-      "overview",
-      "Overview",
-      "Content fills Pages, Pages are reached through Navigation, the Theme paints them, and Preview renders the result per surface.",
-    ),
-  ),
   item(appSettings),
-  item(section("pages", "Pages", "Pages seeded by the Template, restricted to its allowed component types")),
+  item(section("pages", "Pages", "Screens you compose from the sections the Template allows")),
   item(
     section(
       "navigation",
@@ -59,7 +56,6 @@ export const workspaceNav: WorkspaceNavEntry[] = [
       "The main menu and the footer links of the visitor app, shared by every surface; items open content or group it.",
     ),
   ),
-  item(section("translations", "Translations", "Completeness of every resource per language")),
   item(
     section(
       "preview",
@@ -67,7 +63,7 @@ export const workspaceNav: WorkspaceNavEntry[] = [
       "The runtime rendered with your unpublished content, per surface and language. Preview never changes what visitors see.",
     ),
   ),
-  item(section("launch", "Launch", "Readiness, the Application status, preview links, and Deployment Packages")),
+  item(section("launch", "Launch", "What blocks going live, the status of the visitor app, and its packages")),
   { group: "Project" },
   item(section("audit-log", "Audit log", "Append-only authoring events; visitor analytics are never stored locally")),
   item(section("settings", "Settings", "The Project's name, its short summary, and deletion")),
@@ -123,12 +119,14 @@ const DEDICATED_ROUTES: Record<string, string> = {
   media: "media",
   maps: "maps",
   "floor-plans": "floor-plans",
+  "app-settings": "project-appearance",
+  features: "project-features",
   languages: "project-languages",
   surfaces: "project-surfaces",
-  translations: "project-translations",
-  overview: "overview",
   preview: "preview",
   navigation: "navigation",
+  pages: "pages",
+  launch: "launch",
   settings: "project-settings",
 };
 

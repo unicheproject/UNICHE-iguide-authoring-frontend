@@ -18,6 +18,8 @@ export type ReadinessResourceType =
   | "ASSET"
   | "MAP"
   | "FLOOR_PLAN"
+  | "PAGE"
+  | "NAVIGATION"
   | "PROJECT";
 
 export interface ReadinessIssue {
@@ -48,7 +50,9 @@ function fieldName(path: string): string {
 
 const SENTENCES: Record<string, (issue: ReadinessIssue) => string> = {
   MISSING_DEFAULT_LANGUAGE_VALUE: (i) =>
-    i.path.startsWith("blocks") && !i.path.includes(".")
+    i.path === "components"
+      ? "The page has no sections."
+      : i.path.startsWith("blocks") && !i.path.includes(".")
       ? "The guide has no story or blocks in the default language."
       : `${fieldName(i.path)} is missing in the default language.`,
   MISSING_ALTERNATIVE_TEXT: () => "The image has no alternative text, so screen-reader users get nothing.",
@@ -86,6 +90,8 @@ const KIND_NAMES: Record<ReadinessResourceType, string> = {
   ASSET: "Media",
   MAP: "Map",
   FLOOR_PLAN: "Floor plan",
+  PAGE: "Page",
+  NAVIGATION: "Menu",
   PROJECT: "Project",
 };
 
@@ -116,10 +122,15 @@ export function issueLink(projectId: string, issue: ReadinessIssue): RouteLocati
       return id ? { name: "map-editor", params: { ...params, mapId: id } } : null;
     case "FLOOR_PLAN":
       return id ? { name: "floor-plan-editor", params: { ...params, planId: id } } : null;
+    case "PAGE":
+      return id ? { name: "page-editor", params: { ...params, pageId: id } } : null;
+    case "NAVIGATION":
+      return { name: "navigation", params };
     case "PROJECT":
-      return issue.path === "surfaces" || issue.code === "PUBLIC_BASE_URL_MISSING" || issue.code === "NO_SURFACE_ENABLED"
-        ? { name: "project-surfaces", params }
-        : null;
+      if (issue.path === "surfaces" || issue.code === "PUBLIC_BASE_URL_MISSING" || issue.code === "NO_SURFACE_ENABLED") {
+        return { name: "project-surfaces", params };
+      }
+      return issue.path.startsWith("theme") || issue.code === "THEME_CONTRAST_FAILED" ? { name: "project-appearance", params } : null;
     default:
       return null;
   }

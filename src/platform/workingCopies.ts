@@ -6,7 +6,7 @@ import { apiRequest } from "./api";
  * hand-written until the generated client exists (GAPS.md G-001).
  */
 
-export type WorkingCopyKind = "places" | "pois" | "routes" | "guides" | "events" | "categories" | "maps" | "floor-plans";
+export type WorkingCopyKind = "places" | "pois" | "routes" | "guides" | "events" | "categories" | "maps" | "floor-plans" | "pages";
 
 export interface WorkingCopyError {
   path: string;

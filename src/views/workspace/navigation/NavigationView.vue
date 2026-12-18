@@ -8,16 +8,18 @@
  * outdent), with drag and drop as an addition (`14` §4). A preview on the right draws the menu in the Project's theme.
  */
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
+import { ArrowDown, ArrowRight, ArrowUp, GripVertical, IndentDecrease, IndentIncrease, Pencil, Plus, X } from "lucide-vue-next";
 import AppDialog from "@/components/AppDialog.vue";
 import PageHead from "@/components/PageHead.vue";
 import ResourcePickerDialog from "@/components/ResourcePickerDialog.vue";
 import StatusChip from "@/components/StatusChip.vue";
 import DeviceFrame from "@/components/preview/DeviceFrame.vue";
 import PreviewApp from "@/components/preview/PreviewApp.vue";
-import type { Surface } from "@/components/preview/surfaces";
+import { SURFACES, type Surface } from "@/components/preview/surfaces";
 import type { Pickable, PickerKind } from "@/components/resourcePicker";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/platform/api";
+import { listPages, pageTitle, type CmsPage } from "@/platform/pages";
 import {
   addNavigationItem,
   createNavigation,
@@ -64,6 +66,8 @@ const kindOff = (type: NavigationTargetType) => sectionOff(settings.value, kindO
 // --- Loading ------------------------------------------------------------------------------------
 
 const menus = ref<Navigation[]>([]);
+/** The Pages a PAGE item may open (backend D-049); added from the Page builder's "In menus" card. */
+const pages = ref<CmsPage[]>([]);
 const data = ref<PreviewData | null>(null);
 const loading = ref(true);
 const loadError = ref<ApiError | null>(null);
@@ -76,7 +80,15 @@ async function load() {
   loading.value = true;
   loadError.value = null;
   try {
-    [menus.value, data.value] = await Promise.all([listNavigations(projectId.value, signal), loadPreviewData(projectId.value, signal)]);
+    [menus.value, data.value, pages.value] = await Promise.all([
+      listNavigations(projectId.value, signal),
+      loadPreviewData(projectId.value, signal),
+      // The menu stays usable when the Pages cannot be read; their items then show as unavailable.
+      listPages(projectId.value, signal).catch((e) => {
+        if (e instanceof DOMException && e.name === "AbortError") throw e;
+        return [] as CmsPage[];
+      }),
+    ]);
     if (!language.value || !languages.value.some((l) => l.languageCode === language.value)) language.value = defaultLanguage.value;
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") return;
@@ -165,6 +177,7 @@ const rows = computed<Row[]>(() => {
     const target = itemTarget(item);
     const record = target ? findTarget(target.type, target.id) : null;
     const own = (language.value && item.labels[language.value]) || "";
+    if (item.itemType === "PAGE") return pageRow(item, own, siblings, m);
     let warning: string | null = null;
     if (item.itemType === "GROUP" && defaultLanguage.value && !item.labels[defaultLanguage.value]) {
       warning = `No label in ${languageName(defaultLanguage.value)}: a heading needs one.`;
@@ -189,6 +202,29 @@ const rows = computed<Row[]>(() => {
     };
   });
 });
+
+/** A PAGE item: labelled by its own label, else the Page's title in the chosen language, else in the default one. */
+function pageRow(item: NavigationItem, own: string, siblings: NavigationItem[], m: Navigation): Row {
+  const page = pages.value.find((p) => p.id === item.targetPageId) ?? null;
+  const titleIn = (code: string | null) => (page && code && page.translations[code]?.title?.trim()) || "";
+  const fallback = (defaultLanguage.value && item.labels[defaultLanguage.value]?.trim()) || "";
+  let warning: string | null = null;
+  if (!page) warning = "The page it opened no longer exists.";
+  else if (sectionOff(settings.value, "pages")) warning = `Pages: ${sectionOff(settings.value, "pages")}. Visitors do not see this item.`;
+  else if (page.status !== "ACTIVE") warning = "Visitors see this item once the page is active.";
+  return {
+    item,
+    own,
+    shown: own.trim() || titleIn(language.value) || fallback || titleIn(defaultLanguage.value),
+    kind: "Page",
+    targetTitle: page ? pageTitle(page, defaultLanguage.value) : null,
+    targetStatus: page?.status ?? null,
+    warning,
+    siblings,
+    position: siblings.indexOf(item),
+    childCount: subtree(m, item.id).length - 1,
+  };
+}
 
 function findTarget(type: NavigationTargetType, id: string): { status: string } | null {
   const d = data.value;
@@ -250,26 +286,6 @@ async function pick(type: NavigationTargetType, resource: Pickable) {
   if (ok) await focusRow(menu.value?.items.at(-1)?.id);
 }
 
-/** A new heading needs its default-language label before it is saved. */
-const heading = reactive({ open: false, label: "", error: "" });
-async function addHeading() {
-  if (!heading.label.trim()) {
-    heading.error = `Give the heading a label in ${languageName(defaultLanguage.value)}.`;
-    return;
-  }
-  const m = await ensureMenu();
-  if (!m || !defaultLanguage.value) return;
-  const ok = await write(
-    () => addNavigationItem(projectId.value, m.id, { itemType: "GROUP", labels: { [defaultLanguage.value!]: heading.label.trim() } }),
-    `Added the heading ${heading.label.trim()}.`,
-    "The heading was not added",
-  );
-  if (ok) {
-    Object.assign(heading, { open: false, label: "", error: "" });
-    await focusRow(menu.value?.items.at(-1)?.id);
-  }
-}
-
 // --- Moving -------------------------------------------------------------------------------------
 
 /** Puts the item at `position` among its siblings; the whole menu's order goes in one request. */
@@ -322,6 +338,7 @@ async function reparent(row: Row, parentItemId: string | null, success: string):
     itemType: row.item.itemType,
     targetResourceType: row.item.targetResourceType,
     targetResourceId: row.item.targetResourceId,
+    targetPageId: row.item.targetPageId,
     parentItemId,
   };
   const ok = await write(() => updateNavigationItem(projectId.value, m.id, row.item, input), success, "The item was not moved");
@@ -403,8 +420,13 @@ async function focusRow(id: string | undefined, part: "move" | "level" | "labels
 
 // --- Preview ------------------------------------------------------------------------------------
 
-// Mobile fits the side panel; the web frame is there for a wider screen.
+/*
+ * "Preview in app", as in the content editors (D-056, D-123): a button in the head opens the pop-up card, which draws
+ * the whole visitor app with the menus as they stand, on the surface chosen in the card.
+ */
+const previewOpen = ref(false);
 const surface = ref<Surface>("MOBILE");
+const PREVIEW_SURFACES = ["MOBILE", "WEB", "KIOSK"] as const;
 const primary = computed(() => (ctx.value ? previewMenu(menus.value.find((m) => m.context === "PRIMARY"), ctx.value) : []));
 const footer = computed(() => (ctx.value ? previewMenu(menus.value.find((m) => m.context === "FOOTER"), ctx.value) : []));
 const activeLanguage = computed(() => languages.value.find((l) => l.languageCode === language.value) ?? null);
@@ -412,7 +434,14 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
 
 <template>
   <main class="relative min-w-0 flex-1 overflow-y-auto px-4 pb-16 pt-6 md:px-7">
-    <PageHead :title="section.title" :subtitle="section.subtitle" />
+    <PageHead :title="section.title" :subtitle="section.subtitle">
+      <template #actions>
+        <!-- As in the content editors (D-112): the pop-up opens below the button. -->
+        <Button v-if="data" variant="outline" aria-haspopup="dialog" :aria-expanded="previewOpen" @click="previewOpen = true">
+          <span aria-hidden="true">⧉</span> Preview in app
+        </Button>
+      </template>
+    </PageHead>
 
     <div v-if="loading && !data" class="animate-skeleton" role="status" aria-busy="true" aria-label="Loading the menus">
       <div class="h-[16.25rem] rounded-lg border bg-card"></div>
@@ -426,238 +455,238 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
       <Button variant="outline" size="sm" class="mt-3" @click="load">Try again</Button>
     </div>
 
-    <div v-else-if="data" class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_23.75rem]">
-      <section class="min-w-0 overflow-hidden rounded-lg border bg-card" aria-labelledby="menus-heading">
-        <h2 id="menus-heading" class="sr-only">Menus</h2>
-        <div class="flex flex-wrap items-end gap-x-4 gap-y-2 border-b px-4 pt-3">
-          <div role="tablist" aria-label="Menus" class="flex gap-1">
-            <button
-              v-for="c in (['PRIMARY', 'FOOTER'] as const)"
-              :id="`tab-${c}`"
-              :key="c"
-              type="button"
-              role="tab"
-              :aria-selected="context === c"
-              :aria-controls="`panel-${c}`"
-              class="border-b-2 px-3 pb-2.5 pt-1 text-xs font-extrabold uppercase tracking-[0.08em]"
-              :class="context === c ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'"
-              @click="context = c; editing = null"
-            >
-              {{ c === "PRIMARY" ? "Main menu" : "Footer links" }} <span class="font-semibold">({{ count(c) }})</span>
-            </button>
-          </div>
-          <label class="mb-2 ml-auto flex items-center gap-2 text-xs font-semibold text-gray-700">
-            Labels in
-            <select v-model="language" class="field-input w-auto py-1 text-xs">
-              <option v-for="l in languages" :key="l.languageCode" :value="l.languageCode">
-                {{ l.displayName }}{{ l.isDefault ? " (default)" : "" }}
-              </option>
-            </select>
-          </label>
-        </div>
+    <section v-else-if="data" class="min-w-0 overflow-hidden rounded-lg border bg-card" aria-labelledby="menus-heading">
+      <h2 id="menus-heading" class="sr-only">Menus</h2>
+      <!-- Each menu as a tab with what it holds, as in the prototype. -->
+      <div role="tablist" aria-label="Menus" class="flex border-b bg-muted/40">
+        <button
+          v-for="c in (['PRIMARY', 'FOOTER'] as const)"
+          :id="`tab-${c}`"
+          :key="c"
+          type="button"
+          role="tab"
+          :aria-selected="context === c"
+          :aria-controls="`panel-${c}`"
+          class="-mb-px min-w-[11rem] border-b-2 px-5 py-3 text-left"
+          :class="context === c ? 'border-primary bg-card' : 'border-transparent hover:bg-card/60'"
+          @click="context = c; editing = null"
+        >
+          <span class="block text-sm font-bold" :class="context === c ? 'text-primary' : 'text-foreground'">
+            {{ c === "PRIMARY" ? "Main menu" : "Footer links" }}
+          </span>
+          <span class="block text-xs text-muted-foreground">
+            {{ c === "PRIMARY" ? `${count(c)} ${count(c) === 1 ? "item" : "items"} · every surface` : `${count(c)} ${count(c) === 1 ? "link" : "links"} · one level` }}
+          </span>
+        </button>
+      </div>
 
-        <div :id="`panel-${context}`" role="tabpanel" :aria-labelledby="`tab-${context}`" class="px-4 py-4">
-          <p class="mb-3 text-xs text-muted-foreground">
-            {{
-              context === "PRIMARY"
-                ? "Shared by every surface; the Template places it as a header menu, a bottom bar, a burger, or kiosk tiles. Headings group the items under them."
-                : "Auxiliary links at the bottom of every screen, one level only."
-            }}
-            Changes reach visitors on their next refresh.
-          </p>
+      <div :id="`panel-${context}`" role="tabpanel" :aria-labelledby="`tab-${context}`" class="px-5 py-4">
+        <p class="mb-3.5 text-xs text-muted-foreground">
+          {{
+            context === "PRIMARY"
+              ? "Items run top to bottom; indent an item to put it under the one above, in a submenu. The Template draws the menu as a header menu, a bottom bar, a burger or kiosk tiles."
+              : "Small links at the bottom of every screen, such as About or Contact."
+          }}
+          Changes reach visitors on their next refresh.
+        </p>
 
-          <p v-if="!rows.length" class="mb-3 rounded-lg border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">
-            {{ context === "PRIMARY" ? "The main menu is empty: the visitor app shows its default menu." : "No footer links yet." }}
-          </p>
+        <p v-if="!rows.length" class="mb-3.5 rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+          {{ context === "PRIMARY" ? "The main menu is empty: until it has items, the visitor app shows a default menu of the content kinds." : "No footer links yet." }}
+        </p>
 
-          <ol v-else class="mb-3 flex flex-col gap-1.5" :aria-label="context === 'PRIMARY' ? 'Main menu items' : 'Footer links'">
-            <li
-              v-for="row in rows"
-              :id="`nav-row-${row.item.id}`"
-              :key="row.item.id"
-              tabindex="-1"
-              class="rounded-lg border bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-              :style="{ marginLeft: `${row.item.depth * 1.75}rem` }"
-              :class="{ 'opacity-60': dragging === row.item.id }"
-              draggable="true"
-              @dragstart="dragStart(row, $event)"
-              @dragover.prevent
-              @drop.prevent="drop(row)"
-              @dragend="dragging = null"
-            >
-              <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2.5">
-                <span class="cursor-grab select-none text-muted-foreground" aria-hidden="true">⠿</span>
-                <div class="min-w-0 flex-1 basis-60">
-                  <span class="sr-only">{{ row.item.depth ? `Level ${row.item.depth + 1}, ` : "" }}</span>
-                  <strong class="block text-sm" :class="{ 'text-[#855400]': !row.shown }">{{ row.shown || "No label" }}</strong>
-                  <span class="block text-xs text-muted-foreground">
+        <ol v-else class="mb-3.5 flex flex-col gap-2" :aria-label="context === 'PRIMARY' ? 'Main menu items' : 'Footer links'">
+          <li
+            v-for="row in rows"
+            :id="`nav-row-${row.item.id}`"
+            :key="row.item.id"
+            tabindex="-1"
+            class="rounded-lg border bg-card transition-shadow hover:shadow-[0_1px_4px_rgba(0,0,0,0.06)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            :style="{ marginLeft: `${row.item.depth * 1.75}rem` }"
+            :class="{ 'opacity-60': dragging === row.item.id, 'border-[#e8c48a]': row.warning }"
+            draggable="true"
+            @dragstart="dragStart(row, $event)"
+            @dragover.prevent
+            @drop.prevent="drop(row)"
+            @dragend="dragging = null"
+          >
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 pl-2 pr-2.5">
+              <GripVertical class="h-4 w-4 flex-none cursor-grab text-gray-400" aria-hidden="true" />
+              <div class="flex min-w-0 flex-1 basis-72 flex-wrap items-center gap-x-2 gap-y-1">
+                <span class="sr-only">{{ row.item.depth ? `Level ${row.item.depth + 1}, ` : "" }}</span>
+                <strong class="text-sm" :class="row.shown ? 'text-foreground' : 'text-[#855400]'">{{ row.shown || "No label" }}</strong>
+                <template v-if="row.item.itemType !== 'GROUP'">
+                  <ArrowRight class="h-3.5 w-3.5 flex-none text-gray-400" aria-hidden="true" />
+                  <span class="sr-only">opens</span>
+                  <span class="max-w-full truncate rounded-full border bg-muted px-2.5 py-0.5 text-2xs font-bold uppercase tracking-[0.06em] text-gray-700">
                     {{ row.kind }}<template v-if="row.targetTitle"> · {{ row.targetTitle }}</template>
-                    <template v-if="!row.own && row.targetTitle"> · uses the title in {{ languageName(language) }}</template>
-                    <template v-if="row.childCount"> · {{ row.childCount }} under it</template>
                   </span>
-                  <span v-if="row.warning" class="mt-0.5 block text-xs font-semibold text-[#855400]">⚠ {{ row.warning }}</span>
-                </div>
+                </template>
+                <span v-else class="rounded-full border bg-muted px-2.5 py-0.5 text-2xs font-bold uppercase tracking-[0.06em] text-gray-700">
+                  Heading<template v-if="row.childCount"> · {{ row.childCount }} under it</template>
+                </span>
                 <StatusChip v-if="row.targetStatus && row.targetStatus !== 'ACTIVE'" :status="row.targetStatus" />
-                <div class="flex flex-wrap items-center gap-1">
+                <span v-if="!row.own && row.targetTitle && !row.warning" class="text-xs text-muted-foreground">uses the title in {{ languageName(language) }}</span>
+                <span v-if="row.warning" class="basis-full text-xs font-semibold text-[#855400] sm:basis-auto">⚠ {{ row.warning }}</span>
+              </div>
+              <div class="flex flex-none items-center gap-0.5">
+                <button
+                  :id="`nav-labels-${row.item.id}`"
+                  type="button"
+                  class="mr-1.5 rounded px-1.5 py-1 text-2xs font-bold uppercase tracking-[0.06em] text-primary hover:bg-accent"
+                  :aria-expanded="editing === row.item.id"
+                  :aria-controls="`nav-labels-panel-${row.item.id}`"
+                  @click="openLabels(row)"
+                >
+                  Labels
+                </button>
+                <template v-if="context === 'PRIMARY'">
                   <button
-                    :id="`nav-up-${row.item.id}`"
                     type="button"
-                    class="row-btn"
+                    class="icon-button"
+                    :disabled="saving || connection.offline || !row.item.parentItemId"
+                    :aria-label="`Move ${rowName(row)} out one level`"
+                    title="Out one level"
+                    @click="outdent(row)"
+                  >
+                    <IndentDecrease class="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    :id="`nav-in-${row.item.id}`"
+                    type="button"
+                    class="icon-button"
                     :disabled="saving || connection.offline || row.position === 0"
-                    :aria-label="`Move ${rowName(row)} up`"
-                    @click="moveTo(row, row.position - 1)"
+                    :aria-label="`Move ${rowName(row)} under the item above`"
+                    title="Under the item above"
+                    @click="indent(row)"
                   >
-                    ↑
+                    <IndentIncrease class="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
-                  <button
-                    type="button"
-                    class="row-btn"
-                    :disabled="saving || connection.offline || row.position === row.siblings.length - 1"
-                    :aria-label="`Move ${rowName(row)} down`"
-                    @click="moveTo(row, row.position + 1)"
-                  >
-                    ↓
-                  </button>
-                  <label class="sr-only" :for="`nav-position-${row.item.id}`">Position of {{ rowName(row) }}</label>
-                  <select
-                    :id="`nav-position-${row.item.id}`"
-                    class="field-input w-auto px-1.5 py-0.5 text-xs"
-                    :value="row.position"
-                    :disabled="saving || connection.offline || row.siblings.length < 2"
-                    @change="moveTo(row, Number(($event.target as HTMLSelectElement).value))"
-                  >
-                    <option v-for="(_, i) in row.siblings" :key="i" :value="i">{{ i + 1 }} of {{ row.siblings.length }}</option>
-                  </select>
-                  <template v-if="context === 'PRIMARY'">
-                    <button
-                      :id="`nav-in-${row.item.id}`"
-                      type="button"
-                      class="row-btn"
-                      :disabled="saving || connection.offline || row.position === 0"
-                      :aria-label="`Move ${rowName(row)} under the item above`"
-                      title="Under the item above"
-                      @click="indent(row)"
-                    >
-                      →
-                    </button>
-                    <button
-                      type="button"
-                      class="row-btn"
-                      :disabled="saving || connection.offline || !row.item.parentItemId"
-                      :aria-label="`Move ${rowName(row)} out one level`"
-                      title="Out one level"
-                      @click="outdent(row)"
-                    >
-                      ←
-                    </button>
-                  </template>
-                  <button
-                    :id="`nav-labels-${row.item.id}`"
-                    type="button"
-                    class="row-link"
-                    :aria-expanded="editing === row.item.id"
-                    :aria-controls="`nav-labels-panel-${row.item.id}`"
-                    @click="openLabels(row)"
-                  >
-                    Labels
-                  </button>
-                  <button
-                    v-if="row.item.itemType === 'RESOURCE'"
-                    type="button"
-                    class="row-link"
-                    :disabled="saving || connection.offline"
-                    @click="picking = { replace: row.item }"
-                  >
-                    Change target
-                  </button>
-                  <button
-                    type="button"
-                    class="row-link text-destructive"
-                    :disabled="saving || connection.offline"
-                    :aria-label="`Remove ${rowName(row)}`"
-                    @click="remove(row)"
-                  >
-                    Remove
-                  </button>
+                </template>
+                <button
+                  :id="`nav-up-${row.item.id}`"
+                  type="button"
+                  class="icon-button"
+                  :disabled="saving || connection.offline || row.position === 0"
+                  :aria-label="`Move ${rowName(row)} up`"
+                  title="Move up"
+                  @click="moveTo(row, row.position - 1)"
+                >
+                  <ArrowUp class="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-button"
+                  :disabled="saving || connection.offline || row.position === row.siblings.length - 1"
+                  :aria-label="`Move ${rowName(row)} down`"
+                  title="Move down"
+                  @click="moveTo(row, row.position + 1)"
+                >
+                  <ArrowDown class="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  v-if="row.item.itemType === 'RESOURCE'"
+                  type="button"
+                  class="icon-button"
+                  :disabled="saving || connection.offline"
+                  :aria-label="`Change what ${rowName(row)} opens`"
+                  title="Change what it opens"
+                  @click="picking = { replace: row.item }"
+                >
+                  <Pencil class="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  class="icon-button hover:!text-destructive"
+                  :disabled="saving || connection.offline"
+                  :aria-label="`Remove ${rowName(row)}`"
+                  title="Remove"
+                  @click="remove(row)"
+                >
+                  <X class="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div v-if="editing === row.item.id" :id="`nav-labels-panel-${row.item.id}`" class="border-t bg-muted/30 px-4 py-3">
+              <div class="grid gap-2.5 sm:grid-cols-2">
+                <div v-for="l in languages" :key="l.languageCode" class="flex flex-col gap-1">
+                  <label :for="`nav-label-${row.item.id}-${l.languageCode}`" class="field-label">
+                    {{ l.displayName }}{{ l.isDefault ? " · default" : "" }}
+                  </label>
+                  <input
+                    :id="`nav-label-${row.item.id}-${l.languageCode}`"
+                    v-model="drafts[l.languageCode]"
+                    :lang="l.languageCode"
+                    :dir="l.direction.toLowerCase()"
+                    maxlength="255"
+                    class="field-input"
+                    :aria-describedby="`nav-label-note-${row.item.id}-${l.languageCode}`"
+                  />
+                  <span :id="`nav-label-note-${row.item.id}-${l.languageCode}`" class="text-xs text-muted-foreground">
+                    <template v-if="row.item.itemType === 'GROUP' && l.isDefault">Required: a heading has no title to fall back on.</template>
+                    <template v-else-if="row.item.itemType === 'GROUP'">Empty shows the {{ languageName(defaultLanguage) }} label.</template>
+                    <template v-else-if="row.item.itemType === 'PAGE'">Empty uses the page's title.</template>
+                    <template v-else>
+                      Empty uses the title:
+                      {{ ctx && itemTarget(row.item) ? titleOf({ ...ctx, language: l.languageCode }, itemTarget(row.item)!) : "" }}
+                    </template>
+                  </span>
                 </div>
               </div>
-
-              <div v-if="editing === row.item.id" :id="`nav-labels-panel-${row.item.id}`" class="border-t px-3 py-3">
-                <div class="grid gap-2.5 sm:grid-cols-2">
-                  <div v-for="l in languages" :key="l.languageCode" class="flex flex-col gap-1">
-                    <label :for="`nav-label-${row.item.id}-${l.languageCode}`" class="field-label">
-                      {{ l.displayName }}{{ l.isDefault ? " · default" : "" }}
-                    </label>
-                    <input
-                      :id="`nav-label-${row.item.id}-${l.languageCode}`"
-                      v-model="drafts[l.languageCode]"
-                      :lang="l.languageCode"
-                      :dir="l.direction.toLowerCase()"
-                      maxlength="255"
-                      class="field-input"
-                      :aria-describedby="`nav-label-note-${row.item.id}-${l.languageCode}`"
-                    />
-                    <span :id="`nav-label-note-${row.item.id}-${l.languageCode}`" class="text-xs text-muted-foreground">
-                      <template v-if="row.item.itemType === 'GROUP' && l.isDefault">Required: a heading has no title to fall back on.</template>
-                      <template v-else-if="row.item.itemType === 'GROUP'">Empty shows the {{ languageName(defaultLanguage) }} label.</template>
-                      <template v-else>
-                        Empty uses the title:
-                        {{ ctx && itemTarget(row.item) ? titleOf({ ...ctx, language: l.languageCode }, itemTarget(row.item)!) : "" }}
-                      </template>
-                    </span>
-                  </div>
-                </div>
-                <div class="mt-3 flex gap-2">
-                  <Button size="sm" :disabled="saving || connection.offline" @click="saveLabels(row)">Save labels</Button>
-                  <Button size="sm" variant="outline" @click="editing = null">Cancel</Button>
-                </div>
+              <div class="mt-3 flex gap-2">
+                <Button size="sm" :disabled="saving || connection.offline" @click="saveLabels(row)">Save labels</Button>
+                <Button size="sm" variant="outline" @click="editing = null">Cancel</Button>
               </div>
-            </li>
-          </ol>
+            </div>
+          </li>
+        </ol>
 
-          <div class="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" :disabled="saving || connection.offline" @click="picking = { replace: null }">
-              + Link
-            </Button>
-            <Button
-              v-if="context === 'PRIMARY'"
-              size="sm"
-              variant="outline"
-              :disabled="saving || connection.offline || !defaultLanguage"
-              @click="Object.assign(heading, { open: true, label: '', error: '' })"
-            >
-              + Heading
-            </Button>
-          </div>
-          <p class="mt-3 text-xs text-muted-foreground">
-            Items open Places, Points of Interest, Routes, Guides, and Events; Pages can be added once they exist in iGuide.
-          </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class="add-item" :disabled="saving || connection.offline" @click="picking = { replace: null }">
+            <Plus class="h-3.5 w-3.5" aria-hidden="true" />Link
+          </button>
+          <span class="ml-auto text-xs text-muted-foreground">
+            Links open Places, Points of Interest, Routes, Guides and Events. Pages are added from their page's "In menus".
+          </span>
         </div>
-        <p class="sr-only" aria-live="polite">{{ announcement }}</p>
-      </section>
+      </div>
+      <p class="sr-only" aria-live="polite">{{ announcement }}</p>
+    </section>
 
-      <aside class="min-w-0 xl:sticky xl:top-4" aria-labelledby="nav-preview-heading">
-        <div class="mb-2 flex items-center gap-2">
-          <h2 id="nav-preview-heading" class="text-xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">Preview</h2>
-          <div role="group" aria-label="Surface" class="ml-auto flex gap-1">
+    <!-- "Preview in app": the editors' pop-up card (D-056, D-123); Escape or a click outside closes it. -->
+    <AppDialog v-if="previewOpen && data" title="Preview in app: menus" popover :popover-width="960" popover-tall @close="previewOpen = false">
+      <section :aria-label="`Preview: ${SURFACES[surface].label}, ${activeLanguage?.displayName ?? 'no language'}`" class="flex h-full min-h-0 flex-col">
+        <div class="z-10 flex flex-none items-center gap-2 border-b bg-white px-3.5 py-2.5">
+          <span class="min-w-0 flex-1 truncate text-xs font-extrabold uppercase tracking-[0.1em] text-muted-foreground">In the app</span>
+          <div class="flex flex-none overflow-hidden rounded-full border" role="group" aria-label="Surface">
             <button
-              v-for="s in (['MOBILE', 'WEB'] as const)"
-              :key="s"
+              v-for="key in PREVIEW_SURFACES"
+              :key="key"
               type="button"
-              class="rounded-full border px-2.5 py-1 text-xs font-semibold"
-              :class="surface === s ? 'border-primary bg-primary text-white' : 'bg-card text-gray-700'"
-              :aria-pressed="surface === s"
-              @click="surface = s"
+              :aria-pressed="surface === key"
+              class="min-h-7 px-3 text-xs font-extrabold uppercase tracking-[0.07em]"
+              :class="surface === key ? 'bg-primary text-primary-foreground' : 'bg-white text-muted-foreground hover:text-primary'"
+              @click="surface = key"
             >
-              {{ s === "MOBILE" ? "Mobile" : "Web" }}
+              {{ SURFACES[key].label }}
             </button>
           </div>
+          <button
+            type="button"
+            class="-mr-1 grid h-8 w-8 flex-none place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-primary"
+            aria-label="Close preview"
+            @click="previewOpen = false"
+          >
+            <X class="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
-        <div :class="surface === 'MOBILE' ? 'mx-auto max-w-[18.75rem]' : ''">
+        <div class="isolate flex min-h-0 flex-1 flex-col bg-muted p-3 sm:p-4">
           <DeviceFrame
             :surface="surface"
             :dir="activeLanguage?.direction === 'RTL' ? 'rtl' : 'ltr'"
             :lang="language ?? undefined"
+            card
+            class="rounded-2xl"
             :style="themeStyle(theme)"
           >
             <PreviewApp
@@ -672,14 +701,14 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
             />
           </DeviceFrame>
         </div>
-        <p class="mt-2 text-xs text-muted-foreground">
-          The menu in {{ languageName(language) }}, drafts included, {{ surface === "MOBILE" ? `as a ${theme.shell.mobileMenu === "BURGER" ? "burger menu" : "bottom bar"} (App settings)` : "in the header" }}.
+        <p class="flex-none border-t px-3.5 py-2 text-xs text-muted-foreground">
+          The menus in {{ languageName(language) }}, drafts included{{
+            surface === "MOBILE" ? `, as a ${theme.shell.mobileMenu === "BURGER" ? "burger menu" : "bottom bar"} (App settings)` : ""
+          }}.
           <RouterLink :to="sectionLocation(projectId, 'preview')" class="font-semibold text-primary">Open the full preview</RouterLink>
         </p>
-      </aside>
-
-    </div>
-
+      </section>
+    </AppDialog>
 
     <ResourcePickerDialog
       v-if="picking"
@@ -687,53 +716,49 @@ const activeLanguage = computed(() => languages.value.find((l) => l.languageCode
       :kinds="pickerKinds"
       :candidates="pickerCandidates"
       :initial-kind="picking.replace?.targetResourceType ?? undefined"
-      note="Pages can be added once they exist in iGuide."
+      note="Pages are added from their page's In menus card."
       @pick="pick"
       @close="picking = null"
     />
-
-    <AppDialog v-if="heading.open" title="Add a heading" :busy="saving" @close="heading.open = false">
-      <label for="nav-heading-label" class="field-label mb-1.5 block">Label in {{ languageName(defaultLanguage) }}</label>
-      <input
-        id="nav-heading-label"
-        v-model="heading.label"
-        maxlength="255"
-        class="field-input"
-        :aria-invalid="!!heading.error"
-        :aria-describedby="heading.error ? 'nav-heading-error' : 'nav-heading-help'"
-        @keydown.enter.prevent="addHeading"
-      />
-      <span v-if="heading.error" id="nav-heading-error" class="mt-1 block text-xs font-semibold text-destructive">⚠ {{ heading.error }}</span>
-      <span v-else id="nav-heading-help" class="mt-1 block text-xs text-muted-foreground">
-        A heading opens nothing; the items under it form a submenu. Other languages are added under Labels.
-      </span>
-      <template #actions>
-        <button type="button" class="dialog-secondary" @click="heading.open = false">Cancel</button>
-        <button type="button" class="dialog-primary bg-primary" :disabled="saving" @click="addHeading">Add heading</button>
-      </template>
-    </AppDialog>
   </main>
 </template>
 
 <style scoped>
-.row-btn {
-  border: 1px solid #e5e7eb;
+.icon-button {
+  display: inline-flex;
+  height: 1.75rem;
+  width: 1.75rem;
+  align-items: center;
+  justify-content: center;
   border-radius: 6px;
-  padding: 1px 0.375rem;
-  font-size: 0.75rem;
-  color: #374151;
-  background: #fff;
+  color: hsl(var(--muted-foreground));
 }
-.row-btn:disabled {
-  opacity: 0.4;
+.icon-button:hover:not(:disabled) {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
 }
-.row-link {
-  padding: 0.125rem 0.25rem;
-  font-size: 0.75rem;
+.icon-button:disabled {
+  opacity: 0.3;
+}
+.add-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 9999px;
+  background: #f5f5f7;
+  padding: 0.375rem 0.875rem;
+  font-size: 0.625rem;
   font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #374151;
+}
+.add-item:hover:not(:disabled) {
+  border-color: hsl(var(--primary) / 0.4);
   color: hsl(var(--primary));
 }
-.row-link:disabled {
+.add-item:disabled {
   opacity: 0.4;
 }
 </style>

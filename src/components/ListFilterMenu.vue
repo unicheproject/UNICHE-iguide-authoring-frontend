@@ -87,7 +87,7 @@ function clearFromChips() {
         <div class="flex items-center justify-between gap-3 border-t bg-muted/60 px-4 py-2.5">
           <button
             type="button"
-            class="text-xs font-bold uppercase tracking-[0.06em] text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+            class="text-xs font-bold uppercase tracking-[0.06em] text-primary disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline hover:opacity-75"
             :disabled="!active.length"
             @click="clearAll"
           >
@@ -116,7 +116,7 @@ function clearFromChips() {
       </button>
     </li>
     <li v-if="active.length > 1" class="inline-flex">
-      <button type="button" class="px-1 text-xs font-bold text-muted-foreground underline-offset-2 hover:text-primary hover:underline" @click="clearFromChips">
+      <button type="button" class="px-1 text-xs font-bold text-muted-foreground underline-offset-2 hover:text-primary" @click="clearFromChips">
         Clear all
       </button>
     </li>

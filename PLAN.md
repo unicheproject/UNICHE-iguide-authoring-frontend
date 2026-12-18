@@ -63,8 +63,10 @@ box against the live Keycloak and Catalogue through the backend. Backend counter
 
 ### Owner-instructed interim screens (outside the C order)
 
-- 2026-10-16: Visitor app Overview with live content counts and languages; its Pages, Navigation, Theme,
-  Preview, and Launch panels wait for backend M2, M6, M8 (GAPS.md G-009, `OverviewView.vue`).
+- 2026-10-16: Visitor app Overview with live content counts and languages (removed 2026-12-09 at the owner's
+  request, DECISIONS.md D-134).
+- 2026-12-09: Visitor app → Launch: three-step strip, readiness with links (warnings six at a time), the Application
+  status with the transitions `03` §2 allows and their gates (D-133, backend D-050); history and packages in G-043.
 - 2026-10-19: "Preview" beside Save in the Place, POI, Route, Guide, and Event editors, a CMS-drawn
   stand-in from the live form until the runtime can be embedded (DECISIONS.md D-014, GAPS.md G-020).
 - 2026-10-19: Visitor app → Preview as a navigable stand-in app with surfaces, languages, working or
@@ -215,6 +217,37 @@ box against the live Keycloak and Catalogue through the backend. Backend counter
   request, DECISIONS.md D-101).
 - 2026-12-01: editors without the version in the head, a shorter Status panel, and What needs attention in a dialog
   (owner request, DECISIONS.md D-100).
+- 2026-12-08: App settings → Appearance (style, fine-tune, brand, chrome, preview) and Features (owner request,
+  DECISIONS.md D-126); to verify signed in.
+- 2026-12-08: Pages list and Page builder against the backend's new Pages API (owner request, backend first:
+  backend D-049; DECISIONS.md D-127; open parts in G-042); to verify signed in after the backend restarts.
+- 2026-12-09: Overview redesign (D-128), then the Overview removed at the owner's request (D-134).
+- 2026-12-10: Aegean search only on a region's home, within the region (D-147); to verify signed in.
+- 2026-12-10: the burger menu as a full screen in the theme's colour (D-146); to verify signed in.
+- 2026-12-11: Aegean web pages: the place page and map to the owner designs, lists and detail pages to match (D-148); to verify signed in.
+- 2026-12-14: Gallery House phone home to the owner design, fixed tabs and the code sheet (D-149); opening hours wait on Q-013 (G-044); to verify signed in.
+- 2026-12-14: Gallery House phone floor plan to the owner design (D-150); room outlines and service points wait on G-045; to verify signed in.
+- 2026-12-14: Gallery House phone guides list to the owner design (D-151); the audience waits on G-046; to verify signed in.
+- 2026-12-14: Gallery House phone guide page to the owner design (D-152); to verify signed in.
+- 2026-12-14: Gallery House phone collection to the owner design (D-153); material and period wait on G-047; to verify signed in.
+- 2026-12-14: Gallery House phone exhibit page to the owner design (D-154); the Gallery phone set is complete; to verify signed in.
+- 2026-12-14: Gallery House web pages to the owner designs (D-155): home, floor plan, guides, guide, collection, exhibit; routes stay generic (no artboard); to verify signed in.
+- 2026-12-10: the preview organised by theme (`preview/themes/`, registry `designOf`; Aegean only for its screens)
+  and the Aegean point-of-interest page (D-145); to verify signed in.
+- 2026-12-10: the route walk of the "Several sites in one app" styles in the route page's look (D-144); to verify
+  signed in.
+- 2026-12-10: the event page of the "Several sites in one app" styles, per the owner's design (D-143); to verify
+  signed in.
+- 2026-12-10: the phone map of the "Several sites in one app" styles, per the owner's design (D-142); to verify
+  signed in.
+- 2026-12-10: the kiosk of the "Several sites in one app" styles: place chooser, place page, map page, and the
+  pages of what a place holds (owner design and answers, D-141); to verify signed in.
+- 2026-12-10: the route page of the "Several sites in one app" styles on a phone (owner design, D-140); to verify
+  signed in.
+- 2026-12-10: an Event date may have a start only, "Ends (optional)" (owner request; backend D-051 first, D-139);
+  to verify signed in after the backend container is rebuilt.
+- 2026-12-09: the region home of the "Several sites in one app" styles (Aegean Network) on a phone, in Preview in
+  app and on the Preview page (owner design, D-138); to verify signed in.
 - 2026-12-01: lists hide archived items by default, show no slugs, and keep a fixed search width (owner request,
   DECISIONS.md D-099).
 - 2026-12-01: list rows reorder by the drag handle (arrow keys when focused); no "+ Sub" on Categories (owner request,

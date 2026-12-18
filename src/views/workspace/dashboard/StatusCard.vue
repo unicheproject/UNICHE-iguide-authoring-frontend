@@ -140,7 +140,7 @@ defineExpose({ openIssues });
           <RouterLink
             v-if="link(issue)"
             :to="link(issue)!"
-            class="shrink-0 text-xs font-bold uppercase tracking-[0.06em] text-primary no-underline hover:underline"
+            class="shrink-0 text-xs font-bold uppercase tracking-[0.06em] text-primary no-underline hover:opacity-75"
           >
             Fix<span class="sr-only"> {{ where(issue) }}</span>
           </RouterLink>
@@ -176,7 +176,7 @@ defineExpose({ openIssues });
                 <RouterLink
                   v-if="link(issue)"
                   :to="link(issue)!"
-                  class="mt-0.5 shrink-0 text-xs font-bold uppercase tracking-[0.06em] text-primary no-underline hover:underline"
+                  class="mt-0.5 shrink-0 text-xs font-bold uppercase tracking-[0.06em] text-primary no-underline hover:opacity-75"
                   @click="open = false"
                 >
                   Fix<span class="sr-only"> {{ where(issue) }}</span>

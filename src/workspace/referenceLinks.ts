@@ -37,8 +37,8 @@ function editorLink(projectId: string, resourceType: string, resourceId: string)
 
 /**
  * Where a referencing row is edited, for the "Used in" lists (`12` §3 Archive or deactivate, DECISIONS.md D-037):
- * a Resource's editor; a trigger's in the "How visitors reach it" card of the `subject` it opens; Navigation,
- * Pages, and the Theme in their sections, which have no per-row editor yet.
+ * a Resource's editor (a Page's is the Page builder); a trigger's in the "How visitors reach it" card of the `subject` it opens;
+ * Navigation and the Theme in their sections, which have no per-row editor.
  */
 export function referenceLink(
   projectId: string,
@@ -53,7 +53,7 @@ export function referenceLink(
     case "NAVIGATION":
       return sectionLocation(projectId, "navigation");
     case "PAGE":
-      return sectionLocation(projectId, "pages");
+      return { name: "page-editor", params: { projectId, pageId: reference.resourceId } };
     case "THEME":
       return sectionLocation(projectId, "app-settings");
     default:

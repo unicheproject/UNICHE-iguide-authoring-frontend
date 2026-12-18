@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /*
- * Create a Project (`12` §4): 1. create it in the Catalogue; 2. pick a Template version and a style preset;
- * 3. languages and surfaces, then `POST /initialize`. Creation and initialization are separate systems, so a
+ * Create a Project (`12` §4): 1. create it in the Catalogue; 2. pick a Template version;
+ * 3. the style, then `POST /initialize` with the Template's languages and surfaces (changed later in App settings). Creation and initialization are separate systems, so a
  * Project created but not initialized reopens here at step 2 ("resume initialization", `?resume=<id>`) with the
  * values it already has (DECISIONS.md D-045, backend D-040).
  */
@@ -13,13 +13,13 @@ import { createProject, fetchProject, SUMMARY_MAX, updateProject, type Project }
 import { fetchProjectLanguages, type TextDirection } from "@/platform/languages";
 import { fetchSurfaces, type SurfaceName } from "@/platform/surfaces";
 import { fetchTemplates, initializeProject, loadFonts, type ApplicationTemplate, type StylePreset } from "@/platform/templates";
-import type { Capability } from "@/platform/settings";
 import { groupsForTemplate, STYLE_GROUPS, STYLE_GUIDE, type StyleGroup, type StyleGuide } from "@/workspace/styleGuide";
-import { CAPABILITY_NAMES } from "@/workspace/projectSettings";
 import StyleChoiceCard from "@/components/create-project/StyleChoiceCard.vue";
+import StylePreviewDevice from "@/components/create-project/StylePreviewDevice.vue";
 import TemplateChoiceCard from "@/components/create-project/TemplateChoiceCard.vue";
+import { templateGuide } from "@/components/create-project/templateGuide";
+import AppDialog from "@/components/AppDialog.vue";
 import { cornersLabel, spacingLabel } from "@/components/create-project/styleScales";
-import { KNOWN_LANGUAGES } from "@/lib/languageCatalogue";
 import { SLUG_PATTERN, slugify } from "@/lib/format";
 import { canCreateProjects, manageableOrganisations, projectsState, upsertProject } from "@/stores/projects";
 import { showToast } from "@/stores/toast";
@@ -228,7 +228,7 @@ const templateId = ref("");
 const presetKey = ref("");
 /** Whether the author picked a style; until then the selection follows the Template's suggestion. */
 const presetPicked = ref(false);
-const styleDone = ref(false);
+const templateDone = ref(false);
 
 const template = computed(() => templates.value.find((t) => t.id === templateId.value) ?? null);
 const preset = computed<StylePreset | null>(
@@ -244,7 +244,7 @@ async function loadTemplates() {
   templatesError.value = null;
   try {
     templates.value = await fetchTemplates(controller.signal);
-    if (!template.value && templates.value.length) chooseTemplate(templates.value[0].id);
+    if (!template.value && sortedTemplates.value.length) chooseTemplate(sortedTemplates.value[0].id);
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") return;
     if (!(e instanceof ApiError)) throw e;
@@ -310,47 +310,14 @@ function presetDescription(p: StylePreset): string {
   return `${guideOf(p).why} ${fontFamily(p.headingFont)} and ${fontFamily(p.bodyFont)}, ${cornersLabel(p).toLowerCase()}, ${spacingLabel(p).toLowerCase()}.`;
 }
 
-/*
- * What each Template builds (owner decision 2026-12-04): its capabilities against the other Templates'. Those not every
- * Template has are listed one by one, with a line on what they do; those all share are summed up in one line.
- */
-const CAPABILITY_NOTES: Partial<Record<Capability, string>> = {
-  FLOOR_PLANS: "indoor maps of floors and galleries",
-  LOCATION_TRIGGERS: "content opens as visitors reach a spot",
-  QR_TRIGGERS: "visitors scan a label to open its story",
-  OFFLINE_CONTENT: "works without a connection once downloaded",
-  EVENTS: "a programme of dated events",
-  MAPS: "outdoor maps with the Places on them",
-};
-const capabilityName = (c: string) => CAPABILITY_NAMES[c as Capability] ?? c;
-/** "Points of Interest" → "points of interest" inside a sentence; a leading acronym ("QR codes") stays. */
-const sentenceCase = (label: string) => (/^[A-Z]{2}/.test(label) ? label : label.toLowerCase());
-const sharedCapabilities = computed(() => {
-  const [first, ...rest] = templates.value;
-  if (!first) return [];
-  return first.capabilities.filter((c) => rest.every((t) => t.capabilities.includes(c)));
-});
-const distinguishing = computed(() => {
-  const all = new Set(templates.value.flatMap((t) => t.capabilities));
-  return [...all].filter((c) => !sharedCapabilities.value.includes(c));
-});
-function templateOffer(t: ApplicationTemplate) {
-  // With a single Template nothing is distinguishing, so everything it has is listed.
-  const listed = templates.value.length > 1 ? distinguishing.value : t.capabilities;
-  return {
-    surfaces: t.supportedSurfaces.map((s) => SURFACE_COPY[s].label),
-    has: listed
-      .filter((c) => t.capabilities.includes(c))
-      .map((c) => ({ name: capabilityName(c), note: CAPABILITY_NOTES[c as Capability] ?? "" })),
-    lacks: listed.filter((c) => !t.capabilities.includes(c)).map(capabilityName),
-    shared:
-      templates.value.length > 1
-        ? sharedCapabilities.value
-            .filter((c) => c !== "PAGES" && c !== "FEEDBACK")
-            .map((c) => sentenceCase(capabilityName(c)))
-            .join(", ")
-        : "",
-  };
+/** The Templates in the order of the owner design (2026-12-18): museum or site, open area, area with sites. */
+const sortedTemplates = computed(() => [...templates.value].sort((a, b) => templateGuide(a).order - templateGuide(b).order));
+/** The Template whose "See examples" dialog is open. */
+const examplesOf = ref<ApplicationTemplate | null>(null);
+const examplesGuide = computed(() => (examplesOf.value ? templateGuide(examplesOf.value) : null));
+function chooseFromExamples() {
+  if (examplesOf.value) chooseTemplate(examplesOf.value.id);
+  examplesOf.value = null;
 }
 
 // Step 3 -----------------------------------------------------------------------------------------------
@@ -360,39 +327,16 @@ const defaultLanguage = ref("");
 const languagesTouched = ref(false);
 const chosenSurfaces = ref(new Set<SurfaceName>());
 const surfacesTouched = ref(false);
-const addLanguageCode = ref("");
-
-const addableLanguages = computed(() =>
-  KNOWN_LANGUAGES.filter((k) => !chosenLanguages.value.some((l) => l.languageCode === k.code)),
+/** The surface the style preview shows: the phone when the Template runs there, else its first surface. */
+const previewSurface = ref<SurfaceName>("MOBILE");
+const previewSurfaces = computed(() => template.value?.supportedSurfaces ?? []);
+watch(previewSurfaces, (list) => {
+  if (list.length && !list.includes(previewSurface.value)) previewSurface.value = list.includes("MOBILE") ? "MOBILE" : list[0];
+});
+/** The language button of the preview, shown only when the Project has more than one language. */
+const previewLanguage = computed(() =>
+  chosenLanguages.value.length > 1 ? (chosenLanguages.value.find((l) => l.languageCode !== defaultLanguage.value)?.languageCode ?? "") : "",
 );
-
-function addLanguage() {
-  const known = KNOWN_LANGUAGES.find((k) => k.code === addLanguageCode.value);
-  if (!known) return;
-  chosenLanguages.value = [...chosenLanguages.value, { languageCode: known.code, displayName: known.displayName, direction: known.direction }];
-  if (!defaultLanguage.value) defaultLanguage.value = known.code;
-  addLanguageCode.value = "";
-  languagesTouched.value = true;
-}
-
-function removeLanguage(code: string) {
-  chosenLanguages.value = chosenLanguages.value.filter((l) => l.languageCode !== code);
-  if (defaultLanguage.value === code) defaultLanguage.value = chosenLanguages.value[0]?.languageCode ?? "";
-  languagesTouched.value = true;
-}
-
-function makeDefault(code: string) {
-  defaultLanguage.value = code;
-  languagesTouched.value = true;
-}
-
-function toggleSurface(surface: SurfaceName) {
-  const next = new Set(chosenSurfaces.value);
-  if (next.has(surface)) next.delete(surface);
-  else next.add(surface);
-  chosenSurfaces.value = next;
-  surfacesTouched.value = true;
-}
 
 const SURFACE_COPY: Record<SurfaceName, { label: string; note: string }> = {
   WEB: { label: "Web", note: "Browser app, at the organisation's web address" },
@@ -403,22 +347,14 @@ const SURFACE_COPY: Record<SurfaceName, { label: string; note: string }> = {
 /** The surfaces sent: those chosen among the Template's, in its order. */
 const surfacesToSend = computed(() => (template.value?.supportedSurfaces ?? []).filter((s) => chosenSurfaces.value.has(s)));
 
-const summary = computed(() => {
-  if (!template.value || !preset.value) return "";
-  const langs = chosenLanguages.value.map((l) => l.displayName).join(", ") || "no language";
-  const def = chosenLanguages.value.find((l) => l.languageCode === defaultLanguage.value)?.displayName ?? "—";
-  const surfaces = surfacesToSend.value.map((s) => SURFACE_COPY[s].label).join(", ") || "no surface";
-  return `${template.value.name} v${template.value.version} · ${preset.value.name} · ${langs} · default ${def} · ${surfaces}`;
-});
-
 const initializing = ref(false);
 const initErrors = ref<{ title: string; items: string[]; requestId: string | null } | null>(null);
 
 function localProblems(): string[] {
   const problems: string[] = [];
-  if (!chosenLanguages.value.length) problems.push("Languages: pick at least one; the default language cannot be removed later.");
+  if (!chosenLanguages.value.length) problems.push("Languages: the Template proposes none, so the Project cannot be set up with it.");
   if (!surfacesToSend.value.length) {
-    problems.push(`Surfaces: pick at least one of ${(template.value?.supportedSurfaces ?? []).map((s) => SURFACE_COPY[s].label).join(", ")}.`);
+    problems.push("Surfaces: the Template runs on none; choose another Template.");
   }
   return problems;
 }
@@ -443,7 +379,7 @@ async function initialize() {
   initErrors.value = null;
   const problems = localProblems();
   if (problems.length) {
-    initErrors.value = { title: "Check languages and surfaces", items: problems, requestId: null };
+    initErrors.value = { title: "The Project cannot be created yet", items: problems, requestId: null };
     return;
   }
   initializing.value = true;
@@ -483,7 +419,7 @@ onMounted(() => {
 onBeforeUnmount(() => controller?.abort());
 
 const step1Done = computed(() => !!created.value);
-const step3Open = computed(() => step1Done.value && styleDone.value);
+const step3Open = computed(() => step1Done.value && templateDone.value);
 
 // Stepper (DECISIONS.md D-071) ------------------------------------------------------------------------------
 // One step on screen at a time. Forward only through each step's primary action; back to any step already reached.
@@ -492,15 +428,15 @@ const step3Open = computed(() => step1Done.value && styleDone.value);
 type StepNumber = 1 | 2 | 3;
 const STEPS: { n: StepNumber; label: string; short: string }[] = [
   { n: 1, label: "Create the Project", short: "Project" },
-  { n: 2, label: "Template and style", short: "Template" },
-  { n: 3, label: "Languages and surfaces", short: "Languages" },
+  { n: 2, label: "How visitors explore it", short: "Template" },
+  { n: 3, label: "How the app looks", short: "Style" },
 ];
 const step = ref<StepNumber>(1);
 /** The step segments show once the form is on screen, not over a loading or refusal state. */
 const showSteps = computed(
   () => !resuming.value && !resumeError.value && (!!created.value || (canCreateProjects.value && projectsState.status !== "loading" && projectsState.status !== "idle")),
 );
-/** The furthest step the author may open: step 2 once the Project exists, step 3 once the style is confirmed. */
+/** The furthest step the author may open: step 2 once the Project exists, step 3 once the Template is confirmed. */
 const furthest = computed<StepNumber>(() => (step3Open.value ? 3 : step1Done.value ? 2 : 1));
 const stepHeading = ref<HTMLElement | null>(null);
 
@@ -511,8 +447,8 @@ function goTo(n: StepNumber) {
 function back() {
   if (step.value > 1) step.value = (step.value - 1) as StepNumber;
 }
-function confirmStyle() {
-  styleDone.value = true;
+function confirmTemplate() {
+  templateDone.value = true;
   step.value = 3;
 }
 
@@ -543,12 +479,12 @@ function close() {
       <!-- Sheet head: the title, where the author is, and Close. -->
       <div class="flex items-start gap-4 px-5 pb-0.5 pt-4 md:px-7 md:pt-5">
         <div class="min-w-0 flex-1">
-          <h1 class="text-xs font-semibold text-muted-foreground">
+          <h1 class="text-xs font-semibold text-foreground">
             Create a Project<template v-if="showSteps"><span aria-hidden="true"> · </span>Step {{ step }} of {{ STEPS.length }}</template>
           </h1>
           <!-- D-071 in the sheet's compact form: one segment per step, each opening a step already reached. -->
-          <nav v-if="showSteps" aria-label="Steps" class="mt-2.5">
-            <ol class="grid w-full max-w-[16rem] grid-cols-3 gap-1.5">
+          <nav v-if="showSteps" aria-label="Steps" class="mt-1.5">
+            <ol class="grid w-full max-w-[12rem] grid-cols-3 gap-1.5">
               <li v-for="s in STEPS" :key="s.n">
                 <button
                   type="button"
@@ -559,7 +495,7 @@ function close() {
                   @click="goTo(s.n)"
                 >
                   <span
-                    class="block h-1.5 rounded-full transition-colors duration-300 motion-reduce:transition-none"
+                    class="block h-1 rounded-full transition-colors duration-300 motion-reduce:transition-none"
                     :class="
                       s.n <= step
                         ? 'bg-primary'
@@ -570,7 +506,7 @@ function close() {
                     aria-hidden="true"
                   ></span>
                   <span class="sr-only">
-                    {{ s.label }}{{ s.n === step ? ", current step" : (s.n === 1 && step1Done) || (s.n === 2 && styleDone) ? ", done" : s.n > furthest ? ", not available yet" : "" }}
+                    {{ s.label }}{{ s.n === step ? ", current step" : (s.n === 1 && step1Done) || (s.n === 2 && templateDone) ? ", done" : s.n > furthest ? ", not available yet" : "" }}
                   </span>
                 </button>
               </li>
@@ -708,83 +644,61 @@ function close() {
           </div>
 
           <template v-else>
-            <h2 id="step-2-title" ref="stepHeading" tabindex="-1" class="step-title">What kind of place is it?</h2>
-            <p class="step-lead">The Template decides what the app can do and where it runs. It cannot be changed after initialization.</p>
+            <h2 id="step-2-title" ref="stepHeading" tabindex="-1" class="step-title">How will visitors explore it?</h2>
+            <p class="step-lead">
+              The Template sets how visitors find their way: exhibit by exhibit, across a map, or both. It cannot be
+              changed after initialization.
+            </p>
 
             <div v-if="templatesError" role="alert" class="mt-5 rounded-lg border border-destructive/40 bg-destructive/[0.04] px-4 py-3">
               <strong class="block text-sm font-bold text-destructive">
                 {{ templatesError.platformUnavailable ? "The UNICHE platform is not reachable" : "The Templates could not be loaded" }}
               </strong>
               <p v-if="templatesError.requestId" class="mt-0.5 font-mono text-xs text-muted-foreground">Request id {{ templatesError.requestId }}</p>
-              <button type="button" class="mt-2 text-xs font-bold text-primary hover:underline" @click="loadTemplates">Try again</button>
+              <button type="button" class="mt-2 text-xs font-bold text-primary hover:opacity-75" @click="loadTemplates">Try again</button>
             </div>
 
-            <template v-else-if="template">
-              <div class="mt-4 grid gap-2.5 md:grid-cols-3" role="group" aria-labelledby="step-2-title">
-                <TemplateChoiceCard
-                  v-for="t in templates"
-                  :key="t.id"
-                  :template="t"
-                  :selected="t.id === templateId"
-                  v-bind="templateOffer(t)"
-                  @choose="chooseTemplate(t.id)"
-                />
-              </div>
-
-              <div class="mt-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-                <div class="min-w-0">
-                  <h2 id="style-title" class="step-title">How should the app look?</h2>
-                  <p class="step-lead">Pick the one closest to your place. Each card is the real Home Page in that style; any Template can use any style.</p>
-                </div>
-                <div class="-mx-1 flex max-w-full gap-1.5 overflow-x-auto px-1 py-1" role="group" aria-label="Show styles for">
-                  <button
-                    v-for="c in styleChips"
-                    :key="c.key"
-                    type="button"
-                    :aria-pressed="styleFilter === c.key"
-                    class="whitespace-nowrap rounded-full border px-3 py-1 text-xs font-bold transition-colors"
-                    :class="styleFilter === c.key ? 'border-foreground bg-foreground text-background' : 'border-[#dedce5] bg-card text-gray-700 hover:border-foreground/40'"
-                    @click="styleFilter = c.key"
-                  >
-                    {{ c.label }}
-                  </button>
-                </div>
-              </div>
-
-              <div
-                class="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-                role="group"
-                aria-labelledby="style-title"
-              >
-                <StyleChoiceCard
-                  v-for="p in visiblePresets"
-                  :key="p.key"
-                  :preset="p"
-                  :selected="p.key === presetKey"
-                  :suggested="p.suggested"
-                  :best-for="guideOf(p).bestFor"
-                  :description="presetDescription(p)"
-                  :heading-family="fontFamily(p.headingFont)"
-                  :body-family="fontFamily(p.bodyFont)"
-                  :project-name="created?.name || name || 'Your Project'"
-                  @choose="choosePreset(p.key)"
-                />
-              </div>
-              <p v-if="preset && !visiblePresets.some((p) => p.key === presetKey)" class="mt-3 text-xs text-muted-foreground">
-                Your choice, {{ preset.name }}, is under
-                <button type="button" class="font-bold text-primary hover:underline" @click="styleFilter = 'ALL'">All</button>.
-              </p>
-              <p class="mt-3 text-xs text-muted-foreground">Colours, fonts and the menu can be changed later in App settings.</p>
-            </template>
+            <div v-else-if="template" class="mt-4 grid gap-3 md:grid-cols-3" role="radiogroup" aria-labelledby="step-2-title">
+              <TemplateChoiceCard
+                v-for="t in sortedTemplates"
+                :key="t.id"
+                :template="t"
+                :selected="t.id === templateId"
+                @choose="chooseTemplate(t.id)"
+                @examples="examplesOf = t"
+              />
+            </div>
           </template>
+
+          <AppDialog
+            v-if="examplesOf && examplesGuide"
+            :title="examplesGuide.name"
+            eyebrow="Examples"
+            close-button
+            width="27rem"
+            @close="examplesOf = null"
+          >
+            <ul class="flex flex-col gap-2 pb-1">
+              <li v-for="e in examplesGuide.examples" :key="e" class="flex items-center gap-2.5 rounded-lg bg-[#f4f3f7] px-3 py-2 text-xs text-foreground">
+                <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true"></span>{{ e }}
+              </li>
+            </ul>
+            <template #actions>
+              <button type="button" class="btn-secondary" @click="examplesOf = null">Close</button>
+              <button type="button" class="btn-primary" @click="chooseFromExamples">Choose {{ examplesGuide.name }}</button>
+            </template>
+          </AppDialog>
         </section>
 
-        <!-- Step 3 -->
+        <!-- Step 3 (owner design 2026-12-18): the styles on the left, the Home Page in the chosen one on the right. -->
         <section v-else class="px-5 pb-5 pt-3 md:px-7" aria-labelledby="step-3-title">
-          <h2 id="step-3-title" ref="stepHeading" tabindex="-1" class="step-title">Languages and surfaces</h2>
-          <p class="step-lead">Which languages the content is written in, and where visitors use the app.</p>
+          <h2 id="step-3-title" ref="stepHeading" tabindex="-1" class="step-title">How should the app look?</h2>
+          <p class="step-lead">
+            Pick the style closest to your place. The preview shows the Home Page in that style; colours, fonts and menus
+            can be changed later in App settings.
+          </p>
 
-          <div v-if="initErrors" role="alert" class="mt-5 rounded-lg border border-destructive/40 bg-destructive/[0.04] px-4 py-3">
+          <div v-if="initErrors" role="alert" class="mt-4 rounded-lg border border-destructive/40 bg-destructive/[0.04] px-4 py-3">
             <strong class="block text-sm font-bold text-destructive">{{ initErrors.title }}</strong>
             <ul class="mt-1 list-disc pl-5 text-sm text-gray-700">
               <li v-for="item in initErrors.items" :key="item">{{ item }}</li>
@@ -792,102 +706,97 @@ function close() {
             <p v-if="initErrors.requestId" class="mt-0.5 font-mono text-xs text-muted-foreground">Request id {{ initErrors.requestId }}</p>
           </div>
 
-          <div class="mt-5 grid gap-7 md:grid-cols-2">
-            <div>
-              <h3 class="text-sm font-bold">Languages</h3>
-              <p class="mb-3 text-xs text-muted-foreground">The default language is the one every text needs before content can go live.</p>
-              <ul class="flex flex-col gap-2">
-                <li v-for="l in chosenLanguages" :key="l.languageCode" class="flex items-center gap-3 rounded-lg border border-[#e5e3ec] px-3.5 py-2.5">
-                  <span class="min-w-0 flex-1 text-sm font-semibold" :lang="l.languageCode" :dir="l.direction === 'RTL' ? 'rtl' : undefined">{{ l.displayName }}</span>
-                  <span v-if="l.languageCode === defaultLanguage" class="rounded-full bg-secondary px-2.5 py-0.5 text-2xs font-bold text-primary">Default</span>
-                  <button
-                    v-else
-                    type="button"
-                    class="text-xs font-bold text-primary hover:underline"
-                    @click="makeDefault(l.languageCode)"
-                  >
-                    Make default<span class="sr-only">: {{ l.displayName }}</span>
-                  </button>
-                  <button
-                    type="button"
-                    class="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    :aria-label="`Remove ${l.displayName}`"
-                    @click="removeLanguage(l.languageCode)"
-                  >
-                    <X class="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                </li>
-              </ul>
-              <div class="mt-2 flex gap-2">
-                <label for="add-language" class="sr-only">Add a language</label>
-                <select id="add-language" v-model="addLanguageCode" class="min-w-0 flex-1 rounded-lg border-[1.5px] border-[#d9d7e0] bg-card px-3 py-2 text-sm">
-                  <option value="">Add a language…</option>
-                  <option v-for="k in addableLanguages" :key="k.code" :value="k.code">{{ k.displayName }} ({{ k.englishName }})</option>
-                </select>
+          <div v-if="template" class="mt-4 flex flex-col gap-5 lg:flex-row lg:items-start">
+            <div class="min-w-0 flex-1">
+              <p id="style-title" class="text-sm font-bold">
+                Style <span class="ml-1 text-2xs font-medium text-muted-foreground">Colours, fonts and shapes that go together</span>
+              </p>
+              <div class="-mx-1 mt-2 flex max-w-full gap-1.5 overflow-x-auto px-1 py-1" role="group" aria-label="Show styles for">
                 <button
+                  v-for="c in styleChips"
+                  :key="c.key"
                   type="button"
-                  :disabled="!addLanguageCode"
-                  class="rounded-full border border-[#d9d7e0] px-4 text-xs font-bold text-primary hover:border-primary disabled:opacity-50"
-                  @click="addLanguage"
+                  :aria-pressed="styleFilter === c.key"
+                  class="whitespace-nowrap rounded-full border px-3 py-1 text-2xs font-bold transition-colors"
+                  :class="styleFilter === c.key ? 'border-foreground bg-foreground text-background' : 'border-[#dedce5] bg-card text-gray-700 hover:border-foreground/40'"
+                  @click="styleFilter = c.key"
                 >
-                  Add
+                  {{ c.label }}
                 </button>
               </div>
+              <div class="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4" role="group" aria-label="How should the app look?">
+                <StyleChoiceCard
+                  v-for="p in visiblePresets"
+                  :key="p.key"
+                  :preset="p"
+                  :selected="p.key === presetKey"
+                  :best-for="guideOf(p).bestFor"
+                  :description="presetDescription(p)"
+                  :heading-family="fontFamily(p.headingFont)"
+                  @choose="choosePreset(p.key)"
+                />
+              </div>
+              <p v-if="preset && !visiblePresets.some((p) => p.key === presetKey)" class="mt-3 text-xs text-muted-foreground">
+                Your choice, {{ preset.name }}, is under
+                <button type="button" class="font-bold text-primary hover:opacity-75" @click="styleFilter = 'ALL'">All</button>.
+              </p>
             </div>
 
-            <div v-if="template">
-              <h3 class="text-sm font-bold">Surfaces</h3>
-              <p class="mb-3 text-xs text-muted-foreground">{{ template.name }} runs on {{ template.supportedSurfaces.map((s) => SURFACE_COPY[s].label).join(", ") }}.</p>
-              <ul class="flex flex-col gap-2">
-                <li
-                  v-for="s in template.supportedSurfaces"
-                  :key="s"
-                  class="flex items-center gap-3 rounded-lg border px-3.5 py-2.5 transition-colors"
-                  :class="chosenSurfaces.has(s) ? 'border-primary/40 bg-[#faf8fd]' : 'border-[#e5e3ec]'"
-                >
-                  <span class="min-w-0 flex-1">
-                    <span :id="`surface-${s}`" class="block text-sm font-bold">{{ SURFACE_COPY[s].label }}</span>
-                    <span class="block text-xs text-muted-foreground">{{ SURFACE_COPY[s].note }}</span>
-                  </span>
+            <aside v-if="preset" class="flex w-full flex-col rounded-xl bg-[#f4f3f7] p-3 lg:w-[17.5rem] lg:flex-none" aria-labelledby="preview-title">
+              <div class="flex items-center justify-between gap-2">
+                <p id="preview-title" class="text-xs font-bold">Preview</p>
+                <div v-if="previewSurfaces.length > 1" role="group" aria-label="Preview on" class="flex rounded-lg bg-card p-0.5">
                   <button
+                    v-for="s in previewSurfaces"
+                    :key="s"
                     type="button"
-                    role="switch"
-                    :aria-checked="chosenSurfaces.has(s)"
-                    :aria-labelledby="`surface-${s}`"
-                    class="relative inline-block h-6 w-11 flex-shrink-0 rounded-full transition-colors"
-                    :class="chosenSurfaces.has(s) ? 'bg-primary' : 'bg-[#8b8f9a]'"
-                    @click="toggleSurface(s)"
+                    :aria-pressed="previewSurface === s"
+                    class="rounded-md px-2.5 py-1 text-2xs font-bold transition-colors"
+                    :class="previewSurface === s ? 'bg-foreground text-background' : 'text-gray-700 hover:text-primary'"
+                    @click="previewSurface = s"
                   >
-                    <span class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all motion-reduce:transition-none" :class="chosenSurfaces.has(s) ? 'left-[1.375rem]' : 'left-0.5'"></span>
+                    {{ SURFACE_COPY[s].label }}
                   </button>
-                </li>
-              </ul>
-            </div>
+                </div>
+              </div>
+              <div class="mt-3 flex h-[20rem] items-center justify-center">
+                <StylePreviewDevice
+                  :preset="preset"
+                  :surface="previewSurface"
+                  :heading-family="fontFamily(preset.headingFont)"
+                  :body-family="fontFamily(preset.bodyFont)"
+                  :project-name="created?.name || name || 'Your Project'"
+                  :search="template.capabilities.includes('SEARCH')"
+                  :language-code="previewLanguage"
+                />
+              </div>
+              <p class="mt-3 text-2xs leading-snug text-muted-foreground">
+                The language switcher shows only when the app has more than one language. Search and feedback show only
+                while those features are on.
+              </p>
+            </aside>
           </div>
-          <p class="mt-6 text-xs text-muted-foreground">
-            Initialization adds the Template's Categories and the {{ preset?.name }} style; the Application starts in DRAFT.
-          </p>
         </section>
 
         <!-- Sheet foot: Back, what is chosen so far, and the step's one primary action. Pinned while the step scrolls. -->
         <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-[#eceaf1] bg-card px-5 py-2.5 shadow-[0_-8px_20px_-14px_rgba(39,16,74,0.35)] md:px-7">
+          <p class="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+            <template v-if="step === 2 && template">Selected: <span class="font-semibold text-foreground">{{ templateGuide(template).name }}</span></template>
+            <template v-else-if="step === 3 && preset">Style: <span class="font-semibold text-foreground">{{ preset.name }}</span></template>
+          </p>
           <button v-if="step > 1" type="button" class="btn-secondary" :disabled="initializing" @click="back">
             <ArrowLeft class="h-3.5 w-3.5" aria-hidden="true" /> Back
           </button>
-          <p class="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-            <template v-if="step === 2 && template && preset"><span class="font-semibold text-foreground">{{ template.name }}</span> · {{ preset.name }}</template>
-            <template v-else-if="step === 3">{{ summary }}</template>
-          </p>
           <button v-if="step === 1" type="submit" form="step-1-form" :disabled="submitting" class="btn-primary">
             <template v-if="created">{{ submitting ? "Saving…" : step1Dirty ? "Save and continue" : "Continue" }}</template>
             <template v-else>{{ submitting ? "Creating…" : "Create Project" }}</template>
             <ArrowRight v-if="!submitting" class="h-3.5 w-3.5" aria-hidden="true" />
           </button>
-          <button v-else-if="step === 2" type="button" :disabled="!template || !preset" class="btn-primary" @click="confirmStyle">
+          <button v-else-if="step === 2" type="button" :disabled="!template" class="btn-primary" @click="confirmTemplate">
             Continue <ArrowRight class="h-3.5 w-3.5" aria-hidden="true" />
           </button>
-          <button v-else type="button" :disabled="initializing || !template" class="btn-primary" @click="initialize">
-            {{ initializing ? "Initializing…" : "Initialize" }}
+          <button v-else type="button" :disabled="initializing || !template || !preset" class="btn-primary" @click="initialize">
+            {{ initializing ? "Creating…" : "Create project" }}
           </button>
         </div>
       </template>

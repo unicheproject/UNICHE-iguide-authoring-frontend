@@ -45,14 +45,14 @@ function openHelp() {}
     <div v-if="session.user" class="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1">
       <button
         type="button"
-        class="hidden whitespace-nowrap text-xs font-semibold text-primary hover:text-highlight hover:underline md:inline"
+        class="hidden whitespace-nowrap text-xs font-semibold text-primary md:inline hover:opacity-75"
         @click="openManageMembers"
       >
         Manage members <span aria-hidden="true">↗</span>
       </button>
       <button
         type="button"
-        class="hidden whitespace-nowrap text-xs font-semibold text-muted-foreground hover:text-highlight hover:underline md:inline"
+        class="hidden whitespace-nowrap text-xs font-semibold text-muted-foreground md:inline hover:text-primary"
         @click="openHelp"
       >
         Help
